@@ -1146,6 +1146,22 @@ final class LocalCommerce_Admin {
 	}
 
 	/**
+	 * Nettoie un champ texte du formulaire sans accepter de valeur non scalaire.
+	 *
+	 * @param array  $submitted Données soumises.
+	 * @param string $key       Nom du champ.
+	 * @param string $callback  Fonction WordPress de nettoyage.
+	 * @return string
+	 */
+	private function sanitize_inquiry_input( $submitted, $key, $callback ) {
+		if ( ! isset( $submitted[ $key ] ) || ! is_string( $submitted[ $key ] ) ) {
+			return '';
+		}
+
+		return call_user_func( $callback, $submitted[ $key ] );
+	}
+
+	/**
 	 * Enregistre une demande envoyée depuis le formulaire public.
 	 *
 	 * @return void
@@ -1163,17 +1179,17 @@ final class LocalCommerce_Admin {
 			? wp_unslash( $_POST['lc_inquiry'] )
 			: array();
 
-		$honeypot = isset( $submitted['website'] ) ? sanitize_text_field( $submitted['website'] ) : '';
+		$honeypot = $this->sanitize_inquiry_input( $submitted, 'website', 'sanitize_text_field' );
 		if ( '' !== $honeypot ) {
 			// Les robots qui remplissent le champ piège reçoivent une confirmation neutre.
 			$this->redirect_inquiry_form( 'sent' );
 		}
 
-		$name    = isset( $submitted['name'] ) ? sanitize_text_field( $submitted['name'] ) : '';
-		$email   = isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '';
-		$phone   = isset( $submitted['phone'] ) ? sanitize_text_field( $submitted['phone'] ) : '';
-		$subject = isset( $submitted['subject'] ) ? sanitize_text_field( $submitted['subject'] ) : '';
-		$message = isset( $submitted['message'] ) ? sanitize_textarea_field( $submitted['message'] ) : '';
+		$name    = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
+		$email   = $this->sanitize_inquiry_input( $submitted, 'email', 'sanitize_email' );
+		$phone   = $this->sanitize_inquiry_input( $submitted, 'phone', 'sanitize_text_field' );
+		$subject = $this->sanitize_inquiry_input( $submitted, 'subject', 'sanitize_text_field' );
+		$message = $this->sanitize_inquiry_input( $submitted, 'message', 'sanitize_textarea_field' );
 
 		if ( function_exists( 'mb_substr' ) ) {
 			$name    = mb_substr( $name, 0, 100 );
