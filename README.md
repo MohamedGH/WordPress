@@ -56,7 +56,9 @@ Pour une installation manuelle :
 - Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes. La première page Accueil LocalCommerce publiée devient la page d’accueil statique si le site n’en possède pas déjà.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
-- Formulaire de contact Gutenberg : validation des champs, champ anti-spam, stockage privé, notification par e-mail, consultation/suppression et suivi des statuts (nouvelle, en cours, traitée) depuis le tableau de bord.
+- Formulaire de contact Gutenberg : validation des champs, champ anti-spam, stockage privé, notification par e-mail et suivi des statuts (nouvelle, en cours, traitée).
+- Mini-CRM des demandes : notes internes horodatées, auteur de chaque note et date de prochaine relance, avec signalement des relances en retard ou prévues aujourd’hui.
+- Intégration aux outils de confidentialité WordPress : export des demandes et de leur historique, puis effacement définitif des demandes associées à une adresse e-mail lorsqu’une demande d’effacement est validée.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
 - Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
@@ -84,7 +86,8 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le smoke test automatisé valide l’activation du plugin et du thème, les types de contenu, les blocs dynamiques, les modèles métier, les capacités et le rendu avec des données de test. Une recette manuelle du parcours commerçant en navigateur reste à effectuer.
-- Les demandes de contact contiennent des données personnelles : le commerçant doit les consulter uniquement pour répondre et les supprimer lorsqu’elles ne sont plus nécessaires. La politique de confidentialité doit décrire ce traitement.
+- Les demandes, notes internes et dates de relance contiennent des données personnelles. Le site doit publier une politique de confidentialité et définir une durée de conservation adaptée. L’exportateur et l’effaceur LocalCommerce sont raccordés aux outils WordPress ; l’effacement retire définitivement les demandes correspondantes et leurs notes.
+- Les dates de relance sont des rappels visuels dans le tableau de bord. Aucun e-mail ou SMS de relance automatique n’est envoyé.
 
 ## Tests
 

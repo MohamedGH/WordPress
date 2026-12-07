@@ -225,7 +225,35 @@ jobs:
             fwrite(STDERR, "Le statut des demandes clients n'est pas conservé." . PHP_EOL);
             exit(1);
           }
-          wp_delete_post($test_inquiry_id, true);
+          update_post_meta($test_inquiry_id, "_lc_inquiry_follow_up", "2026-12-08");
+          update_post_meta($test_inquiry_id, "_lc_inquiry_notes", array(
+            array(
+              "content" => "Note interne de test",
+              "created_at" => "2026-12-07 10:00:00",
+              "author_id" => 1,
+              "author_name" => "Commerçant de test"
+            )
+          ));
+
+          $privacy_exporters = apply_filters("wp_privacy_personal_data_exporters", array());
+          $privacy_erasers = apply_filters("wp_privacy_personal_data_erasers", array());
+          if (!isset($privacy_exporters["localcommerce-inquiries"]) || !isset($privacy_erasers["localcommerce-inquiries"])) {
+            fwrite(STDERR, "Les outils de confidentialité WordPress ne sont pas enregistrés." . PHP_EOL);
+            exit(1);
+          }
+
+          $export_result = call_user_func($privacy_exporters["localcommerce-inquiries"]["callback"], "visitor@example.test", 1);
+          $export_json = wp_json_encode($export_result);
+          if (strpos($export_json, "Visiteur test") === false || strpos($export_json, "Note interne de test") === false || strpos($export_json, "2026-12-08") === false) {
+            fwrite(STDERR, "L'export des données personnelles ne contient pas les données CRM." . PHP_EOL);
+            exit(1);
+          }
+
+          $erase_result = call_user_func($privacy_erasers["localcommerce-inquiries"]["callback"], "visitor@example.test", 1);
+          if (empty($erase_result["items_removed"]) || get_post($test_inquiry_id)) {
+            fwrite(STDERR, "L'effacement des demandes personnelles n'a pas supprimé la demande de test." . PHP_EOL);
+            exit(1);
+          }
 
           $test_offer_id = wp_insert_post(array(
             "post_type" => "lc_offer",

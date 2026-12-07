@@ -341,3 +341,73 @@
 .lc-setup-form h2:first-of-type {
 	margin-top: 0;
 }
+
+
+/* Mini-CRM: private interaction history and follow-up scheduling. */
+.lc-inquiry-follow-up__status {
+	margin: 8px 0 0;
+	color: #245b4a;
+	font-size: 12px;
+}
+
+.lc-inquiry-follow-up__status.is-overdue {
+	color: #b42318;
+	font-weight: 700;
+}
+
+.lc-inquiry-follow-up__status.is-due {
+	color: #946200;
+	font-weight: 700;
+}
+
+.lc-inquiry-notes {
+	margin-top: 8px;
+}
+
+.lc-inquiry-notes__list {
+	display: grid;
+	gap: 8px;
+	margin: 8px 0;
+	padding-left: 20px;
+}
+
+.lc-inquiry-notes__list li {
+	padding: 8px;
+	border-left: 3px solid #d9a441;
+	background: #f8faf8;
+}
+
+.lc-inquiry-notes__list p {
+	margin: 0 0 4px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.lc-inquiry-notes__list small {
+	color: #59665f;
+}
+
+.lc-inquiry-activity-form {
+	display: grid;
+	gap: 8px;
+	min-width: 190px;
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid #edf0ed;
+}
+
+.lc-inquiry-activity-form label {
+	display: grid;
+	gap: 4px;
+	font-weight: 600;
+}
+
+.lc-inquiry-activity-form textarea {
+	width: 100%;
+	min-width: 180px;
+	max-width: 100%;
+}
+
+.lc-inquiry-activity-form input[type="date"] {
+	max-width: 100%;
+}

@@ -72,6 +72,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_post_lc_update_inquiry_status', array( $this, 'update_inquiry_status' ) );
+		add_action( 'admin_post_lc_save_inquiry_activity', array( $this, 'save_inquiry_activity' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
@@ -1187,7 +1188,7 @@ final class LocalCommerce_Admin {
 		}
 
 		$name    = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
-		$email   = $this->sanitize_inquiry_input( $submitted, 'email', 'sanitize_email' );
+		$email   = strtolower( $this->sanitize_inquiry_input( $submitted, 'email', 'sanitize_email' ) );
 		$phone   = $this->sanitize_inquiry_input( $submitted, 'phone', 'sanitize_text_field' );
 		$subject = $this->sanitize_inquiry_input( $submitted, 'subject', 'sanitize_text_field' );
 		$message = $this->sanitize_inquiry_input( $submitted, 'message', 'sanitize_textarea_field' );
@@ -1319,6 +1320,79 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
+
+	/**
+	 * Ajoute une note interne et programme (ou efface) une date de relance.
+	 *
+	 * @return void
+	 */
+	public function save_inquiry_activity() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		$inquiry_id = isset( $_POST['inquiry_id'] ) && is_scalar( $_POST['inquiry_id'] ) ? absint( $_POST['inquiry_id'] ) : 0;
+		check_admin_referer( 'lc_save_inquiry_activity_' . $inquiry_id );
+
+		$inquiry = get_post( $inquiry_id );
+		if ( ! $inquiry || 'lc_inquiry' !== $inquiry->post_type || 'private' !== $inquiry->post_status ) {
+			wp_die( esc_html__( 'Demande client introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
+		}
+
+		$note = isset( $_POST['inquiry_note'] ) && is_string( $_POST['inquiry_note'] )
+			? sanitize_textarea_field( wp_unslash( $_POST['inquiry_note'] ) )
+			: '';
+		$note = function_exists( 'mb_substr' ) ? mb_substr( $note, 0, 2000 ) : substr( $note, 0, 2000 );
+
+		$follow_up = isset( $_POST['inquiry_follow_up'] ) && is_string( $_POST['inquiry_follow_up'] )
+			? sanitize_text_field( wp_unslash( $_POST['inquiry_follow_up'] ) )
+			: '';
+
+		if ( '' !== $follow_up ) {
+			$date   = DateTimeImmutable::createFromFormat( '!Y-m-d', $follow_up, wp_timezone() );
+			$errors = DateTimeImmutable::getLastErrors();
+
+			if ( ! $date || ( is_array( $errors ) && ( $errors['warning_count'] > 0 || $errors['error_count'] > 0 ) ) || $date->format( 'Y-m-d' ) !== $follow_up ) {
+				wp_die( esc_html__( 'La date de relance est invalide.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+			}
+		}
+
+		if ( '' !== $note ) {
+			$notes = get_post_meta( $inquiry_id, '_lc_inquiry_notes', true );
+			if ( ! is_array( $notes ) ) {
+				$notes = array();
+			}
+
+			$user    = wp_get_current_user();
+			$notes[] = array(
+				'content'     => $note,
+				'created_at'  => current_time( 'mysql' ),
+				'author_id'   => get_current_user_id(),
+				'author_name' => sanitize_text_field( $user->display_name ),
+			);
+
+			// Évite une croissance illimitée tout en conservant un historique récent utile.
+			update_post_meta( $inquiry_id, '_lc_inquiry_notes', array_slice( $notes, -100 ) );
+		}
+
+		if ( '' === $follow_up ) {
+			delete_post_meta( $inquiry_id, '_lc_inquiry_follow_up' );
+		} else {
+			update_post_meta( $inquiry_id, '_lc_inquiry_follow_up', $follow_up );
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'             => 'localcommerce-inquiries',
+					'activity_updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
 	/**
 	 * Place une demande client dans la corbeille.
 	 *
@@ -1386,6 +1460,9 @@ final class LocalCommerce_Admin {
 			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le statut de la demande a été mis à jour.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( isset( $_GET['activity_updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['activity_updated'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le suivi de la demande a été enregistré.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
 
 			<div class="lc-table-wrap">
 				<table class="widefat striped lc-inquiries-table">
@@ -1409,6 +1486,10 @@ final class LocalCommerce_Admin {
 								$subject    = get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true );
 								$status     = get_post_meta( $inquiry->ID, '_lc_inquiry_status', true );
 								$status     = in_array( $status, array( 'new', 'in_progress', 'closed' ), true ) ? $status : 'new';
+				$notes      = get_post_meta( $inquiry->ID, '_lc_inquiry_notes', true );
+				$notes      = is_array( $notes ) ? $notes : array();
+				$follow_up  = get_post_meta( $inquiry->ID, '_lc_inquiry_follow_up', true );
+				$follow_up  = is_string( $follow_up ) && preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $follow_up ) ? $follow_up : '';
 								$status_labels = array(
 									'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
 									'in_progress' => __( 'En cours', 'localcommerce-manager' ),
@@ -1455,6 +1536,72 @@ final class LocalCommerce_Admin {
 											<summary><?php esc_html_e( 'Lire le message', 'localcommerce-manager' ); ?></summary>
 											<div class="lc-inquiry-message"><?php echo wp_kses_post( wpautop( esc_html( $inquiry->post_content ) ) ); ?></div>
 										</details>
+										<?php if ( '' !== $follow_up ) : ?>
+											<?php
+											$today = current_time( 'Y-m-d' );
+											if ( $follow_up < $today ) {
+												$follow_up_label = __( 'Relance en retard', 'localcommerce-manager' );
+												$follow_up_class = ' is-overdue';
+											} elseif ( $follow_up === $today ) {
+												$follow_up_label = __( 'À relancer aujourd’hui', 'localcommerce-manager' );
+												$follow_up_class = ' is-due';
+											} else {
+												$follow_up_label = sprintf(
+													/* translators: %s: next follow-up date. */
+													__( 'À relancer le %s', 'localcommerce-manager' ),
+													date_i18n( get_option( 'date_format' ), strtotime( $follow_up ) )
+												);
+												$follow_up_class = '';
+											}
+											?>
+											<p class="lc-inquiry-follow-up__status<?php echo esc_attr( $follow_up_class ); ?>">
+												<strong><?php echo esc_html( $follow_up_label ); ?></strong>
+											</p>
+										<?php endif; ?>
+										<details class="lc-inquiry-notes">
+											<summary>
+												<?php
+												printf(
+													/* translators: %d: number of internal notes. */
+													esc_html__( 'Notes internes (%d)', 'localcommerce-manager' ),
+													count( $notes )
+												);
+												?>
+											</summary>
+											<?php if ( $notes ) : ?>
+												<ol class="lc-inquiry-notes__list">
+													<?php foreach ( $notes as $note_entry ) : ?>
+														<?php
+														if ( ! is_array( $note_entry ) || empty( $note_entry['content'] ) || ! is_string( $note_entry['content'] ) ) {
+															continue;
+														}
+														$note_author = isset( $note_entry['author_name'] ) && is_string( $note_entry['author_name'] ) ? $note_entry['author_name'] : __( 'Équipe du commerce', 'localcommerce-manager' );
+														$note_date   = isset( $note_entry['created_at'] ) && is_string( $note_entry['created_at'] ) ? $note_entry['created_at'] : '';
+														?>
+														<li>
+															<p><?php echo esc_html( $note_entry['content'] ); ?></p>
+															<small><?php echo esc_html( $note_author ); ?><?php echo $note_date ? ' · ' . esc_html( $note_date ) : ''; ?></small>
+														</li>
+													<?php endforeach; ?>
+												</ol>
+											<?php else : ?>
+												<p class="description"><?php esc_html_e( 'Aucune note interne pour le moment.', 'localcommerce-manager' ); ?></p>
+											<?php endif; ?>
+										</details>
+										<form class="lc-inquiry-activity-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+											<input type="hidden" name="action" value="lc_save_inquiry_activity">
+											<input type="hidden" name="inquiry_id" value="<?php echo esc_attr( (string) $inquiry->ID ); ?>">
+											<?php wp_nonce_field( 'lc_save_inquiry_activity_' . $inquiry->ID ); ?>
+											<label>
+												<span><?php esc_html_e( 'Ajouter une note interne', 'localcommerce-manager' ); ?></span>
+												<textarea name="inquiry_note" rows="2" maxlength="2000"></textarea>
+											</label>
+											<label>
+												<span><?php esc_html_e( 'Prochaine relance', 'localcommerce-manager' ); ?></span>
+												<input type="date" name="inquiry_follow_up" value="<?php echo esc_attr( $follow_up ); ?>">
+											</label>
+											<button type="submit" class="button button-small"><?php esc_html_e( 'Enregistrer le suivi', 'localcommerce-manager' ); ?></button>
+										</form>
 									</td>
 									<td><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette demande dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
 								</tr>

@@ -47,6 +47,12 @@ WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement s
 
 Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon commerce > Demandes clients** et tente d'envoyer une notification à l'adresse e-mail définie dans le profil du commerce (ou à l'adresse administrateur en l'absence de celle-ci). Un champ piège simple filtre les robots basiques. Ce mécanisme ne remplace pas un service anti-spam avancé. Les demandes contiennent des données personnelles : configure une politique de confidentialité et supprime les messages qui ne sont plus nécessaires.
 
+## Suivi client et confidentialité
+
+Chaque demande peut recevoir des notes internes horodatées et une date de prochaine relance dans **Mon commerce > Demandes clients**. Les relances en retard et celles prévues le jour même sont signalées ; aucun e-mail ou SMS automatique n’est envoyé.
+
+LocalCommerce branche les demandes sur **Outils > Exporter les données personnelles** et **Outils > Effacer les données personnelles**. L’export inclut les messages, coordonnées, statut, prochaine relance et notes internes. L’effacement supprime définitivement les demandes correspondant à l’adresse e-mail traitée. Publie une politique de confidentialité, définis la durée de conservation et vérifie l’identité du demandeur avant toute opération.
+
 ## Arrêter ou réinitialiser
 
 Arrêter les conteneurs en conservant la base :
