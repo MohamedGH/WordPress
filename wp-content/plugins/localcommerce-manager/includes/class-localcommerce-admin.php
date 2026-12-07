@@ -511,9 +511,14 @@ final class LocalCommerce_Admin {
 		check_admin_referer( 'lc_save_business_profile', 'lc_business_nonce' );
 
 		$submitted = isset( $_POST['business'] ) && is_array( $_POST['business'] ) ? wp_unslash( $_POST['business'] ) : array();
-		$profile   = array(
+		$activity  = isset( $submitted['activity'] ) && is_string( $submitted['activity'] ) ? sanitize_key( $submitted['activity'] ) : 'autre';
+		if ( ! array_key_exists( $activity, $this->get_business_types() ) ) {
+			$activity = 'autre';
+		}
+
+		$profile = array(
 			'name'     => isset( $submitted['name'] ) ? sanitize_text_field( $submitted['name'] ) : '',
-			'activity' => isset( $submitted['activity'] ) && array_key_exists( $submitted['activity'], $this->get_business_types() ) ? sanitize_key( $submitted['activity'] ) : 'autre',
+			'activity' => $activity,
 			'phone'    => isset( $submitted['phone'] ) ? sanitize_text_field( $submitted['phone'] ) : '',
 			'email'    => isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '',
 			'address'  => isset( $submitted['address'] ) ? sanitize_textarea_field( $submitted['address'] ) : '',
@@ -567,7 +572,7 @@ final class LocalCommerce_Admin {
 				</div>
 			</header>
 
-			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
+			<?php if ( isset( $_GET['updated'] ) && is_string( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Les informations du commerce ont été enregistrées.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 
