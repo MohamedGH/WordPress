@@ -71,9 +71,6 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
-		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
-		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
-		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
