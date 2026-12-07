@@ -118,3 +118,9 @@
 <!-- wp:localcommerce/offers-grid {"limit":4,"offerKind":"all"} /-->
 
 <!-- wp:localcommerce/business-info /-->
+
+
+<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"48px","bottom":"16px"}}}} -->
+<h2 class="wp-block-heading" style="margin-top:48px;margin-bottom:16px">Une question ? Contactez-nous.</h2>
+<!-- /wp:heading -->
+<!-- wp:localcommerce/contact-form /-->
