@@ -68,6 +68,9 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_save_loss', array( $this, 'save_loss' ) );
 		add_action( 'admin_post_lc_delete_loss', array( $this, 'delete_loss' ) );
 		add_action( 'admin_post_lc_run_setup', array( $this, 'run_setup' ) );
+		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
+		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
+		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
@@ -170,6 +173,15 @@ final class LocalCommerce_Admin {
 
 		add_submenu_page(
 			'localcommerce-manager',
+			__( 'Demandes clients', 'localcommerce-manager' ),
+			__( 'Demandes clients', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-inquiries',
+			array( $this, 'render_inquiries' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
 			__( 'Suivi des pertes', 'localcommerce-manager' ),
 			__( 'Suivi des pertes', 'localcommerce-manager' ),
 			'manage_localcommerce',
@@ -220,6 +232,7 @@ final class LocalCommerce_Admin {
 			'edit.php?post_type=lc_offer',
 			'edit.php?post_type=product',
 			'edit.php?post_type=lc_product',
+			'edit.php?post_type=lc_inquiry',
 			'woocommerce',
 		);
 
@@ -300,6 +313,8 @@ final class LocalCommerce_Admin {
 		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
 		$loss_counts   = wp_count_posts( 'lc_loss' );
 		$loss_count    = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
+		$inquiry_counts = wp_count_posts( 'lc_inquiry' );
+		$inquiry_count  = isset( $inquiry_counts->private ) ? (int) $inquiry_counts->private : 0;
 		$product_count  = 0;
 		$product_counts = wp_count_posts( 'lc_product' );
 		$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
@@ -319,6 +334,7 @@ final class LocalCommerce_Admin {
 				<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $product_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $offer_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $loss_count ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $inquiry_count ); ?></strong></div>
 			</div>
 
 			<div class="lc-card-grid">
@@ -352,6 +368,12 @@ final class LocalCommerce_Admin {
 					__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
 					admin_url( 'admin.php?page=localcommerce-offers' ),
 					__( 'Gérer les offres', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Demandes clients', 'localcommerce-manager' ),
+					__( 'Consultez les demandes envoyées depuis le formulaire de contact de votre site.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-inquiries' ),
+					__( 'Consulter les demandes', 'localcommerce-manager' )
 				);
 				$this->render_action_card(
 					__( 'Suivi des pertes', 'localcommerce-manager' ),
@@ -1097,6 +1119,271 @@ final class LocalCommerce_Admin {
 
 		update_option( 'show_on_front', 'page' );
 		update_option( 'page_on_front', $post->ID );
+	}
+
+
+	/**
+	 * Redirige vers le formulaire après un envoi public.
+	 *
+	 * @param string $status Statut à afficher.
+	 * @return void
+	 */
+	private function redirect_inquiry_form( $status ) {
+		$referer = wp_get_referer();
+		$target  = wp_validate_redirect( $referer, home_url( '/' ) );
+		$target  = remove_query_arg( 'lc_inquiry_status', $target );
+
+		wp_safe_redirect(
+			add_query_arg(
+				'lc_inquiry_status',
+				sanitize_key( $status ),
+				$target
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Enregistre une demande envoyée depuis le formulaire public.
+	 *
+	 * @return void
+	 */
+	public function submit_public_inquiry() {
+		$nonce = isset( $_POST['lc_inquiry_nonce'] ) && is_string( $_POST['lc_inquiry_nonce'] )
+			? sanitize_text_field( wp_unslash( $_POST['lc_inquiry_nonce'] ) )
+			: '';
+
+		if ( '' === $nonce || ! wp_verify_nonce( $nonce, 'lc_submit_inquiry' ) ) {
+			$this->redirect_inquiry_form( 'error' );
+		}
+
+		$submitted = isset( $_POST['lc_inquiry'] ) && is_array( $_POST['lc_inquiry'] )
+			? wp_unslash( $_POST['lc_inquiry'] )
+			: array();
+
+		$honeypot = isset( $submitted['website'] ) ? sanitize_text_field( $submitted['website'] ) : '';
+		if ( '' !== $honeypot ) {
+			// Les robots qui remplissent le champ piège reçoivent une confirmation neutre.
+			$this->redirect_inquiry_form( 'sent' );
+		}
+
+		$name    = isset( $submitted['name'] ) ? sanitize_text_field( $submitted['name'] ) : '';
+		$email   = isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '';
+		$phone   = isset( $submitted['phone'] ) ? sanitize_text_field( $submitted['phone'] ) : '';
+		$subject = isset( $submitted['subject'] ) ? sanitize_text_field( $submitted['subject'] ) : '';
+		$message = isset( $submitted['message'] ) ? sanitize_textarea_field( $submitted['message'] ) : '';
+
+		if ( function_exists( 'mb_substr' ) ) {
+			$name    = mb_substr( $name, 0, 100 );
+			$email   = mb_substr( $email, 0, 190 );
+			$phone   = mb_substr( $phone, 0, 60 );
+			$subject = mb_substr( $subject, 0, 160 );
+			$message = mb_substr( $message, 0, 5000 );
+		} else {
+			$name    = substr( $name, 0, 100 );
+			$email   = substr( $email, 0, 190 );
+			$phone   = substr( $phone, 0, 60 );
+			$subject = substr( $subject, 0, 160 );
+			$message = substr( $message, 0, 5000 );
+		}
+
+		if ( '' === $name || '' === $message || ( '' === $email && '' === $phone ) || ( '' !== $email && ! is_email( $email ) ) ) {
+			$this->redirect_inquiry_form( 'invalid' );
+		}
+
+		if ( '' === $subject ) {
+			$subject = __( 'Demande depuis le site', 'localcommerce-manager' );
+		}
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'    => 'lc_inquiry',
+				'post_status'  => 'private',
+				'post_title'   => sprintf(
+					/* translators: 1: sender name, 2: subject. */
+					__( '%1$s — %2$s', 'localcommerce-manager' ),
+					$name,
+					$subject
+				),
+				'post_content' => $message,
+				'post_author'  => 0,
+			),
+			true
+		);
+
+		if ( is_wp_error( $post_id ) ) {
+			$this->redirect_inquiry_form( 'error' );
+		}
+
+		update_post_meta( $post_id, '_lc_inquiry_name', $name );
+		update_post_meta( $post_id, '_lc_inquiry_email', $email );
+		update_post_meta( $post_id, '_lc_inquiry_phone', $phone );
+		update_post_meta( $post_id, '_lc_inquiry_subject', $subject );
+
+		$profile   = get_option( 'localcommerce_business_profile', array() );
+		$recipient = isset( $profile['email'] ) && is_email( $profile['email'] )
+			? $profile['email']
+			: get_option( 'admin_email' );
+		$shop_name = isset( $profile['name'] ) && '' !== $profile['name']
+			? sanitize_text_field( $profile['name'] )
+			: get_bloginfo( 'name' );
+
+		if ( is_email( $recipient ) ) {
+			$mail_subject = sprintf(
+				/* translators: %s: business name. */
+				__( 'Nouvelle demande depuis le site de %s', 'localcommerce-manager' ),
+				$shop_name
+			);
+			$mail_body = implode(
+				"\n",
+				array(
+					__( 'Une nouvelle demande a été envoyée depuis votre site.', 'localcommerce-manager' ),
+					'',
+					__( 'Nom :', 'localcommerce-manager' ) . ' ' . $name,
+					__( 'E-mail :', 'localcommerce-manager' ) . ' ' . ( '' !== $email ? $email : __( 'Non renseigné', 'localcommerce-manager' ) ),
+					__( 'Téléphone :', 'localcommerce-manager' ) . ' ' . ( '' !== $phone ? $phone : __( 'Non renseigné', 'localcommerce-manager' ) ),
+					__( 'Objet :', 'localcommerce-manager' ) . ' ' . $subject,
+					'',
+					$message,
+				)
+			);
+
+			$headers = array();
+			if ( is_email( $email ) ) {
+				$headers[] = 'Reply-To: ' . $email;
+			}
+
+			wp_mail( $recipient, $mail_subject, $mail_body, $headers );
+		}
+
+		$this->redirect_inquiry_form( 'sent' );
+	}
+
+	/**
+	 * Place une demande client dans la corbeille.
+	 *
+	 * @return void
+	 */
+	public function delete_inquiry() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		$inquiry_id = isset( $_GET['inquiry_id'] ) ? absint( $_GET['inquiry_id'] ) : 0;
+		check_admin_referer( 'lc_delete_inquiry_' . $inquiry_id );
+
+		$inquiry = get_post( $inquiry_id );
+		if ( ! $inquiry || 'lc_inquiry' !== $inquiry->post_type ) {
+			wp_die( esc_html__( 'Demande client introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
+		}
+
+		wp_trash_post( $inquiry_id );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => 'localcommerce-inquiries',
+					'deleted' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Affiche les demandes reçues depuis le formulaire public.
+	 *
+	 * @return void
+	 */
+	public function render_inquiries() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas consulter les demandes clients.', 'localcommerce-manager' ) );
+		}
+
+		$inquiries = get_posts(
+			array(
+				'post_type'      => 'lc_inquiry',
+				'post_status'    => 'private',
+				'posts_per_page' => 200,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'RELATION CLIENT', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Les messages envoyés depuis le formulaire de contact de votre site sont enregistrés ici et transmis à l’adresse e-mail du commerce.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+
+			<?php if ( isset( $_GET['deleted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La demande a été envoyée dans la corbeille.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+
+			<div class="lc-table-wrap">
+				<table class="widefat striped lc-inquiries-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Contact', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Objet', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Message', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Action', 'localcommerce-manager' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php if ( $inquiries ) : ?>
+							<?php foreach ( $inquiries as $inquiry ) : ?>
+								<?php
+								$name       = get_post_meta( $inquiry->ID, '_lc_inquiry_name', true );
+								$email      = get_post_meta( $inquiry->ID, '_lc_inquiry_email', true );
+								$phone      = get_post_meta( $inquiry->ID, '_lc_inquiry_phone', true );
+								$subject    = get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true );
+								$delete_url = wp_nonce_url(
+									add_query_arg(
+										array(
+											'action'     => 'lc_delete_inquiry',
+											'inquiry_id' => $inquiry->ID,
+										),
+										admin_url( 'admin-post.php' )
+									),
+									'lc_delete_inquiry_' . $inquiry->ID
+								);
+								?>
+								<tr>
+									<td><?php echo esc_html( get_the_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $inquiry ) ); ?></td>
+									<td>
+										<strong><?php echo esc_html( $name ); ?></strong>
+										<?php if ( is_email( $email ) ) : ?>
+											<br><a href="<?php echo esc_url( 'mailto:' . $email ); ?>"><?php echo esc_html( $email ); ?></a>
+										<?php endif; ?>
+										<?php if ( '' !== $phone ) : ?>
+											<br><?php echo esc_html( $phone ); ?>
+										<?php endif; ?>
+									</td>
+									<td><?php echo esc_html( $subject ); ?></td>
+									<td>
+										<details>
+											<summary><?php esc_html_e( 'Lire le message', 'localcommerce-manager' ); ?></summary>
+											<div class="lc-inquiry-message"><?php echo wp_kses_post( wpautop( esc_html( $inquiry->post_content ) ) ); ?></div>
+										</details>
+									</td>
+									<td><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette demande dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
+								</tr>
+							<?php endforeach; ?>
+						<?php else : ?>
+							<tr><td colspan="5"><?php esc_html_e( 'Aucune demande reçue pour le moment.', 'localcommerce-manager' ); ?></td></tr>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<p class="description"><?php esc_html_e( 'Les messages peuvent contenir des données personnelles. Supprimez les demandes lorsqu’elles ne sont plus nécessaires et indiquez cette collecte dans votre politique de confidentialité.', 'localcommerce-manager' ); ?></p>
+		</div>
+		<?php
 	}
 
 	/**
