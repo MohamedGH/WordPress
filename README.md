@@ -58,6 +58,7 @@ Pour une installation manuelle :
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
+- Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
 - WooCommerce reste une intégration facultative pour les commerces qui souhaitent ensuite vendre en ligne.
 - Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
 - Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
@@ -69,7 +70,7 @@ Pour une installation manuelle :
 
 ## Permissions
 
-Le rôle commerçant peut gérer toutes les pages, les produits du catalogue LocalCommerce, les offres et les médias du site auquel son compte appartient, ainsi que les informations de l'établissement. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
+Le rôle commerçant peut gérer toutes les pages, les produits du catalogue LocalCommerce, leurs catégories, les offres et les médias du site auquel son compte appartient, ainsi que les informations de l'établissement. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
 
 Un administrateur conserve l'accès complet. La configuration des coordonnées du commerce est accessible au rôle commerçant et à l'administrateur.
 
@@ -81,6 +82,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
+- WooCommerce reste facultatif et séparé pour le panier, les commandes et les paiements.
 - Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
 
 ## Tests
