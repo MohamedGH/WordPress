@@ -124,3 +124,47 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 	color: #59665f;
 	font-size: .85rem;
 }
+
+
+/* Product attributes configured for the merchant's business activity. */
+.localcommerce-product-attributes {
+	margin: 1.5rem 0;
+	padding: 1.25rem;
+	border: 1px solid #e2e8e4;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.localcommerce-product-attributes h2 {
+	margin-top: 0;
+	font-size: 1.2rem;
+}
+
+.localcommerce-product-attributes dl {
+	display: grid;
+	gap: .65rem;
+	margin: 0;
+}
+
+.localcommerce-product-attributes__row {
+	display: grid;
+	grid-template-columns: minmax(120px, .7fr) minmax(0, 1.3fr);
+	gap: 12px;
+	padding-bottom: .65rem;
+	border-bottom: 1px solid #edf0ed;
+}
+
+.localcommerce-product-attributes__row:last-child {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.localcommerce-product-attributes dt {
+	color: #59665f;
+	font-weight: 650;
+}
+
+.localcommerce-product-attributes dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
