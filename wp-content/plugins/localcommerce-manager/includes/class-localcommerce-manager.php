@@ -144,7 +144,7 @@ final class LocalCommerce_Manager {
 			wp_register_script(
 				$handle,
 				LOCALCOMMERCE_MANAGER_URL . $relative_path,
-				array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
+				array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n', 'wp-plugins', 'wp-edit-post', 'wp-core-data', 'wp-data' ),
 				(string) filemtime( $script_path ),
 				true
 			);
