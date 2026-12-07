@@ -19,7 +19,7 @@ final class LocalCommerce_Roles {
 	 *
 	 * @var string
 	 */
-	const VERSION = '1.0.0';
+	const VERSION = '1.1.0';
 
 	/**
 	 * Installe ou met à jour les rôles.
