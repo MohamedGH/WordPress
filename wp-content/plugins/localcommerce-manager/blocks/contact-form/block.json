@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/contact-form",
+  "version": "0.1.0",
+  "title": "Formulaire de contact",
+  "category": "widgets",
+  "icon": "email",
+  "description": "Permet aux visiteurs d'envoyer une demande au commerce.",
+  "textdomain": "localcommerce-manager",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
