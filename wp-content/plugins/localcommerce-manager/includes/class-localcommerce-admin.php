@@ -154,7 +154,7 @@ final class LocalCommerce_Admin {
 			'localcommerce-manager',
 			__( 'Produits', 'localcommerce-manager' ),
 			__( 'Produits', 'localcommerce-manager' ),
-			'edit_products',
+			'edit_lc_products',
 			'localcommerce-products',
 			array( $this, 'render_products' )
 		);
@@ -219,6 +219,7 @@ final class LocalCommerce_Admin {
 			'options-general.php',
 			'edit.php?post_type=lc_offer',
 			'edit.php?post_type=product',
+			'edit.php?post_type=lc_product',
 			'woocommerce',
 		);
 
@@ -299,12 +300,9 @@ final class LocalCommerce_Admin {
 		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
 		$loss_counts   = wp_count_posts( 'lc_loss' );
 		$loss_count    = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
-		$product_count = 0;
-
-		if ( post_type_exists( 'product' ) ) {
-			$product_counts = wp_count_posts( 'product' );
-			$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
-		}
+		$product_count  = 0;
+		$product_counts = wp_count_posts( 'lc_product' );
+		$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
 		?>
 		<div class="wrap lc-admin">
 			<header class="lc-page-header">
@@ -460,7 +458,7 @@ final class LocalCommerce_Admin {
 	 * @return void
 	 */
 	public function render_products() {
-		if ( ! current_user_can( 'edit_products' ) ) {
+		if ( ! current_user_can( 'edit_lc_products' ) ) {
 			wp_die( esc_html__( 'Vous ne pouvez pas gérer les produits.', 'localcommerce-manager' ) );
 		}
 		?>
@@ -469,28 +467,37 @@ final class LocalCommerce_Admin {
 				<div>
 					<p class="lc-eyebrow"><?php esc_html_e( 'CATALOGUE', 'localcommerce-manager' ); ?></p>
 					<h1><?php esc_html_e( 'Produits', 'localcommerce-manager' ); ?></h1>
-					<p><?php esc_html_e( 'Gérez les produits et les catégories de votre commerce.', 'localcommerce-manager' ); ?></p>
+					<p><?php esc_html_e( 'Présentez vos produits sans activer de panier ni de paiement en ligne. Le catalogue LocalCommerce est intégré à WordPress.', 'localcommerce-manager' ); ?></p>
 				</div>
+				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=lc_product' ) ); ?>"><?php esc_html_e( 'Ajouter un produit', 'localcommerce-manager' ); ?></a>
 			</header>
+			<div class="lc-card-grid">
+				<?php
+				$this->render_action_card(
+					__( 'Tous les produits', 'localcommerce-manager' ),
+					__( 'Consultez, recherchez et modifiez les produits de votre catalogue LocalCommerce.', 'localcommerce-manager' ),
+					admin_url( 'edit.php?post_type=lc_product' ),
+					__( 'Ouvrir le catalogue', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Catégories de produits', 'localcommerce-manager' ),
+					__( 'Organisez votre catalogue par familles, rayons ou types de prestations.', 'localcommerce-manager' ),
+					admin_url( 'edit-tags.php?taxonomy=lc_product_category&post_type=lc_product' ),
+					__( 'Gérer les catégories', 'localcommerce-manager' )
+				);
+				?>
+			</div>
 			<?php if ( class_exists( 'WooCommerce' ) ) : ?>
 				<div class="lc-card-grid">
 					<?php
 					$this->render_action_card(
-						__( 'Tous les produits', 'localcommerce-manager' ),
-						__( 'Consultez et modifiez votre catalogue WooCommerce.', 'localcommerce-manager' ),
+						__( 'Catalogue WooCommerce (optionnel)', 'localcommerce-manager' ),
+						__( 'Accédez séparément aux produits WooCommerce si votre commerce utilise aussi une boutique avec panier et paiement.', 'localcommerce-manager' ),
 						admin_url( 'edit.php?post_type=product' ),
-						__( 'Ouvrir le catalogue', 'localcommerce-manager' )
-					);
-					$this->render_action_card(
-						__( 'Ajouter un produit', 'localcommerce-manager' ),
-						__( 'Ajoutez un produit avec son nom, sa description, ses photos et ses catégories.', 'localcommerce-manager' ),
-						admin_url( 'post-new.php?post_type=product' ),
-						__( 'Ajouter un produit', 'localcommerce-manager' )
+						__( 'Ouvrir WooCommerce', 'localcommerce-manager' )
 					);
 					?>
 				</div>
-			<?php else : ?>
-				<div class="notice notice-info inline"><p><?php esc_html_e( 'WooCommerce n’est pas installé. Le catalogue produits sera disponible après son installation et son activation par l’administrateur.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 		</div>
 		<?php
