@@ -934,28 +934,82 @@ final class LocalCommerce_Admin {
 			wp_die( esc_html__( 'Vous ne pouvez pas accéder au suivi des pertes.', 'localcommerce-manager' ) );
 		}
 
-		$records = get_posts(
-			array(
-				'post_type'      => 'lc_loss',
-				'post_status'    => 'private',
-				'posts_per_page' => 200,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-			)
+		$selected_period = isset( $_GET['period'] ) && is_string( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : 'all';
+		if ( ! in_array( $selected_period, array( 'all', 'month', 'previous_month', 'year' ), true ) ) {
+			$selected_period = 'all';
+		}
+
+		$period_start = '';
+		$period_end   = '';
+		$now          = current_datetime();
+
+		switch ( $selected_period ) {
+			case 'month':
+				$period_start = $now->format( 'Y-m-01' );
+				$period_end   = $now->format( 'Y-m-t' );
+				break;
+			case 'previous_month':
+				$previous_month = $now->modify( 'first day of previous month' );
+				$period_start   = $previous_month->format( 'Y-m-01' );
+				$period_end     = $previous_month->format( 'Y-m-t' );
+				break;
+			case 'year':
+				$period_start = $now->format( 'Y-01-01' );
+				$period_end   = $now->format( 'Y-12-31' );
+				break;
+		}
+
+		$query_args = array(
+			'post_type'      => 'lc_loss',
+			'post_status'    => 'private',
+			'posts_per_page' => 500,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
 		);
 
-		$total_loss     = 0;
+		if ( '' !== $period_start && '' !== $period_end ) {
+			$query_args['meta_query'] = array(
+				array(
+					'key'     => '_lc_loss_date',
+					'value'   => array( $period_start, $period_end ),
+					'compare' => 'BETWEEN',
+					'type'    => 'DATE',
+				),
+			);
+		}
+
+		$records = get_posts( $query_args );
+
+		$total_loss      = 0;
 		$total_recovered = 0;
-		$total_quantity = 0;
+		$total_quantity  = 0;
+		$reason_totals   = array_fill_keys( array_keys( $this->get_loss_reasons() ), 0 );
+		$product_totals  = array();
 
 		foreach ( $records as $record ) {
-			$quantity          = absint( get_post_meta( $record->ID, '_lc_loss_quantity', true ) );
-			$unit_cost         = (float) get_post_meta( $record->ID, '_lc_loss_unit_cost', true );
-			$recovered_amount  = (float) get_post_meta( $record->ID, '_lc_loss_recovered_amount', true );
-			$total_loss       += $quantity * $unit_cost;
-			$total_recovered  += $recovered_amount;
-			$total_quantity   += $quantity;
+			$product          = get_post_meta( $record->ID, '_lc_loss_product', true );
+			$quantity         = absint( get_post_meta( $record->ID, '_lc_loss_quantity', true ) );
+			$unit_cost        = (float) get_post_meta( $record->ID, '_lc_loss_unit_cost', true );
+			$recovered_amount = (float) get_post_meta( $record->ID, '_lc_loss_recovered_amount', true );
+			$reason           = get_post_meta( $record->ID, '_lc_loss_reason', true );
+			$loss_value       = $quantity * $unit_cost;
+
+			$total_loss      += $loss_value;
+			$total_recovered += $recovered_amount;
+			$total_quantity  += $quantity;
+
+			if ( isset( $reason_totals[ $reason ] ) ) {
+				$reason_totals[ $reason ] += $loss_value;
+			}
+
+			$product_key = '' !== $product ? $product : __( 'Produit non renseigné', 'localcommerce-manager' );
+			if ( ! isset( $product_totals[ $product_key ] ) ) {
+				$product_totals[ $product_key ] = 0;
+			}
+			$product_totals[ $product_key ] += $loss_value;
 		}
+
+		arsort( $product_totals );
 		?>
 		<div class="wrap lc-admin">
 			<header class="lc-page-header">
@@ -965,6 +1019,18 @@ final class LocalCommerce_Admin {
 					<p><?php esc_html_e( 'Enregistrez les produits jetés ou détériorés pour comprendre leur coût et suivre les recettes récupérées grâce aux ventes remisées.', 'localcommerce-manager' ); ?></p>
 				</div>
 			</header>
+
+			<form class="lc-loss-filter" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+				<input type="hidden" name="page" value="localcommerce-losses">
+				<label for="lc-loss-period"><?php esc_html_e( 'Période à analyser', 'localcommerce-manager' ); ?></label>
+				<select id="lc-loss-period" name="period">
+					<option value="all" <?php selected( $selected_period, 'all' ); ?>><?php esc_html_e( 'Toute la période', 'localcommerce-manager' ); ?></option>
+					<option value="month" <?php selected( $selected_period, 'month' ); ?>><?php esc_html_e( 'Mois en cours', 'localcommerce-manager' ); ?></option>
+					<option value="previous_month" <?php selected( $selected_period, 'previous_month' ); ?>><?php esc_html_e( 'Mois précédent', 'localcommerce-manager' ); ?></option>
+					<option value="year" <?php selected( $selected_period, 'year' ); ?>><?php esc_html_e( 'Année en cours', 'localcommerce-manager' ); ?></option>
+				</select>
+				<button class="button" type="submit"><?php esc_html_e( 'Appliquer', 'localcommerce-manager' ); ?></button>
+			</form>
 
 			<?php if ( isset( $_GET['saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['saved'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration de perte a été enregistrée.', 'localcommerce-manager' ); ?></p></div>
@@ -977,6 +1043,29 @@ final class LocalCommerce_Admin {
 				<div class="lc-stat"><span><?php esc_html_e( 'Valeur des pertes au coût d’achat', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_loss, 2 ) ); ?> €</strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Quantité perdue', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_quantity ) ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Recettes récupérées déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_recovered, 2 ) ); ?> €</strong></div>
+			</div>
+
+			<div class="lc-loss-breakdowns">
+				<section class="lc-card">
+					<h2><?php esc_html_e( 'Pertes par motif', 'localcommerce-manager' ); ?></h2>
+					<ul class="lc-loss-breakdown-list">
+						<?php foreach ( $this->get_loss_reasons() as $reason_key => $reason_label ) : ?>
+							<li><span><?php echo esc_html( $reason_label ); ?></span><strong><?php echo esc_html( number_format_i18n( $reason_totals[ $reason_key ], 2 ) ); ?> €</strong></li>
+						<?php endforeach; ?>
+					</ul>
+				</section>
+				<section class="lc-card">
+					<h2><?php esc_html_e( 'Produits les plus concernés', 'localcommerce-manager' ); ?></h2>
+					<?php if ( $product_totals ) : ?>
+						<ul class="lc-loss-breakdown-list">
+							<?php foreach ( array_slice( $product_totals, 0, 5, true ) as $product_name => $product_loss ) : ?>
+								<li><span><?php echo esc_html( $product_name ); ?></span><strong><?php echo esc_html( number_format_i18n( $product_loss, 2 ) ); ?> €</strong></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php else : ?>
+						<p><?php esc_html_e( 'Aucune donnée pour cette période.', 'localcommerce-manager' ); ?></p>
+					<?php endif; ?>
+				</section>
 			</div>
 
 			<section class="lc-form-card lc-loss-form-card">
