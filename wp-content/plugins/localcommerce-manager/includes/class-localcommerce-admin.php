@@ -68,6 +68,28 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_save_loss', array( $this, 'save_loss' ) );
 		add_action( 'admin_post_lc_delete_loss', array( $this, 'delete_loss' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
+		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
+	}
+
+
+	/**
+	 * Dirige le commerçant vers son espace dédié après connexion.
+	 *
+	 * @param string           $redirect_to           URL de redirection par défaut.
+	 * @param string           $requested_redirect_to URL demandée.
+	 * @param WP_User|WP_Error $user                  Utilisateur authentifié.
+	 * @return string
+	 */
+	public function merchant_login_redirect( $redirect_to, $requested_redirect_to, $user ) {
+		if ( is_wp_error( $user ) || ! ( $user instanceof WP_User ) ) {
+			return $redirect_to;
+		}
+
+		if ( user_can( $user, 'manage_localcommerce' ) && ! user_can( $user, 'manage_options' ) ) {
+			return admin_url( 'admin.php?page=localcommerce-manager' );
+		}
+
+		return $redirect_to;
 	}
 
 	/**
