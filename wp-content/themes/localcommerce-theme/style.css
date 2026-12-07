@@ -168,3 +168,60 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 	margin: 0;
 	overflow-wrap: anywhere;
 }
+
+
+/* Native product catalog cards. */
+.localcommerce-featured-products__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: 1.25rem;
+}
+
+.localcommerce-product-card {
+	overflow: hidden;
+	padding: 1rem;
+	border: 1px solid #e2e8e4;
+	border-radius: 12px;
+	background: #fff;
+}
+
+.localcommerce-product-card__link {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+}
+
+.localcommerce-product-card__image {
+	margin: -1rem -1rem 1rem;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+	background: #f3f4f1;
+}
+
+.localcommerce-product-card__image img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.localcommerce-product-card__title {
+	margin: .25rem 0 .6rem;
+	font-size: 1.1rem;
+}
+
+.localcommerce-product-card__price,
+.localcommerce-product-detail-price {
+	color: #245b4a;
+	font-size: 1.2rem;
+	font-weight: 700;
+}
+
+.localcommerce-product-card__excerpt {
+	margin: .6rem 0 0;
+	color: #59665f;
+	font-size: .9rem;
+}
+
+.localcommerce-product-detail-price {
+	margin: 1rem 0;
+}
