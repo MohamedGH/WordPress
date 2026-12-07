@@ -379,47 +379,69 @@ final class LocalCommerce_Manager {
 	 * @return void
 	 */
 	public function register_product_meta() {
-		if ( ! post_type_exists( 'product' ) ) {
-			return;
+		$post_types = array( 'lc_product' );
+
+		if ( post_type_exists( 'product' ) ) {
+			$post_types[] = 'product';
+			add_post_type_support( 'product', 'custom-fields' );
 		}
 
-		add_post_type_support( 'product', 'custom-fields' );
-
 		$product_fields = array(
-			'_lc_attr_origin'      => __( 'Origine / provenance', 'localcommerce-manager' ),
-			'_lc_attr_piece'       => __( 'Morceau / pièce', 'localcommerce-manager' ),
-			'_lc_attr_race'        => __( 'Race', 'localcommerce-manager' ),
-			'_lc_attr_maturation'  => __( 'Maturation', 'localcommerce-manager' ),
-			'_lc_attr_flour'       => __( 'Farine / céréales', 'localcommerce-manager' ),
-			'_lc_attr_allergens'   => __( 'Allergènes', 'localcommerce-manager' ),
-			'_lc_attr_weight'      => __( 'Poids / format', 'localcommerce-manager' ),
-			'_lc_attr_ingredients' => __( 'Ingrédients / composition', 'localcommerce-manager' ),
-			'_lc_attr_variety'     => __( 'Variété', 'localcommerce-manager' ),
-			'_lc_attr_colors'      => __( 'Couleurs', 'localcommerce-manager' ),
-			'_lc_attr_season'      => __( 'Saison', 'localcommerce-manager' ),
-			'_lc_attr_brand'       => __( 'Marque', 'localcommerce-manager' ),
-			'_lc_attr_material'    => __( 'Matière / matériau', 'localcommerce-manager' ),
-			'_lc_attr_size'        => __( 'Taille / dimensions', 'localcommerce-manager' ),
-			'_lc_attr_volume'      => __( 'Contenance', 'localcommerce-manager' ),
+			'_lc_product_price' => array(
+				'type'              => 'number',
+				'default'           => 0,
+				'sanitize_callback' => function ( $value ) {
+					return max( 0, (float) $value );
+				},
+			),
+			'_lc_product_price_mode' => array(
+				'type'              => 'string',
+				'default'           => 'show',
+				'sanitize_callback' => function ( $value ) {
+					$value = sanitize_key( $value );
+					return in_array( $value, array( 'show', 'hide' ), true ) ? $value : 'show';
+				},
+			),
+			'_lc_attr_origin'      => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_piece'       => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_race'        => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_maturation'  => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_flour'       => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_allergens'   => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_weight'      => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_ingredients' => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_variety'     => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_colors'      => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_season'      => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_brand'       => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_material'    => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_size'        => array( 'type' => 'string', 'default' => '' ),
+			'_lc_attr_volume'      => array( 'type' => 'string', 'default' => '' ),
 		);
 
 		$can_edit_product = function ( $allowed, $meta_key, $post_id ) {
 			return current_user_can( 'edit_post', $post_id );
 		};
 
-		foreach ( $product_fields as $meta_key => $label ) {
-			register_post_meta(
-				'product',
-				$meta_key,
-				array(
-					'type'              => 'string',
-					'single'            => true,
-					'default'           => '',
-					'show_in_rest'      => true,
-					'sanitize_callback' => 'sanitize_text_field',
-					'auth_callback'     => $can_edit_product,
-				)
-			);
+		foreach ( $post_types as $post_type ) {
+			foreach ( $product_fields as $meta_key => $args ) {
+				if ( 'string' === $args['type'] ) {
+					$args['sanitize_callback'] = 'sanitize_text_field';
+				}
+
+				register_post_meta(
+					$post_type,
+					$meta_key,
+					array_merge(
+						$args,
+						array(
+							'single'        => true,
+							'show_in_rest'  => true,
+							'auth_callback' => $can_edit_product,
+						)
+					)
+				);
+			}
 		}
 	}
 
@@ -434,7 +456,7 @@ final class LocalCommerce_Manager {
 		}
 
 		$screen = get_current_screen();
-		if ( ! $screen || 'product' !== $screen->post_type ) {
+		if ( ! $screen || ! in_array( $screen->post_type, array( 'lc_product', 'product' ), true ) ) {
 			return;
 		}
 
@@ -445,7 +467,8 @@ final class LocalCommerce_Manager {
 			'localcommerce-product-attributes-editor',
 			'LocalCommerceProductAttributes',
 			array(
-				'activity' => $activity,
+				'activity'  => $activity,
+				'postType'  => $screen->post_type,
 			)
 		);
 		wp_enqueue_script( 'localcommerce-product-attributes-editor' );
@@ -462,6 +485,30 @@ final class LocalCommerce_Manager {
 			return;
 		}
 
+		echo $this->get_product_details_markup( $product_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is escaped in the helper.
+	}
+
+	/**
+	 * Ajoute les attributs métier au contenu d'une fiche produit LocalCommerce.
+	 *
+	 * @param string $content Contenu initial.
+	 * @return string
+	 */
+	public function append_local_product_attributes( $content ) {
+		if ( ! is_singular( 'lc_product' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+
+		return $content . $this->get_product_details_markup( get_the_ID() );
+	}
+
+	/**
+	 * Construit les informations métier sécurisées d'un produit.
+	 *
+	 * @param int $product_id Identifiant du produit.
+	 * @return string
+	 */
+	private function get_product_details_markup( $product_id ) {
 		$fields = array(
 			'_lc_attr_origin'      => __( 'Origine / provenance', 'localcommerce-manager' ),
 			'_lc_attr_piece'       => __( 'Morceau / pièce', 'localcommerce-manager' ),
@@ -488,21 +535,34 @@ final class LocalCommerce_Manager {
 			}
 		}
 
-		if ( empty( $values ) ) {
-			return;
+		$price_mode = get_post_meta( $product_id, '_lc_product_price_mode', true );
+		$price      = (float) get_post_meta( $product_id, '_lc_product_price', true );
+		$markup     = '';
+
+		if ( $price > 0 && 'hide' !== $price_mode ) {
+			$markup .= '<p class="localcommerce-product-detail-price"><strong>';
+			$markup .= esc_html( number_format_i18n( $price, 2 ) . ' €' );
+			$markup .= '</strong></p>';
 		}
 
-		echo '<section class="localcommerce-product-attributes">';
-		echo '<h2>' . esc_html__( 'Informations complémentaires', 'localcommerce-manager' ) . '</h2>';
-		echo '<dl>';
-		foreach ( $values as $label => $value ) {
-			echo '<div class="localcommerce-product-attributes__row">';
-			echo '<dt>' . esc_html( $label ) . '</dt>';
-			echo '<dd>' . esc_html( $value ) . '</dd>';
-			echo '</div>';
+		if ( empty( $values ) ) {
+			return $markup;
 		}
-		echo '</dl>';
-		echo '</section>';
+
+		$markup .= '<section class="localcommerce-product-attributes">';
+		$markup .= '<h2>' . esc_html__( 'Informations complémentaires', 'localcommerce-manager' ) . '</h2>';
+		$markup .= '<dl>';
+
+		foreach ( $values as $label => $value ) {
+			$markup .= '<div class="localcommerce-product-attributes__row">';
+			$markup .= '<dt>' . esc_html( $label ) . '</dt>';
+			$markup .= '<dd>' . esc_html( $value ) . '</dd>';
+			$markup .= '</div>';
+		}
+
+		$markup .= '</dl></section>';
+
+		return $markup;
 	}
 
 	/**
