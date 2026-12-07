@@ -53,7 +53,7 @@ Pour une installation manuelle :
 ## Fonctions présentes
 
 - Tableau de bord commerçant avec accès rapide aux fonctions courantes et compteur de déclarations de pertes.
-- Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes.
+- Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes. La première page Accueil LocalCommerce publiée devient la page d’accueil statique si le site n’en possède pas déjà.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
@@ -82,9 +82,8 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
-- WooCommerce reste facultatif et séparé pour le panier, les commandes et les paiements.
-- Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
+- Le smoke test automatisé valide l’activation du plugin et du thème, les types de contenu, les blocs dynamiques, les modèles métier, les capacités et le rendu avec des données de test. Une recette manuelle du parcours commerçant en navigateur reste à effectuer.
 
 ## Tests
 
-Le workflow GitHub Actions `PHP lint` vérifie la syntaxe des fichiers PHP à chaque push et pull request. Cette vérification ne remplace pas les tests d'intégration dans WordPress.
+Le workflow GitHub Actions `WordPress checks` vérifie la syntaxe PHP, JavaScript et JSON, puis lance un WordPress réel avec `wp-env` pour tester l’activation, les types de contenu, les blocs dynamiques, les modèles et les rôles.
