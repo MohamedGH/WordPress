@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           php_script="$(cat <<'PHP'
-          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry");
+          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry", "lc_stock_movement");
           foreach ($required_types as $type) {
             if (!post_type_exists($type)) {
               fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
@@ -135,8 +135,18 @@ jobs:
           }
 
           $product_meta = get_registered_meta_keys("post", "lc_product");
-          if (!isset($product_meta["_lc_product_price"]) || !isset($product_meta["_lc_attr_origin"])) {
+          if (!isset($product_meta["_lc_product_price"]) || !isset($product_meta["_lc_attr_origin"]) || !isset($product_meta["_lc_stock_tracked"]) || !isset($product_meta["_lc_stock_quantity"]) || !isset($product_meta["_lc_stock_alert_threshold"])) {
             fwrite(STDERR, "Les métadonnées du catalogue natif ne sont pas enregistrées." . PHP_EOL);
+            exit(1);
+          }
+
+          $stock_manager = LocalCommerce_Stock::instance();
+          if (!has_action("admin_post_lc_update_stock", array($stock_manager, "handle_stock_update"))) {
+            fwrite(STDERR, "Le gestionnaire des mouvements de stock n'est pas enregistré." . PHP_EOL);
+            exit(1);
+          }
+          if ($stock_manager->get_stock_status(false, 0, 3) !== "untracked" || $stock_manager->get_stock_status(true, 0, 3) !== "out" || $stock_manager->get_stock_status(true, 2, 2) !== "low" || $stock_manager->get_stock_status(true, 5, 2) !== "ok") {
+            fwrite(STDERR, "La classification du stock et des alertes de seuil est incorrecte." . PHP_EOL);
             exit(1);
           }
 
@@ -180,6 +190,9 @@ jobs:
           }
           update_post_meta($test_product_id, "_lc_product_price", 4.90);
           update_post_meta($test_product_id, "_lc_attr_origin", "Production locale");
+          update_post_meta($test_product_id, "_lc_stock_tracked", true);
+          update_post_meta($test_product_id, "_lc_stock_quantity", 4);
+          update_post_meta($test_product_id, "_lc_stock_alert_threshold", 2);
           update_post_meta($test_product_id, "_lc_attr_piece", "=HYPERLINK(\"https://example.test\",\"test\")");
           $csv_admin = LocalCommerce_Admin::instance();
           if (!has_action("admin_post_lc_export_catalog_csv", array($csv_admin, "export_catalog_csv"))) {
@@ -190,7 +203,7 @@ jobs:
           $csv_row_method->setAccessible(true);
           $product_csv_row = $csv_row_method->invoke($csv_admin, get_post($test_product_id), "products");
           $product_csv_json = wp_json_encode($product_csv_row);
-          if (strpos($product_csv_json, "LocalCommerce Smoke Product") === false || strpos($product_csv_json, "4.90") === false || strpos($product_csv_json, "Production locale") === false || strpos($product_csv_json, "'=HYPERLINK") === false) {
+          if (strpos($product_csv_json, "LocalCommerce Smoke Product") === false || strpos($product_csv_json, "4.90") === false || strpos($product_csv_json, "Production locale") === false || strpos($product_csv_json, "'=HYPERLINK") === false || strpos($product_csv_json, '"oui"') === false || strpos($product_csv_json, '"4"') === false || strpos($product_csv_json, '"2"') === false) {
             fwrite(STDERR, "L’export CSV du catalogue ne conserve pas les champs ou ne neutralise pas les formules." . PHP_EOL);
             exit(1);
           }
