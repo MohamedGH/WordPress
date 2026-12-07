@@ -73,6 +73,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Les produits reposent sur WooCommerce ; le plugin ne remplace pas un système complet de stock.
 - Les offres disposent de champs structurés pour les prix, quantités et dates.
 - Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable.
+- Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
