@@ -1,0 +1,72 @@
+# Développement local
+
+## Prérequis
+
+- Node.js (version LTS).
+- Docker Desktop ou un moteur Docker compatible avec Docker Compose v2.
+- Git.
+
+## Démarrer WordPress
+
+À la racine du dépôt :
+
+```powershell
+npm install --global @wordpress/env
+wp-env start
+```
+
+L'environnement est disponible sur `http://localhost:8888`.
+
+Identifiants locaux par défaut de wp-env :
+
+- Utilisateur : `admin`
+- Mot de passe : `password`
+
+Le fichier `.wp-env.json` déclare le plugin LocalCommerce Manager et le thème LocalCommerce. Après le démarrage, vérifie leur activation :
+
+```powershell
+wp-env run cli wp plugin is-active localcommerce-manager
+wp-env run cli wp theme activate localcommerce-theme
+```
+
+## Créer un compte commerçant
+
+```powershell
+wp-env run cli wp user create gerant gerant@example.test --role=lc_merchant --user_pass="ChangeMe-Local-2026!"
+```
+
+Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ».
+
+## WooCommerce
+
+Le catalogue produits, les blocs liés aux produits et les attributs métier nécessitent WooCommerce. Installe-le depuis Extensions > Ajouter dans le tableau de bord local, puis active-le.
+
+Les pages, les modèles Gutenberg, les offres et le suivi des pertes fonctionnent sans WooCommerce.
+
+## Arrêter ou réinitialiser
+
+Arrêter les conteneurs en conservant la base :
+
+```powershell
+wp-env stop
+```
+
+Réinitialiser la base et les données de l'environnement local :
+
+```powershell
+wp-env clean all
+```
+
+Supprimer complètement l'environnement :
+
+```powershell
+wp-env destroy
+```
+
+## Contrôles automatisés
+
+GitHub Actions exécute :
+- `php -l` sur tous les fichiers PHP du code source ;
+- `node --check` sur les scripts JavaScript ;
+- la validation de tous les fichiers JSON ;
+- un test WordPress réel vérifiant les types de contenu, les blocs Gutenberg, les modèles métier et le rôle Commerçant.
