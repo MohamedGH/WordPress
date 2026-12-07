@@ -80,7 +80,7 @@ jobs:
       - name: Vérifier les types de contenu, blocs, modèles et permissions
         run: |
           npx wp-env run cli wp eval '
-          $required_types = array("lc_offer", "lc_loss");
+          $required_types = array("lc_product", "lc_offer", "lc_loss");
           foreach ($required_types as $type) {
             if (!post_type_exists($type)) {
               fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
@@ -120,6 +120,25 @@ jobs:
           $merchant = get_role("lc_merchant");
           if (!$merchant || !$merchant->has_cap("manage_localcommerce")) {
             fwrite(STDERR, "Le rôle Commerçant n’a pas été installé." . PHP_EOL);
+            exit(1);
+          }
+
+          $product_meta = get_registered_meta_keys("post", "lc_product");
+          if (!isset($product_meta["_lc_product_price"]) || !isset($product_meta["_lc_attr_origin"])) {
+            fwrite(STDERR, "Les métadonnées du catalogue natif ne sont pas enregistrées." . PHP_EOL);
+            exit(1);
+          }
+
+          $merchant_product_caps = array("edit_lc_products", "publish_lc_products", "manage_lc_product_categories");
+          foreach ($merchant_product_caps as $capability) {
+            if (!$merchant->has_cap($capability)) {
+              fwrite(STDERR, "Capacité commerçant manquante: " . $capability . PHP_EOL);
+              exit(1);
+            }
+          }
+
+          if (!taxonomy_exists("lc_product_category")) {
+            fwrite(STDERR, "La taxonomie des produits n’est pas enregistrée." . PHP_EOL);
             exit(1);
           }
 
