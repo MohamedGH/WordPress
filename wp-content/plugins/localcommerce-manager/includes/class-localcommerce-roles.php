@@ -19,7 +19,7 @@ final class LocalCommerce_Roles {
 	 *
 	 * @var string
 	 */
-	const VERSION = '1.3.0';
+	const VERSION = '1.4.0';
 
 	/**
 	 * Installe ou met à jour les rôles.
@@ -31,6 +31,21 @@ final class LocalCommerce_Roles {
 			'read'                         => true,
 			'upload_files'                 => true,
 			'manage_localcommerce'         => true,
+			'edit_lc_product'              => true,
+			'read_lc_product'              => true,
+			'delete_lc_product'            => true,
+			'edit_lc_products'             => true,
+			'edit_others_lc_products'      => true,
+			'publish_lc_products'          => true,
+			'read_private_lc_products'     => true,
+			'delete_lc_products'           => true,
+			'delete_others_lc_products'    => true,
+			'delete_private_lc_products'   => true,
+			'delete_published_lc_products' => true,
+			'edit_private_lc_products'     => true,
+			'edit_published_lc_products'   => true,
+			'manage_lc_product_categories' => true,
+			'assign_lc_product_categories' => true,
 			'edit_lc_loss'                 => true,
 			'read_lc_loss'                 => true,
 			'delete_lc_loss'               => true,
