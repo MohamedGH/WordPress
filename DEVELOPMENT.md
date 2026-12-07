@@ -39,7 +39,7 @@ Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ».
 
 ## WooCommerce
 
-Le catalogue produits LocalCommerce, ses catégories, le bloc produits et les attributs métier fonctionnent sans WooCommerce.
+Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fiches publiques et les attributs métier fonctionnent sans WooCommerce.
 
 WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement si tu souhaites tester un panier, des commandes et le paiement en ligne. Les attributs métier peuvent alors également être réutilisés pour ses fiches produits.
 
