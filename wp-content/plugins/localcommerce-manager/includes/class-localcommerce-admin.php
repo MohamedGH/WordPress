@@ -65,6 +65,8 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_post_lc_save_business_profile', array( $this, 'save_business_profile' ) );
 		add_action( 'admin_post_lc_create_page_from_pattern', array( $this, 'create_page_from_pattern' ) );
+		add_action( 'admin_post_lc_save_loss', array( $this, 'save_loss' ) );
+		add_action( 'admin_post_lc_delete_loss', array( $this, 'delete_loss' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 	}
 
@@ -131,6 +133,15 @@ final class LocalCommerce_Admin {
 			'edit_lc_offers',
 			'localcommerce-offers',
 			array( $this, 'render_offers' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Suivi des pertes', 'localcommerce-manager' ),
+			__( 'Suivi des pertes', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-losses',
+			array( $this, 'render_losses' )
 		);
 
 		add_submenu_page(
@@ -301,6 +312,12 @@ final class LocalCommerce_Admin {
 					__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
 					admin_url( 'admin.php?page=localcommerce-offers' ),
 					__( 'Gérer les offres', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Suivi des pertes', 'localcommerce-manager' ),
+					__( 'Enregistrez les produits jetés, leur coût et les recettes récupérées grâce aux remises.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-losses' ),
+					__( 'Consulter les pertes', 'localcommerce-manager' )
 				);
 				$this->render_action_card(
 					__( 'Photos et documents', 'localcommerce-manager' ),
@@ -781,6 +798,274 @@ final class LocalCommerce_Admin {
 
 		wp_safe_redirect( $edit_url );
 		exit;
+	}
+
+
+	/**
+	 * Motifs de pertes autorisés.
+	 *
+	 * @return array
+	 */
+	private function get_loss_reasons() {
+		return array(
+			'unsold'       => __( 'Invendu', 'localcommerce-manager' ),
+			'expired'      => __( 'Date limite dépassée', 'localcommerce-manager' ),
+			'damaged'      => __( 'Produit endommagé / cassé', 'localcommerce-manager' ),
+			'deteriorated' => __( 'Détérioration', 'localcommerce-manager' ),
+			'other'        => __( 'Autre motif', 'localcommerce-manager' ),
+		);
+	}
+
+	/**
+	 * Enregistre une déclaration de perte.
+	 *
+	 * @return void
+	 */
+	public function save_loss() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'lc_save_loss' );
+
+		$submitted = isset( $_POST['loss'] ) && is_array( $_POST['loss'] ) ? wp_unslash( $_POST['loss'] ) : array();
+		$product   = isset( $submitted['product'] ) ? sanitize_text_field( $submitted['product'] ) : '';
+		$quantity  = isset( $submitted['quantity'] ) ? absint( $submitted['quantity'] ) : 0;
+		$unit_cost = isset( $submitted['unit_cost'] ) ? (float) $submitted['unit_cost'] : 0;
+		$reason    = isset( $submitted['reason'] ) ? sanitize_key( $submitted['reason'] ) : 'other';
+		$loss_date = isset( $submitted['date'] ) ? sanitize_text_field( $submitted['date'] ) : current_time( 'Y-m-d' );
+		$recovered = isset( $submitted['recovered_amount'] ) ? (float) $submitted['recovered_amount'] : 0;
+
+		if ( '' === $product || 0 >= $quantity || 0 > $unit_cost || 0 > $recovered ) {
+			wp_die( esc_html__( 'Veuillez renseigner un produit, une quantité positive et des montants valides.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		if ( ! array_key_exists( $reason, $this->get_loss_reasons() ) ) {
+			$reason = 'other';
+		}
+
+		$date_object = DateTime::createFromFormat( '!Y-m-d', $loss_date );
+		if ( ! $date_object || $date_object->format( 'Y-m-d' ) !== $loss_date ) {
+			wp_die( esc_html__( 'La date de la perte est invalide.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'lc_loss',
+				'post_status' => 'private',
+				'post_title'  => sprintf( '%1$s — %2$s', $product, $loss_date ),
+				'post_author' => get_current_user_id(),
+			),
+			true
+		);
+
+		if ( is_wp_error( $post_id ) ) {
+			wp_die( esc_html( $post_id->get_error_message() ), '', array( 'response' => 500 ) );
+		}
+
+		update_post_meta( $post_id, '_lc_loss_product', $product );
+		update_post_meta( $post_id, '_lc_loss_quantity', $quantity );
+		update_post_meta( $post_id, '_lc_loss_unit_cost', round( $unit_cost, 2 ) );
+		update_post_meta( $post_id, '_lc_loss_reason', $reason );
+		update_post_meta( $post_id, '_lc_loss_date', $loss_date );
+		update_post_meta( $post_id, '_lc_loss_recovered_amount', round( $recovered, 2 ) );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'  => 'localcommerce-losses',
+					'saved' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Place une déclaration de perte dans la corbeille.
+	 *
+	 * @return void
+	 */
+	public function delete_loss() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		$loss_id = isset( $_GET['loss_id'] ) ? absint( $_GET['loss_id'] ) : 0;
+		check_admin_referer( 'lc_delete_loss_' . $loss_id );
+
+		$loss = get_post( $loss_id );
+		if ( ! $loss || 'lc_loss' !== $loss->post_type ) {
+			wp_die( esc_html__( 'Déclaration de perte introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
+		}
+
+		wp_trash_post( $loss_id );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => 'localcommerce-losses',
+					'deleted' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Affiche le formulaire et le journal des pertes.
+	 *
+	 * @return void
+	 */
+	public function render_losses() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas accéder au suivi des pertes.', 'localcommerce-manager' ) );
+		}
+
+		$records = get_posts(
+			array(
+				'post_type'      => 'lc_loss',
+				'post_status'    => 'private',
+				'posts_per_page' => 200,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		$total_loss     = 0;
+		$total_recovered = 0;
+		$total_quantity = 0;
+
+		foreach ( $records as $record ) {
+			$quantity          = absint( get_post_meta( $record->ID, '_lc_loss_quantity', true ) );
+			$unit_cost         = (float) get_post_meta( $record->ID, '_lc_loss_unit_cost', true );
+			$recovered_amount  = (float) get_post_meta( $record->ID, '_lc_loss_recovered_amount', true );
+			$total_loss       += $quantity * $unit_cost;
+			$total_recovered  += $recovered_amount;
+			$total_quantity   += $quantity;
+		}
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'PILOTAGE DU COMMERCE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Suivi des pertes', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Enregistrez les produits jetés ou détériorés pour comprendre leur coût et suivre les recettes récupérées grâce aux ventes remisées.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+
+			<?php if ( isset( $_GET['saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['saved'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration de perte a été enregistrée.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( isset( $_GET['deleted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration a été envoyée dans la corbeille.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+
+			<div class="lc-stats">
+				<div class="lc-stat"><span><?php esc_html_e( 'Valeur des pertes au coût d’achat', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_loss, 2 ) ); ?> €</strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Quantité perdue', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_quantity ) ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Recettes récupérées déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_recovered, 2 ) ); ?> €</strong></div>
+			</div>
+
+			<section class="lc-form-card lc-loss-form-card">
+				<h2><?php esc_html_e( 'Enregistrer une perte', 'localcommerce-manager' ); ?></h2>
+				<p><?php esc_html_e( 'La valeur de la perte est calculée à partir de la quantité déclarée et du coût unitaire renseigné.', 'localcommerce-manager' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="lc_save_loss">
+					<?php wp_nonce_field( 'lc_save_loss' ); ?>
+					<div class="lc-form-grid">
+						<p>
+							<label for="lc-loss-product"><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></label>
+							<input class="regular-text" id="lc-loss-product" name="loss[product]" type="text" required>
+						</p>
+						<p>
+							<label for="lc-loss-date"><?php esc_html_e( 'Date de la perte', 'localcommerce-manager' ); ?></label>
+							<input id="lc-loss-date" name="loss[date]" type="date" value="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>" required>
+						</p>
+						<p>
+							<label for="lc-loss-quantity"><?php esc_html_e( 'Quantité perdue', 'localcommerce-manager' ); ?></label>
+							<input id="lc-loss-quantity" name="loss[quantity]" type="number" min="1" step="1" value="1" required>
+						</p>
+						<p>
+							<label for="lc-loss-unit-cost"><?php esc_html_e( 'Coût unitaire d’achat (€)', 'localcommerce-manager' ); ?></label>
+							<input id="lc-loss-unit-cost" name="loss[unit_cost]" type="number" min="0" step="0.01" value="0" required>
+						</p>
+						<p>
+							<label for="lc-loss-reason"><?php esc_html_e( 'Motif', 'localcommerce-manager' ); ?></label>
+							<select id="lc-loss-reason" name="loss[reason]">
+								<?php foreach ( $this->get_loss_reasons() as $key => $label ) : ?>
+									<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</p>
+						<p>
+							<label for="lc-loss-recovered"><?php esc_html_e( 'Recettes récupérées grâce aux remises (€)', 'localcommerce-manager' ); ?></label>
+							<input id="lc-loss-recovered" name="loss[recovered_amount]" type="number" min="0" step="0.01" value="0">
+						</p>
+					</div>
+					<?php submit_button( __( 'Enregistrer cette perte', 'localcommerce-manager' ) ); ?>
+				</form>
+			</section>
+
+			<section class="lc-loss-history">
+				<h2><?php esc_html_e( 'Historique des déclarations', 'localcommerce-manager' ); ?></h2>
+				<div class="lc-table-wrap">
+					<table class="widefat striped">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Motif', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Quantité', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Valeur de la perte', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Recettes récupérées', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Action', 'localcommerce-manager' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php if ( $records ) : ?>
+								<?php foreach ( $records as $record ) : ?>
+									<?php
+									$product         = get_post_meta( $record->ID, '_lc_loss_product', true );
+									$quantity        = absint( get_post_meta( $record->ID, '_lc_loss_quantity', true ) );
+									$unit_cost       = (float) get_post_meta( $record->ID, '_lc_loss_unit_cost', true );
+									$recovered       = (float) get_post_meta( $record->ID, '_lc_loss_recovered_amount', true );
+									$reason          = get_post_meta( $record->ID, '_lc_loss_reason', true );
+									$loss_date       = get_post_meta( $record->ID, '_lc_loss_date', true );
+									$reason_labels   = $this->get_loss_reasons();
+									$delete_url      = wp_nonce_url(
+										add_query_arg(
+											array(
+												'action'  => 'lc_delete_loss',
+												'loss_id' => $record->ID,
+											),
+											admin_url( 'admin-post.php' )
+										),
+										'lc_delete_loss_' . $record->ID
+									);
+									?>
+									<tr>
+										<td><?php echo esc_html( $loss_date ); ?></td>
+										<td><strong><?php echo esc_html( $product ); ?></strong></td>
+										<td><?php echo esc_html( isset( $reason_labels[ $reason ] ) ? $reason_labels[ $reason ] : $reason_labels['other'] ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( $quantity ) ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( $quantity * $unit_cost, 2 ) ); ?> €</td>
+										<td><?php echo esc_html( number_format_i18n( $recovered, 2 ) ); ?> €</td>
+										<td><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette déclaration dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
+									</tr>
+								<?php endforeach; ?>
+							<?php else : ?>
+								<tr><td colspan="7"><?php esc_html_e( 'Aucune perte enregistrée. Ajoutez une première déclaration ci-dessus.', 'localcommerce-manager' ); ?></td></tr>
+							<?php endif; ?>
+						</tbody>
+					</table>
+				</div>
+				<p class="description"><?php esc_html_e( 'Les montants présentés sont des déclarations internes calculées à partir des informations saisies. Ils ne remplacent pas une comptabilité ni un inventaire physique.', 'localcommerce-manager' ); ?></p>
+			</section>
+		</div>
+		<?php
 	}
 
 }
