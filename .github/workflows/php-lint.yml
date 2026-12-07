@@ -84,7 +84,7 @@ jobs:
       - name: Vérifier les types de contenu, blocs, modèles et permissions
         run: |
           npx wp-env run cli wp eval '
-          $required_types = array("lc_product", "lc_offer", "lc_loss");
+          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry");
           foreach ($required_types as $type) {
             if (!post_type_exists($type)) {
               fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
@@ -96,7 +96,8 @@ jobs:
           $required_blocks = array(
             "localcommerce/featured-products",
             "localcommerce/business-info",
-            "localcommerce/offers-grid"
+            "localcommerce/offers-grid",
+            "localcommerce/contact-form"
           );
           foreach ($required_blocks as $block) {
             if (!$blocks->is_registered($block)) {
@@ -124,6 +125,10 @@ jobs:
           $merchant = get_role("lc_merchant");
           if (!$merchant || !$merchant->has_cap("manage_localcommerce")) {
             fwrite(STDERR, "Le rôle Commerçant n’a pas été installé." . PHP_EOL);
+            exit(1);
+          }
+          if (!$merchant->has_cap("read_private_lc_inquiries") || !$merchant->has_cap("delete_lc_inquiry")) {
+            fwrite(STDERR, "Les droits de consultation des demandes clients sont absents." . PHP_EOL);
             exit(1);
           }
 
@@ -191,6 +196,30 @@ jobs:
             fwrite(STDERR, "Le bloc Informations du commerce ne rend pas les données du profil." . PHP_EOL);
             exit(1);
           }
+
+          $contact_html = do_blocks("<!-- wp:localcommerce/contact-form /-->");
+          if (strpos($contact_html, "<form") === false || strpos($contact_html, "lc_inquiry[name]") === false || strpos($contact_html, "lc_inquiry_nonce") === false) {
+            fwrite(STDERR, "Le bloc formulaire de contact ne produit pas un formulaire complet." . PHP_EOL);
+            exit(1);
+          }
+
+          $test_inquiry_id = wp_insert_post(array(
+            "post_type" => "lc_inquiry",
+            "post_status" => "private",
+            "post_title" => "LocalCommerce Smoke Inquiry",
+            "post_content" => "Message de test."
+          ), true);
+          if (is_wp_error($test_inquiry_id) || "private" !== get_post_status($test_inquiry_id)) {
+            fwrite(STDERR, "Le stockage privé des demandes clients n’est pas opérationnel." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_inquiry_id, "_lc_inquiry_name", "Visiteur test");
+          update_post_meta($test_inquiry_id, "_lc_inquiry_email", "visitor@example.test");
+          if ("Visiteur test" !== get_post_meta($test_inquiry_id, "_lc_inquiry_name", true)) {
+            fwrite(STDERR, "Les métadonnées des demandes clients ne sont pas conservées." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($test_inquiry_id, true);
 
           $test_offer_id = wp_insert_post(array(
             "post_type" => "lc_offer",
