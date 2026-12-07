@@ -60,7 +60,7 @@ wp-content/
 
 ## Permissions
 
-Le rôle commerçant peut gérer les pages dont il est l'auteur, téléverser des médias, gérer ses offres et, si WooCommerce est activé, ses produits. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
+Le rôle commerçant peut gérer toutes les pages, les offres et les produits du site auquel son compte appartient, téléverser des médias et modifier les informations de l'établissement. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
 
 Un administrateur conserve l'accès complet. La configuration des coordonnées du commerce est accessible au rôle commerçant et à l'administrateur.
 
