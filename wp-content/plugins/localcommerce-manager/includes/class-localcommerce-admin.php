@@ -264,6 +264,8 @@ final class LocalCommerce_Admin {
 		$page_count    = isset( $page_counts->publish ) ? (int) $page_counts->publish : 0;
 		$offer_counts  = wp_count_posts( 'lc_offer' );
 		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
+		$loss_counts   = wp_count_posts( 'lc_loss' );
+		$loss_count    = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
 		$product_count = 0;
 
 		if ( post_type_exists( 'product' ) ) {
@@ -285,6 +287,7 @@ final class LocalCommerce_Admin {
 				<div class="lc-stat"><span><?php esc_html_e( 'Pages publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $page_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $product_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $offer_count ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $loss_count ); ?></strong></div>
 			</div>
 
 			<div class="lc-card-grid">
@@ -831,10 +834,17 @@ final class LocalCommerce_Admin {
 		$submitted = isset( $_POST['loss'] ) && is_array( $_POST['loss'] ) ? wp_unslash( $_POST['loss'] ) : array();
 		$product   = isset( $submitted['product'] ) ? sanitize_text_field( $submitted['product'] ) : '';
 		$quantity  = isset( $submitted['quantity'] ) ? absint( $submitted['quantity'] ) : 0;
-		$unit_cost = isset( $submitted['unit_cost'] ) ? (float) $submitted['unit_cost'] : 0;
-		$reason    = isset( $submitted['reason'] ) ? sanitize_key( $submitted['reason'] ) : 'other';
-		$loss_date = isset( $submitted['date'] ) ? sanitize_text_field( $submitted['date'] ) : current_time( 'Y-m-d' );
-		$recovered = isset( $submitted['recovered_amount'] ) ? (float) $submitted['recovered_amount'] : 0;
+		$unit_cost_raw = isset( $submitted['unit_cost'] ) ? $submitted['unit_cost'] : null;
+		$reason        = isset( $submitted['reason'] ) ? sanitize_key( $submitted['reason'] ) : 'other';
+		$loss_date     = isset( $submitted['date'] ) ? sanitize_text_field( $submitted['date'] ) : current_time( 'Y-m-d' );
+		$recovered_raw = isset( $submitted['recovered_amount'] ) ? $submitted['recovered_amount'] : '0';
+
+		if ( ! is_numeric( $unit_cost_raw ) || ! is_numeric( $recovered_raw ) ) {
+			wp_die( esc_html__( 'Les montants doivent être des nombres valides.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		$unit_cost = (float) $unit_cost_raw;
+		$recovered = (float) $recovered_raw;
 
 		if ( '' === $product || 0 >= $quantity || 0 > $unit_cost || 0 > $recovered ) {
 			wp_die( esc_html__( 'Veuillez renseigner un produit, une quantité positive et des montants valides.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
