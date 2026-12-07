@@ -6,7 +6,6 @@
 # Local WordPress environments
 /wp-config.php
 /wp/
-/.wp-env.json
 /.wp-env.override.json
 
 # Environment and secrets
