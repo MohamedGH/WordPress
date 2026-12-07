@@ -629,10 +629,16 @@ final class LocalCommerce_Admin {
 			'email'    => isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '',
 			'address'  => isset( $submitted['address'] ) ? sanitize_textarea_field( $submitted['address'] ) : '',
 			'whatsapp' => isset( $submitted['whatsapp'] ) ? sanitize_text_field( $submitted['whatsapp'] ) : '',
-			'hours'    => isset( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+			'hours'    => isset( $submitted['hours'] ) && is_string( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+			'description'        => isset( $submitted['description'] ) && is_string( $submitted['description'] ) ? sanitize_textarea_field( $submitted['description'] ) : '',
+			'facebook_url'       => isset( $submitted['facebook_url'] ) && is_string( $submitted['facebook_url'] ) ? esc_url_raw( $submitted['facebook_url'], array( 'http', 'https' ) ) : '',
+			'instagram_url'      => isset( $submitted['instagram_url'] ) && is_string( $submitted['instagram_url'] ) ? esc_url_raw( $submitted['instagram_url'], array( 'http', 'https' ) ) : '',
+			'tiktok_url'         => isset( $submitted['tiktok_url'] ) && is_string( $submitted['tiktok_url'] ) ? esc_url_raw( $submitted['tiktok_url'], array( 'http', 'https' ) ) : '',
+			'google_business_url'=> isset( $submitted['google_business_url'] ) && is_string( $submitted['google_business_url'] ) ? esc_url_raw( $submitted['google_business_url'], array( 'http', 'https' ) ) : '',
 		);
 
 		update_option( 'localcommerce_business_profile', $profile, false );
+		update_option( 'blogdescription', $profile['description'] );
 
 		wp_safe_redirect(
 			add_query_arg(
@@ -665,7 +671,12 @@ final class LocalCommerce_Admin {
 				'email'    => '',
 				'address'  => '',
 				'whatsapp' => '',
-				'hours'    => '',
+				'hours'                => '',
+				'description'         => '',
+				'facebook_url'        => '',
+				'instagram_url'       => '',
+				'tiktok_url'          => '',
+				'google_business_url' => '',
 			)
 		);
 		?>
@@ -718,6 +729,27 @@ final class LocalCommerce_Admin {
 					<p class="lc-form-wide">
 						<label for="lc-business-hours"><?php esc_html_e( 'Horaires d’ouverture', 'localcommerce-manager' ); ?></label>
 						<textarea class="large-text" rows="4" id="lc-business-hours" name="business[hours]"><?php echo esc_textarea( $profile['hours'] ); ?></textarea>
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-business-description"><?php esc_html_e( 'Présentation du commerce', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" rows="3" maxlength="500" id="lc-business-description" name="business[description]"><?php echo esc_textarea( $profile['description'] ); ?></textarea>
+						<span class="description"><?php esc_html_e( 'Une présentation courte et précise améliore les aperçus et aide les visiteurs à comprendre votre activité.', 'localcommerce-manager' ); ?></span>
+					</p>
+					<p>
+						<label for="lc-business-facebook"><?php esc_html_e( 'Page Facebook', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-facebook" name="business[facebook_url]" type="url" value="<?php echo esc_attr( $profile['facebook_url'] ); ?>" placeholder="https://www.facebook.com/">
+					</p>
+					<p>
+						<label for="lc-business-instagram"><?php esc_html_e( 'Compte Instagram', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-instagram" name="business[instagram_url]" type="url" value="<?php echo esc_attr( $profile['instagram_url'] ); ?>" placeholder="https://www.instagram.com/">
+					</p>
+					<p>
+						<label for="lc-business-tiktok"><?php esc_html_e( 'Compte TikTok', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-tiktok" name="business[tiktok_url]" type="url" value="<?php echo esc_attr( $profile['tiktok_url'] ); ?>" placeholder="https://www.tiktok.com/">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-business-google"><?php esc_html_e( 'Fiche Google Business Profile', 'localcommerce-manager' ); ?></label>
+						<input class="large-text" id="lc-business-google" name="business[google_business_url]" type="url" value="<?php echo esc_attr( $profile['google_business_url'] ); ?>" placeholder="https://maps.google.com/">
 					</p>
 				</div>
 
@@ -895,7 +927,12 @@ final class LocalCommerce_Admin {
 				'email'    => '',
 				'address'  => '',
 				'whatsapp' => '',
-				'hours'    => '',
+				'hours'                => '',
+				'description'         => '',
+				'facebook_url'        => '',
+				'instagram_url'       => '',
+				'tiktok_url'          => '',
+				'google_business_url' => '',
 			)
 		);
 		?>
@@ -962,6 +999,26 @@ final class LocalCommerce_Admin {
 						<label for="lc-setup-hours"><?php esc_html_e( 'Horaires d’ouverture', 'localcommerce-manager' ); ?></label>
 						<textarea class="large-text" id="lc-setup-hours" name="business[hours]" rows="4"><?php echo esc_textarea( $profile['hours'] ); ?></textarea>
 					</p>
+					<p class="lc-form-wide">
+						<label for="lc-setup-description"><?php esc_html_e( 'Présentation du commerce', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" id="lc-setup-description" name="business[description]" rows="3" maxlength="500"><?php echo esc_textarea( $profile['description'] ); ?></textarea>
+					</p>
+					<p>
+						<label for="lc-setup-facebook"><?php esc_html_e( 'Page Facebook', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-facebook" name="business[facebook_url]" type="url" value="<?php echo esc_attr( $profile['facebook_url'] ); ?>">
+					</p>
+					<p>
+						<label for="lc-setup-instagram"><?php esc_html_e( 'Compte Instagram', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-instagram" name="business[instagram_url]" type="url" value="<?php echo esc_attr( $profile['instagram_url'] ); ?>">
+					</p>
+					<p>
+						<label for="lc-setup-tiktok"><?php esc_html_e( 'Compte TikTok', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-tiktok" name="business[tiktok_url]" type="url" value="<?php echo esc_attr( $profile['tiktok_url'] ); ?>">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-setup-google"><?php esc_html_e( 'Fiche Google Business Profile', 'localcommerce-manager' ); ?></label>
+						<input class="large-text" id="lc-setup-google" name="business[google_business_url]" type="url" value="<?php echo esc_attr( $profile['google_business_url'] ); ?>">
+					</p>
 				</div>
 
 				<h2><?php esc_html_e( '2. Génération des premières pages', 'localcommerce-manager' ); ?></h2>
@@ -1004,11 +1061,17 @@ final class LocalCommerce_Admin {
 			'email'    => isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '',
 			'address'  => isset( $submitted['address'] ) ? sanitize_textarea_field( $submitted['address'] ) : '',
 			'whatsapp' => isset( $submitted['whatsapp'] ) ? sanitize_text_field( $submitted['whatsapp'] ) : '',
-			'hours'    => isset( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+			'hours'    => isset( $submitted['hours'] ) && is_string( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+			'description'        => isset( $submitted['description'] ) && is_string( $submitted['description'] ) ? sanitize_textarea_field( $submitted['description'] ) : '',
+			'facebook_url'       => isset( $submitted['facebook_url'] ) && is_string( $submitted['facebook_url'] ) ? esc_url_raw( $submitted['facebook_url'], array( 'http', 'https' ) ) : '',
+			'instagram_url'      => isset( $submitted['instagram_url'] ) && is_string( $submitted['instagram_url'] ) ? esc_url_raw( $submitted['instagram_url'], array( 'http', 'https' ) ) : '',
+			'tiktok_url'         => isset( $submitted['tiktok_url'] ) && is_string( $submitted['tiktok_url'] ) ? esc_url_raw( $submitted['tiktok_url'], array( 'http', 'https' ) ) : '',
+			'google_business_url'=> isset( $submitted['google_business_url'] ) && is_string( $submitted['google_business_url'] ) ? esc_url_raw( $submitted['google_business_url'], array( 'http', 'https' ) ) : '',
 		);
 
 		update_option( 'localcommerce_business_profile', $profile, false );
 		update_option( 'blogname', $name );
+		update_option( 'blogdescription', $profile['description'] );
 
 		$registry     = class_exists( 'WP_Block_Patterns_Registry' ) ? WP_Block_Patterns_Registry::get_instance() : null;
 		$pattern_slug = 'localcommerce-theme/' . $activity . '-home';

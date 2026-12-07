@@ -19,7 +19,12 @@ $profile = wp_parse_args(
 		'email'    => '',
 		'address'  => '',
 		'whatsapp' => '',
-		'hours'    => '',
+		'hours'             => '',
+		'description'      => '',
+		'facebook_url'     => '',
+		'instagram_url'    => '',
+		'tiktok_url'       => '',
+		'google_business_url' => '',
 	)
 );
 
@@ -71,7 +76,25 @@ if ( ! empty( $attributes['showWhatsapp'] ) && '' !== $profile['whatsapp'] ) {
 	}
 }
 
-if ( empty( $items ) ) {
+
+$social_links = array(
+	'Facebook' => $profile['facebook_url'],
+	'Instagram' => $profile['instagram_url'],
+	'TikTok' => $profile['tiktok_url'],
+	'Google Business Profile' => $profile['google_business_url'],
+);
+
+foreach ( $social_links as $social_label => $social_url ) {
+	if ( is_string( $social_url ) && '' !== $social_url && wp_http_validate_url( $social_url ) ) {
+		$items[] = sprintf(
+			'<li class="localcommerce-business-info__item localcommerce-business-info__social"><a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a></li>',
+			esc_url( $social_url ),
+			esc_html( $social_label )
+		);
+	}
+}
+
+if ( empty( $items ) && empty( $profile['description'] ) ) {
 	return;
 }
 
@@ -80,7 +103,12 @@ if ( empty( $items ) ) {
 	<?php if ( '' !== $profile['name'] ) : ?>
 		<h2 class="localcommerce-business-info__title"><?php echo esc_html( $profile['name'] ); ?></h2>
 	<?php endif; ?>
+	<?php if ( ! empty( $profile['description'] ) ) : ?>
+		<p class="localcommerce-business-info__description"><?php echo esc_html( $profile['description'] ); ?></p>
+	<?php endif; ?>
+	<?php if ( ! empty( $items ) ) : ?>
 	<ul class="localcommerce-business-info__list">
 		<?php echo implode( "\n", $items ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each list item is escaped when built above. ?>
 	</ul>
+	<?php endif; ?>
 </section>

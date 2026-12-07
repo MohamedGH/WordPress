@@ -55,7 +55,7 @@ Pour une installation manuelle :
 - Tableau de bord commerçant avec accès rapide aux fonctions courantes et compteur de déclarations de pertes.
 - Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes. La première page Accueil LocalCommerce publiée devient la page d’accueil statique si le site n’en possède pas déjà.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
-- Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
+- Bloc Gutenberg dynamique « Informations du commerce » qui réutilise les coordonnées, la description et les liens sociaux renseignés dans le profil.
 - Formulaire de contact Gutenberg : validation des champs, champ anti-spam, stockage privé, notification par e-mail et suivi des statuts (nouvelle, en cours, traitée).
 - Mini-CRM des demandes : notes internes horodatées, auteur de chaque note et date de prochaine relance, avec signalement des relances en retard ou prévues aujourd’hui.
 - Intégration aux outils de confidentialité WordPress : export des demandes et de leur historique, puis effacement définitif des demandes associées à une adresse e-mail lorsqu’une demande d’effacement est validée.
@@ -63,7 +63,8 @@ Pour une installation manuelle :
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
 - Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
 - WooCommerce reste une intégration facultative pour les commerces qui souhaitent ensuite vendre en ligne.
-- Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
+- Profil établissement avec description courte, coordonnées, horaires, WhatsApp, Facebook, Instagram, TikTok et fiche Google Business Profile.
+- Référencement local de base : méta-description, Open Graph/Twitter et données structurées Schema.org `LocalBusiness`, générés depuis le profil. Les plugins SEO spécialisés prennent la main pour éviter les doublons.
 - Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
 - Type de contenu **Offres** avec champs Gutenberg structurés : nature de l'offre, prix initial, prix proposé, quantité et période de disponibilité.
 - Bloc Gutenberg dynamique **Offres du commerce**, filtrable par promotions commerciales ou offres anti-gaspillage et limité aux offres publiées, disponibles et dans leur période.

@@ -190,11 +190,24 @@ jobs:
             "email" => "test@example.test",
             "address" => "1 rue de test",
             "whatsapp" => "",
-            "hours" => "Du lundi au samedi"
+            "hours" => "Du lundi au samedi",
+            "description" => "Commerce de proximité de test",
+            "facebook_url" => "https://www.facebook.com/localcommerce-test",
+            "instagram_url" => "https://www.instagram.com/localcommerce-test",
+            "tiktok_url" => "",
+            "google_business_url" => "https://maps.google.com/?q=commerce+test"
           ));
           $business_html = do_blocks("<!-- wp:localcommerce/business-info /-->");
-          if (strpos($business_html, "Commerce de test") === false || strpos($business_html, "1 rue de test") === false) {
-            fwrite(STDERR, "Le bloc Informations du commerce ne rend pas les données du profil." . PHP_EOL);
+          if (strpos($business_html, "Commerce de test") === false || strpos($business_html, "1 rue de test") === false || strpos($business_html, "Commerce de proximité de test") === false || strpos($business_html, "facebook.com/localcommerce-test") === false) {
+            fwrite(STDERR, "Le bloc Informations du commerce ne rend pas le profil et les réseaux sociaux." . PHP_EOL);
+            exit(1);
+          }
+
+          ob_start();
+          localcommerce_theme_render_seo_metadata();
+          $seo_head = ob_get_clean();
+          if (strpos($seo_head, 'name="description"') === false || strpos($seo_head, 'property="og:title"') === false || strpos($seo_head, 'application/ld+json') === false || strpos($seo_head, '"@type":"LocalBusiness"') === false || strpos($seo_head, "facebook.com/localcommerce-test") === false) {
+            fwrite(STDERR, "Les métadonnées SEO ou les données structurées LocalBusiness sont absentes." . PHP_EOL);
             exit(1);
           }
 

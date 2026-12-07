@@ -6,7 +6,7 @@ Description: Thème bloc WordPress sobre et flexible pour les commerces indépen
 Requires at least: 6.6
 Tested up to: 6.7
 Requires PHP: 8.1
-Version: 0.1.0
+Version: 0.2.0
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: localcommerce-theme
@@ -319,4 +319,16 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 	width: 1px !important;
 	height: 1px !important;
 	overflow: hidden !important;
+}
+
+
+.localcommerce-business-info__description {
+	margin: 0 0 1rem;
+	color: #59665f;
+}
+
+.localcommerce-business-info__social a {
+	font-weight: 650;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }

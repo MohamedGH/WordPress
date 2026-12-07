@@ -43,6 +43,10 @@ Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fich
 
 WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement si tu souhaites tester un panier, des commandes et le paiement en ligne. Les attributs métier peuvent alors également être réutilisés pour ses fiches produits.
 
+## Présence en ligne et référencement local
+
+Dans **Mon commerce > Mon établissement**, renseigne une description courte et les liens Facebook, Instagram, TikTok et Google Business Profile. Le bloc **Informations du commerce** affiche automatiquement les liens renseignés. Le thème génère une méta-description, les balises Open Graph/Twitter et un schéma Schema.org `LocalBusiness` à partir de ces informations. Vérifie l’adresse du commerce avant publication : elle est utilisée dans les données structurées. Si Yoast SEO, Rank Math ou AIOSEO est actif, les balises et le schéma LocalBusiness intégrés au thème sont désactivés pour éviter les doublons.
+
 ## Formulaire de contact
 
 Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon commerce > Demandes clients** et tente d'envoyer une notification à l'adresse e-mail définie dans le profil du commerce (ou à l'adresse administrateur en l'absence de celle-ci). Un champ piège simple filtre les robots basiques. Ce mécanisme ne remplace pas un service anti-spam avancé. Les demandes contiennent des données personnelles : configure une politique de confidentialité et supprime les messages qui ne sont plus nécessaires.
