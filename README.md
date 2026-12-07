@@ -51,6 +51,8 @@ wp-content/
 ## Fonctions présentes
 
 - Tableau de bord commerçant avec accès rapide aux fonctions courantes.
+- Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
+- Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Liens simplifiés vers la gestion des produits WooCommerce, des offres et des médias.
 - Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
@@ -68,7 +70,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 
 - Les produits reposent sur WooCommerce ; le plugin ne remplace pas un système complet de stock.
 - Les offres sont actuellement un type de contenu éditorial. Les champs de prix, quantité, disponibilité et suivi des pertes restent à implémenter.
-- Les modèles par métier sont des compositions de blocs à insérer, pas des sites complets préconfigurés.
+- Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
 
