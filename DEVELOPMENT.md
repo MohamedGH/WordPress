@@ -25,7 +25,7 @@ Identifiants locaux par défaut de wp-env :
 Le fichier `.wp-env.json` déclare le plugin LocalCommerce Manager et le thème LocalCommerce. Après le démarrage, vérifie leur activation :
 
 ```powershell
-wp-env run cli wp plugin is-active localcommerce-manager
+wp-env run cli wp plugin activate localcommerce-manager
 wp-env run cli wp theme activate localcommerce-theme
 ```
 
@@ -35,7 +35,7 @@ wp-env run cli wp theme activate localcommerce-theme
 wp-env run cli wp user create gerant gerant@example.test --role=lc_merchant --user_pass="ChangeMe-Local-2026!"
 ```
 
-Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ».
+Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ». L’assistant de démarrage se trouve dans ce menu et crée quatre pages brouillon. Après vérification et publication de la page Accueil, elle devient automatiquement la page d’accueil si aucune page d’accueil statique n’était déjà configurée.
 
 ## WooCommerce
 
