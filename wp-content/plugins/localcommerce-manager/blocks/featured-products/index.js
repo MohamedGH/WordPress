@@ -39,7 +39,7 @@
 					el(
 						'p',
 						{},
-						__( 'Les produits publiés dans WooCommerce seront affichés ici sur le site.', 'localcommerce-manager' )
+						__( 'Les produits publiés dans le catalogue LocalCommerce seront affichés ici sur le site. Aucun panier ni paiement n’est nécessaire.', 'localcommerce-manager' )
 					),
 					el(
 						'small',
