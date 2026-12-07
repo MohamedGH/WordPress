@@ -75,6 +75,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_post_lc_update_inquiry_status', array( $this, 'update_inquiry_status' ) );
 		add_action( 'admin_post_lc_save_inquiry_activity', array( $this, 'save_inquiry_activity' ) );
+		add_action( 'admin_post_lc_export_catalog_csv', array( $this, 'export_catalog_csv' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
@@ -479,6 +480,276 @@ final class LocalCommerce_Admin {
 		<?php
 	}
 
+
+	/**
+	 * Décrit les colonnes d'export du catalogue ou des offres.
+	 *
+	 * @param string $type Type d'export : products ou offers.
+	 * @return array
+	 */
+	private function get_catalog_export_headers( $type ) {
+		if ( 'products' === $type ) {
+			return array(
+				'ID',
+				'Nom',
+				'Slug',
+				'Statut',
+				'Catégories',
+				'Description courte',
+				'Description',
+				'Prix EUR',
+				'Mode de prix',
+				'Origine / provenance',
+				'Morceau / pièce',
+				'Race',
+				'Maturation',
+				'Farine / céréales',
+				'Allergènes',
+				'Poids / format',
+				'Ingrédients / composition',
+				'Variété',
+				'Couleurs',
+				'Saison',
+				'Marque',
+				'Matière / matériau',
+				'Taille / dimensions',
+				'Contenance',
+				'Image URL',
+				'URL publique',
+				'Créé le',
+				'Modifié le',
+			);
+		}
+
+		return array(
+			'ID',
+			'Nom',
+			'Slug',
+			'Statut',
+			'Type d’offre',
+			'Prix initial EUR',
+			'Prix proposé EUR',
+			'Quantité disponible',
+			'Disponible à partir de',
+			'Disponible jusqu’au',
+			'Description courte',
+			'Description',
+			'Image URL',
+			'URL publique',
+			'Créé le',
+			'Modifié le',
+		);
+	}
+
+	/**
+	 * Neutralise les cellules textuelles susceptibles d'être interprétées comme formules.
+	 *
+	 * @param mixed $value Valeur de cellule.
+	 * @return string
+	 */
+	private function sanitize_catalog_csv_cell( $value ) {
+		if ( ! is_scalar( $value ) && null !== $value ) {
+			return '';
+		}
+
+		$value = (string) $value;
+
+		// Évite l'exécution de formules Excel/LibreOffice lorsque le CSV est ouvert.
+		if ( preg_match( '/^[\x00-\x20]*[=+\-@]/u', $value ) ) {
+			$value = "'" . $value;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Construit une ligne CSV pour un produit ou une offre.
+	 *
+	 * @param WP_Post $post Publication à exporter.
+	 * @param string  $type Type d'export : products ou offers.
+	 * @return array
+	 */
+	private function get_catalog_export_row( $post, $type ) {
+		if ( ! $post instanceof WP_Post ) {
+			return array();
+		}
+
+		$base = array(
+			absint( $post->ID ),
+			$post->post_title,
+			$post->post_name,
+			$post->post_status,
+		);
+
+		if ( 'products' === $type ) {
+			$terms = get_the_terms( $post->ID, 'lc_product_category' );
+			$categories = array();
+
+			if ( is_array( $terms ) ) {
+				foreach ( $terms as $term ) {
+					if ( $term instanceof WP_Term ) {
+						$categories[] = $term->name;
+					}
+				}
+			}
+
+			$meta_keys = array(
+				'_lc_attr_origin',
+				'_lc_attr_piece',
+				'_lc_attr_race',
+				'_lc_attr_maturation',
+				'_lc_attr_flour',
+				'_lc_attr_allergens',
+				'_lc_attr_weight',
+				'_lc_attr_ingredients',
+				'_lc_attr_variety',
+				'_lc_attr_colors',
+				'_lc_attr_season',
+				'_lc_attr_brand',
+				'_lc_attr_material',
+				'_lc_attr_size',
+				'_lc_attr_volume',
+			);
+			$attributes = array();
+			foreach ( $meta_keys as $meta_key ) {
+				$attributes[] = get_post_meta( $post->ID, $meta_key, true );
+			}
+
+			$price = max( 0, (float) get_post_meta( $post->ID, '_lc_product_price', true ) );
+			$row   = array_merge(
+				$base,
+				array(
+					implode( ' | ', $categories ),
+					get_the_excerpt( $post ),
+					wp_strip_all_tags( strip_shortcodes( $post->post_content ) ),
+					number_format( $price, 2, '.', '' ),
+					get_post_meta( $post->ID, '_lc_product_price_mode', true ),
+				),
+				$attributes,
+				array(
+					get_the_post_thumbnail_url( $post, 'full' ),
+					get_permalink( $post ),
+					get_post_time( 'c', true, $post ),
+					get_post_modified_time( 'c', true, $post ),
+				)
+			);
+
+			return array_map( array( $this, 'sanitize_catalog_csv_cell' ), $row );
+		}
+
+		if ( 'offers' === $type ) {
+			$kind = get_post_meta( $post->ID, '_lc_offer_kind', true );
+			$kind = in_array( $kind, array( 'commercial', 'anti_waste' ), true ) ? $kind : 'commercial';
+			$original_price = max( 0, (float) get_post_meta( $post->ID, '_lc_price_original', true ) );
+			$offer_price    = max( 0, (float) get_post_meta( $post->ID, '_lc_price_offer', true ) );
+
+			$row = array_merge(
+				$base,
+				array(
+					'anti_waste' === $kind ? 'anti_waste' : 'commercial',
+					number_format( $original_price, 2, '.', '' ),
+					number_format( $offer_price, 2, '.', '' ),
+					absint( get_post_meta( $post->ID, '_lc_quantity_available', true ) ),
+					get_post_meta( $post->ID, '_lc_available_from', true ),
+					get_post_meta( $post->ID, '_lc_available_until', true ),
+					get_the_excerpt( $post ),
+					wp_strip_all_tags( strip_shortcodes( $post->post_content ) ),
+					get_the_post_thumbnail_url( $post, 'full' ),
+					get_permalink( $post ),
+					get_post_time( 'c', true, $post ),
+					get_post_modified_time( 'c', true, $post ),
+				)
+			);
+
+			return array_map( array( $this, 'sanitize_catalog_csv_cell' ), $row );
+		}
+
+		return array();
+	}
+
+	/**
+	 * Télécharge le catalogue produits ou les offres au format CSV UTF-8.
+	 *
+	 * @return void
+	 */
+	public function export_catalog_csv() {
+		$type = isset( $_GET['type'] ) && is_string( $_GET['type'] )
+			? sanitize_key( wp_unslash( $_GET['type'] ) )
+			: '';
+
+		$capability = 'products' === $type
+			? 'edit_lc_products'
+			: ( 'offers' === $type ? 'edit_lc_offers' : '' );
+
+		if ( '' === $capability ) {
+			wp_die( esc_html__( 'Type d’export invalide.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		if ( ! current_user_can( $capability ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas exporter ces données.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'lc_export_catalog_csv_' . $type );
+
+		if ( headers_sent() ) {
+			wp_die( esc_html__( 'Le téléchargement CSV ne peut pas commencer car des données ont déjà été envoyées.', 'localcommerce-manager' ) );
+		}
+
+		$post_type = 'products' === $type ? 'lc_product' : 'lc_offer';
+		$filename  = sprintf(
+			'localcommerce-%s-%s.csv',
+			$type,
+			current_datetime()->format( 'Y-m-d-His' )
+		);
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		$output = fopen( 'php://output', 'w' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Impossible de générer le fichier CSV.', 'localcommerce-manager' ) );
+		}
+
+		// BOM UTF-8 : meilleure compatibilité avec Excel sur les postes français.
+		fwrite( $output, "\xEF\xBB\xBF" );
+		fputcsv( $output, $this->get_catalog_export_headers( $type ), ';', '"', '' );
+
+		$page      = 1;
+		$max_pages = 1;
+		do {
+			$query = new WP_Query(
+				array(
+					'post_type'              => $post_type,
+					'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+					'posts_per_page'         => 200,
+					'paged'                  => $page,
+					'orderby'                => 'ID',
+					'order'                  => 'ASC',
+					'perm'                   => 'editable',
+					'no_found_rows'          => false,
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => true,
+				)
+			);
+
+			foreach ( $query->posts as $post ) {
+				$row = $this->get_catalog_export_row( $post, $type );
+				if ( $row ) {
+					fputcsv( $output, $row, ';', '"', '' );
+				}
+			}
+
+			$max_pages = max( 1, absint( $query->max_num_pages ) );
+			wp_reset_postdata();
+			++$page;
+		} while ( $page <= $max_pages );
+
+		fclose( $output );
+		exit;
+	}
+
 	/**
 	 * Affiche les liens vers la gestion WooCommerce.
 	 *
@@ -488,6 +759,17 @@ final class LocalCommerce_Admin {
 		if ( ! current_user_can( 'edit_lc_products' ) ) {
 			wp_die( esc_html__( 'Vous ne pouvez pas gérer les produits.', 'localcommerce-manager' ) );
 		}
+
+		$export_url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => 'lc_export_catalog_csv',
+					'type'   => 'products',
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'lc_export_catalog_csv_products'
+		);
 		?>
 		<div class="wrap lc-admin">
 			<header class="lc-page-header">
@@ -496,7 +778,10 @@ final class LocalCommerce_Admin {
 					<h1><?php esc_html_e( 'Produits', 'localcommerce-manager' ); ?></h1>
 					<p><?php esc_html_e( 'Présentez vos produits sans activer de panier ni de paiement en ligne. Le catalogue LocalCommerce est intégré à WordPress.', 'localcommerce-manager' ); ?></p>
 				</div>
-				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=lc_product' ) ); ?>"><?php esc_html_e( 'Ajouter un produit', 'localcommerce-manager' ); ?></a>
+				<div class="lc-page-header__actions">
+					<a class="button" href="<?php echo esc_url( $export_url ); ?>"><?php esc_html_e( 'Exporter le catalogue CSV', 'localcommerce-manager' ); ?></a>
+					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=lc_product' ) ); ?>"><?php esc_html_e( 'Ajouter un produit', 'localcommerce-manager' ); ?></a>
+				</div>
 			</header>
 			<div class="lc-card-grid">
 				<?php
@@ -539,6 +824,17 @@ final class LocalCommerce_Admin {
 		if ( ! current_user_can( 'edit_lc_offers' ) ) {
 			wp_die( esc_html__( 'Vous ne pouvez pas gérer les offres.', 'localcommerce-manager' ) );
 		}
+
+		$export_url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => 'lc_export_catalog_csv',
+					'type'   => 'offers',
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'lc_export_catalog_csv_offers'
+		);
 		?>
 		<div class="wrap lc-admin">
 			<header class="lc-page-header">
@@ -547,6 +843,7 @@ final class LocalCommerce_Admin {
 					<h1><?php esc_html_e( 'Offres', 'localcommerce-manager' ); ?></h1>
 					<p><?php esc_html_e( 'Publiez des offres temporaires et informez vos clients des disponibilités.', 'localcommerce-manager' ); ?></p>
 				</div>
+				<a class="button" href="<?php echo esc_url( $export_url ); ?>"><?php esc_html_e( 'Exporter les offres CSV', 'localcommerce-manager' ); ?></a>
 			</header>
 			<div class="lc-card-grid">
 				<?php

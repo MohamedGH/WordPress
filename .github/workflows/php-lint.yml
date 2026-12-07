@@ -180,6 +180,21 @@ jobs:
           }
           update_post_meta($test_product_id, "_lc_product_price", 4.90);
           update_post_meta($test_product_id, "_lc_attr_origin", "Production locale");
+          update_post_meta($test_product_id, "_lc_attr_piece", "=HYPERLINK(\"https://example.test\",\"test\")");
+          $csv_admin = LocalCommerce_Admin::instance();
+          if (!has_action("admin_post_lc_export_catalog_csv", array($csv_admin, "export_catalog_csv"))) {
+            fwrite(STDERR, "L’export CSV du catalogue n’est pas enregistré." . PHP_EOL);
+            exit(1);
+          }
+          $csv_row_method = new ReflectionMethod("LocalCommerce_Admin", "get_catalog_export_row");
+          $csv_row_method->setAccessible(true);
+          $product_csv_row = $csv_row_method->invoke($csv_admin, get_post($test_product_id), "products");
+          $product_csv_json = wp_json_encode($product_csv_row);
+          if (strpos($product_csv_json, "LocalCommerce Smoke Product") === false || strpos($product_csv_json, "4.90") === false || strpos($product_csv_json, "Production locale") === false || strpos($product_csv_json, "\'=HYPERLINK") === false) {
+            fwrite(STDERR, "L’export CSV du catalogue ne conserve pas les champs ou ne neutralise pas les formules." . PHP_EOL);
+            exit(1);
+          }
+
           $product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
           if (strpos($product_html, "LocalCommerce Smoke Product") === false) {
             fwrite(STDERR, "Le bloc catalogue ne présente pas le produit natif." . PHP_EOL);
@@ -296,6 +311,12 @@ jobs:
           update_post_meta($test_offer_id, "_lc_price_original", 6.00);
           update_post_meta($test_offer_id, "_lc_price_offer", 4.00);
           update_post_meta($test_offer_id, "_lc_quantity_available", 2);
+          $offer_csv_row = $csv_row_method->invoke($csv_admin, get_post($test_offer_id), "offers");
+          $offer_csv_json = wp_json_encode($offer_csv_row);
+          if (strpos($offer_csv_json, "LocalCommerce Smoke Offer") === false || strpos($offer_csv_json, "commercial") === false || strpos($offer_csv_json, "6.00") === false || strpos($offer_csv_json, "4.00") === false || strpos($offer_csv_json, "2") === false) {
+            fwrite(STDERR, "L’export CSV des offres ne conserve pas les prix et les quantités." . PHP_EOL);
+            exit(1);
+          }
           update_post_meta($test_offer_id, "_lc_available_from", current_datetime()->modify("-1 day")->format("Y-m-d\\TH:i"));
           update_post_meta($test_offer_id, "_lc_available_until", current_datetime()->modify("+1 day")->format("Y-m-d\\TH:i"));
 

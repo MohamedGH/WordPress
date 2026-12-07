@@ -47,6 +47,10 @@ Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fich
 
 WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement si tu souhaites tester un panier, des commandes et le paiement en ligne. Les attributs métier peuvent alors également être réutilisés pour ses fiches produits.
 
+## Exporter le catalogue et les offres
+
+Depuis **Mon commerce > Produits**, utilise **Exporter le catalogue CSV**. Depuis **Mon commerce > Offres**, utilise **Exporter les offres CSV**. Les deux exports incluent les éléments que le compte courant a le droit de modifier, y compris les brouillons et contenus privés accessibles. Les fichiers sont au format CSV UTF-8 avec séparateur `;`, compatible avec les tableurs configurés pour le français. Les champs descriptifs et attributs métier sont inclus ; les valeurs qui pourraient être interprétées comme des formules sont neutralisées.
+
 ## Présence en ligne et référencement local
 
 Dans **Mon commerce > Mon établissement**, renseigne une description courte et les liens Facebook, Instagram, TikTok et Google Business Profile. Le bloc **Informations du commerce** affiche automatiquement les liens renseignés. Le thème génère une méta-description, les balises Open Graph/Twitter et un schéma Schema.org `LocalBusiness` à partir de ces informations. Vérifie l’adresse du commerce avant publication : elle est utilisée dans les données structurées. Si Yoast SEO, Rank Math ou AIOSEO est actif, les balises et le schéma LocalBusiness intégrés au thème sont désactivés pour éviter les doublons.
