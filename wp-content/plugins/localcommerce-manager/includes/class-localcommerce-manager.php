@@ -120,6 +120,21 @@ final class LocalCommerce_Manager {
 				'rewrite'           => array( 'slug' => 'type-offre' ),
 			)
 		);
+
+		register_post_type(
+			'lc_loss',
+			array(
+				'labels' => array(
+					'name'          => __( 'Pertes', 'localcommerce-manager' ),
+					'singular_name' => __( 'Perte', 'localcommerce-manager' ),
+				),
+				'public'       => false,
+				'show_ui'      => false,
+				'show_in_menu' => false,
+				'show_in_rest' => false,
+				'supports'     => array( 'title', 'author' ),
+			)
+		);
 	}
 
 	/**
