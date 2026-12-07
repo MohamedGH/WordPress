@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/business-info",
+  "version": "0.1.0",
+  "title": "Informations du commerce",
+  "category": "widgets",
+  "icon": "store",
+  "description": "Affiche les coordonnées et horaires enregistrés dans le profil du commerce.",
+  "textdomain": "localcommerce-manager",
+  "attributes": {
+    "showPhone": { "type": "boolean", "default": true },
+    "showEmail": { "type": "boolean", "default": true },
+    "showAddress": { "type": "boolean", "default": true },
+    "showHours": { "type": "boolean", "default": true },
+    "showWhatsapp": { "type": "boolean", "default": true }
+  },
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
