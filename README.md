@@ -36,7 +36,7 @@ wp-content/
 
 - WordPress 6.6 ou supérieur.
 - PHP 8.1 ou supérieur.
-- WooCommerce facultatif pour le catalogue produits.
+- WooCommerce facultatif uniquement pour les fonctions de boutique en ligne (panier, commandes, paiement). Le catalogue de présentation LocalCommerce est natif et ne nécessite pas WooCommerce.
 
 ## Installation locale
 
@@ -47,7 +47,7 @@ Pour une installation manuelle :
 2. Copier `wp-content/plugins/localcommerce-manager` dans `wp-content/plugins/`.
 3. Copier `wp-content/themes/localcommerce-theme` dans `wp-content/themes/`.
 4. Activer **LocalCommerce Manager** et **LocalCommerce**.
-5. Installer et activer WooCommerce si le catalogue produits est nécessaire.
+5. Installer et activer WooCommerce uniquement si le commerce veut aussi un panier, des commandes et du paiement en ligne.
 6. Créer un utilisateur avec le rôle **Commerçant** pour tester l'interface simplifiée.
 
 ## Fonctions présentes
@@ -57,24 +57,25 @@ Pour une installation manuelle :
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
-- Liens simplifiés vers la gestion des produits WooCommerce, des offres et des médias.
+- Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
+- WooCommerce reste une intégration facultative pour les commerces qui souhaitent ensuite vendre en ligne.
 - Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
 - Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
 - Type de contenu **Offres** avec champs Gutenberg structurés : nature de l'offre, prix initial, prix proposé, quantité et période de disponibilité.
 - Bloc Gutenberg dynamique **Offres du commerce**, filtrable par promotions commerciales ou offres anti-gaspillage et limité aux offres publiées, disponibles et dans leur période.
 - Blocs dynamiques **Produits du commerce**, **Offres du commerce** et **Informations du commerce**.
-- Attributs complémentaires WooCommerce adaptés à l’activité (provenance, morceau, farine, allergènes, variété, matière, taille, etc.), éditables dans Gutenberg et affichés sur la fiche produit publique.
+- Attributs produits adaptés à l’activité (provenance, morceau, farine, allergènes, variété, matière, taille, etc.), éditables dans Gutenberg et affichés sur les fiches publiques du catalogue natif ; ils restent aussi disponibles pour WooCommerce lorsqu’il est installé.
 - Thème bloc compatible avec l'éditeur de site et modèles Gutenberg.
 
 ## Permissions
 
-Le rôle commerçant peut gérer toutes les pages, les offres et les produits du site auquel son compte appartient, téléverser des médias et modifier les informations de l'établissement. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
+Le rôle commerçant peut gérer toutes les pages, les produits du catalogue LocalCommerce, les offres et les médias du site auquel son compte appartient, ainsi que les informations de l'établissement. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
 
 Un administrateur conserve l'accès complet. La configuration des coordonnées du commerce est accessible au rôle commerçant et à l'administrateur.
 
 ## Limites actuelles
 
-- Les produits reposent sur WooCommerce ; le plugin ne remplace pas un système complet de stock.
+- Le catalogue natif est un catalogue de présentation, pas un système de stock, de caisse, de commandes ou de paiement. WooCommerce peut être ajouté séparément pour les besoins de vente en ligne.
 - Les offres disposent de champs structurés pour les prix, quantités et dates.
 - Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable.
 - Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
