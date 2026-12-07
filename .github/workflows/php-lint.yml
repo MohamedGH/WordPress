@@ -190,7 +190,7 @@ jobs:
           $csv_row_method->setAccessible(true);
           $product_csv_row = $csv_row_method->invoke($csv_admin, get_post($test_product_id), "products");
           $product_csv_json = wp_json_encode($product_csv_row);
-          if (strpos($product_csv_json, "LocalCommerce Smoke Product") === false || strpos($product_csv_json, "4.90") === false || strpos($product_csv_json, "Production locale") === false || strpos($product_csv_json, "\'=HYPERLINK") === false) {
+          if (strpos($product_csv_json, "LocalCommerce Smoke Product") === false || strpos($product_csv_json, "4.90") === false || strpos($product_csv_json, "Production locale") === false || strpos($product_csv_json, "'=HYPERLINK") === false) {
             fwrite(STDERR, "L’export CSV du catalogue ne conserve pas les champs ou ne neutralise pas les formules." . PHP_EOL);
             exit(1);
           }
