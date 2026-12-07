@@ -323,10 +323,6 @@ final class LocalCommerce_Admin {
 			'no_found_rows'  => true,
 		);
 
-		if ( ! current_user_can( 'edit_others_pages' ) ) {
-			$query_args['author'] = get_current_user_id();
-		}
-
 		$pages = new WP_Query( $query_args );
 		?>
 		<div class="wrap lc-admin">
@@ -505,7 +501,7 @@ final class LocalCommerce_Admin {
 	 */
 	public function save_business_profile() {
 		if ( ! current_user_can( 'manage_localcommerce' ) ) {
-			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), 403 );
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
 		}
 
 		check_admin_referer( 'lc_save_business_profile', 'lc_business_nonce' );
