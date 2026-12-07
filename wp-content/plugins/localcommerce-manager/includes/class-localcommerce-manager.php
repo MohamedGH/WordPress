@@ -109,6 +109,12 @@ final class LocalCommerce_Manager {
 				'hierarchical'      => true,
 				'show_in_rest'      => true,
 				'show_admin_column' => true,
+				'capabilities'      => array(
+					'manage_terms' => 'edit_lc_offers',
+					'edit_terms'   => 'edit_lc_offers',
+					'delete_terms' => 'edit_lc_offers',
+					'assign_terms' => 'edit_lc_offers',
+				),
 				'rewrite'           => array( 'slug' => 'type-offre' ),
 			)
 		);
