@@ -6,6 +6,7 @@
 	const __ = i18n.__;
 	const PluginDocumentSettingPanel = editPost.PluginDocumentSettingPanel;
 	const TextControl = components.TextControl;
+	const SelectControl = components.SelectControl;
 	const useEntityProp = coreData.useEntityProp;
 
 	const fieldDefinitions = {
@@ -87,10 +88,11 @@
 	};
 
 	function ProductAttributesPanel() {
-		const entityProps = useEntityProp( 'postType', 'product', 'meta' );
+		const config = window.LocalCommerceProductAttributes || {};
+		const postType = config.postType || 'lc_product';
+		const entityProps = useEntityProp( 'postType', postType, 'meta' );
 		const meta = entityProps[ 0 ] || {};
 		const setMeta = entityProps[ 1 ];
-		const config = window.LocalCommerceProductAttributes || {};
 		const activity = config.activity || 'autre';
 		const visibleFields = fieldsByActivity[ activity ] || fieldsByActivity.autre;
 
@@ -110,6 +112,28 @@
 			el(
 				Fragment,
 				{},
+				el( TextControl, {
+					label: __( 'Prix affiché (€)', 'localcommerce-manager' ),
+					type: 'number',
+					min: 0,
+					step: '0.01',
+					value: undefined === meta._lc_product_price ? '' : meta._lc_product_price,
+					onChange: function ( value ) {
+						const parsed = Number( value );
+						updateMeta( '_lc_product_price', Number.isFinite( parsed ) && parsed >= 0 ? parsed : 0 );
+					}
+				} ),
+				el( SelectControl, {
+					label: __( 'Affichage du prix', 'localcommerce-manager' ),
+					value: meta._lc_product_price_mode || 'show',
+					options: [
+						{ label: __( 'Afficher le prix', 'localcommerce-manager' ), value: 'show' },
+						{ label: __( 'Prix sur demande / non affiché', 'localcommerce-manager' ), value: 'hide' }
+					],
+					onChange: function ( value ) {
+						updateMeta( '_lc_product_price_mode', value );
+					}
+				} ),
 				el(
 					'p',
 					{ className: 'description' },
