@@ -1,0 +1,89 @@
+<?php
+/**
+ * Rendu public du formulaire de contact LocalCommerce.
+ *
+ * @var array    $attributes Attributs du bloc.
+ * @var string   $content    Contenu sauvegardé.
+ * @var WP_Block $block      Instance du bloc.
+ *
+ * @package LocalCommerce_Manager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$status = isset( $_GET['lc_inquiry_status'] ) && is_string( $_GET['lc_inquiry_status'] )
+	? sanitize_key( wp_unslash( $_GET['lc_inquiry_status'] ) )
+	: '';
+
+$privacy_url = get_privacy_policy_url();
+
+?>
+<div <?php echo get_block_wrapper_attributes( array( 'class' => 'localcommerce-contact-form' ) ); ?>>
+	<?php if ( 'sent' === $status ) : ?>
+		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--success" role="status">
+			<?php esc_html_e( 'Merci. Votre demande a bien été transmise au commerce.', 'localcommerce-manager' ); ?>
+		</div>
+	<?php elseif ( 'invalid' === $status || 'error' === $status ) : ?>
+		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--error" role="alert">
+			<?php esc_html_e( 'Votre demande n’a pas pu être enregistrée. Vérifiez les champs et réessayez.', 'localcommerce-manager' ); ?>
+		</div>
+	<?php endif; ?>
+
+	<form class="localcommerce-contact-form__form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<input type="hidden" name="action" value="lc_submit_inquiry">
+		<?php wp_nonce_field( 'lc_submit_inquiry', 'lc_inquiry_nonce' ); ?>
+
+		<div class="localcommerce-contact-form__field">
+			<label for="lc-inquiry-name"><?php esc_html_e( 'Votre nom', 'localcommerce-manager' ); ?></label>
+			<input id="lc-inquiry-name" name="lc_inquiry[name]" type="text" maxlength="100" autocomplete="name" required>
+		</div>
+
+		<div class="localcommerce-contact-form__field">
+			<label for="lc-inquiry-email"><?php esc_html_e( 'Adresse e-mail', 'localcommerce-manager' ); ?></label>
+			<input id="lc-inquiry-email" name="lc_inquiry[email]" type="email" maxlength="190" autocomplete="email">
+		</div>
+
+		<div class="localcommerce-contact-form__field">
+			<label for="lc-inquiry-phone"><?php esc_html_e( 'Téléphone', 'localcommerce-manager' ); ?></label>
+			<input id="lc-inquiry-phone" name="lc_inquiry[phone]" type="tel" maxlength="60" autocomplete="tel">
+			<p class="localcommerce-contact-form__hint"><?php esc_html_e( 'Indiquez au moins une adresse e-mail ou un numéro de téléphone.', 'localcommerce-manager' ); ?></p>
+		</div>
+
+		<div class="localcommerce-contact-form__field">
+			<label for="lc-inquiry-subject"><?php esc_html_e( 'Objet de votre demande', 'localcommerce-manager' ); ?></label>
+			<input id="lc-inquiry-subject" name="lc_inquiry[subject]" type="text" maxlength="160">
+		</div>
+
+		<div class="localcommerce-contact-form__field">
+			<label for="lc-inquiry-message"><?php esc_html_e( 'Votre message', 'localcommerce-manager' ); ?></label>
+			<textarea id="lc-inquiry-message" name="lc_inquiry[message]" rows="6" maxlength="5000" required></textarea>
+		</div>
+
+		<div class="localcommerce-contact-form__honeypot" aria-hidden="true">
+			<label for="lc-inquiry-website"><?php esc_html_e( 'Ne pas remplir ce champ', 'localcommerce-manager' ); ?></label>
+			<input id="lc-inquiry-website" name="lc_inquiry[website]" type="text" tabindex="-1" autocomplete="off">
+		</div>
+
+		<?php if ( $privacy_url ) : ?>
+			<p class="localcommerce-contact-form__privacy">
+				<?php
+				printf(
+					/* translators: %s: privacy policy URL. */
+					esc_html__( 'Vos informations servent uniquement à répondre à votre demande. Consultez notre %s.', 'localcommerce-manager' ),
+					'<a href="' . esc_url( $privacy_url ) . '">' . esc_html__( 'politique de confidentialité', 'localcommerce-manager' ) . '</a>'
+				);
+				?>
+			</p>
+		<?php else : ?>
+			<p class="localcommerce-contact-form__privacy">
+				<?php esc_html_e( 'Vos informations servent uniquement à répondre à votre demande. Le responsable du site doit publier une politique de confidentialité.', 'localcommerce-manager' ); ?>
+			</p>
+		<?php endif; ?>
+
+		<button class="localcommerce-contact-form__submit" type="submit">
+			<?php esc_html_e( 'Envoyer ma demande', 'localcommerce-manager' ); ?>
+		</button>
+	</form>
+</div>
