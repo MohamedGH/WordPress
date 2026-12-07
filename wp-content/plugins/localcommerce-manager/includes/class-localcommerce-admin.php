@@ -71,6 +71,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
+		add_action( 'admin_post_lc_update_inquiry_status', array( $this, 'update_inquiry_status' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
@@ -1237,6 +1238,7 @@ final class LocalCommerce_Admin {
 		update_post_meta( $post_id, '_lc_inquiry_email', $email );
 		update_post_meta( $post_id, '_lc_inquiry_phone', $phone );
 		update_post_meta( $post_id, '_lc_inquiry_subject', $subject );
+		update_post_meta( $post_id, '_lc_inquiry_status', 'new' );
 
 		$profile   = get_option( 'localcommerce_business_profile', array() );
 		$recipient = isset( $profile['email'] ) && is_email( $profile['email'] )
@@ -1275,6 +1277,46 @@ final class LocalCommerce_Admin {
 		}
 
 		$this->redirect_inquiry_form( 'sent' );
+	}
+
+	/**
+	 * Met à jour le statut d'une demande client.
+	 *
+	 * @return void
+	 */
+	public function update_inquiry_status() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		$inquiry_id = isset( $_POST['inquiry_id'] ) ? absint( $_POST['inquiry_id'] ) : 0;
+		check_admin_referer( 'lc_update_inquiry_status_' . $inquiry_id );
+
+		$inquiry = get_post( $inquiry_id );
+		if ( ! $inquiry || 'lc_inquiry' !== $inquiry->post_type || 'private' !== $inquiry->post_status ) {
+			wp_die( esc_html__( 'Demande client introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
+		}
+
+		$status = isset( $_POST['inquiry_status'] ) && is_string( $_POST['inquiry_status'] )
+			? sanitize_key( wp_unslash( $_POST['inquiry_status'] ) )
+			: 'new';
+		$allowed_statuses = array( 'new', 'in_progress', 'closed' );
+		if ( ! in_array( $status, $allowed_statuses, true ) ) {
+			$status = 'new';
+		}
+
+		update_post_meta( $inquiry_id, '_lc_inquiry_status', $status );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => 'localcommerce-inquiries',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -1349,6 +1391,7 @@ final class LocalCommerce_Admin {
 							<th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th>
 							<th><?php esc_html_e( 'Contact', 'localcommerce-manager' ); ?></th>
 							<th><?php esc_html_e( 'Objet', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></th>
 							<th><?php esc_html_e( 'Message', 'localcommerce-manager' ); ?></th>
 							<th><?php esc_html_e( 'Action', 'localcommerce-manager' ); ?></th>
 						</tr>
@@ -1361,6 +1404,13 @@ final class LocalCommerce_Admin {
 								$email      = get_post_meta( $inquiry->ID, '_lc_inquiry_email', true );
 								$phone      = get_post_meta( $inquiry->ID, '_lc_inquiry_phone', true );
 								$subject    = get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true );
+								$status     = get_post_meta( $inquiry->ID, '_lc_inquiry_status', true );
+								$status     = in_array( $status, array( 'new', 'in_progress', 'closed' ), true ) ? $status : 'new';
+								$status_labels = array(
+									'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
+									'in_progress' => __( 'En cours', 'localcommerce-manager' ),
+									'closed'      => __( 'Traitée', 'localcommerce-manager' ),
+								);
 								$delete_url = wp_nonce_url(
 									add_query_arg(
 										array(
@@ -1385,6 +1435,19 @@ final class LocalCommerce_Admin {
 									</td>
 									<td><?php echo esc_html( $subject ); ?></td>
 									<td>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+											<input type="hidden" name="action" value="lc_update_inquiry_status">
+											<input type="hidden" name="inquiry_id" value="<?php echo esc_attr( (string) $inquiry->ID ); ?>">
+											<?php wp_nonce_field( 'lc_update_inquiry_status_' . $inquiry->ID ); ?>
+											<select name="inquiry_status" aria-label="<?php esc_attr_e( 'Statut de la demande', 'localcommerce-manager' ); ?>">
+												<?php foreach ( $status_labels as $status_value => $status_label ) : ?>
+													<option value="<?php echo esc_attr( $status_value ); ?>" <?php selected( $status, $status_value ); ?>><?php echo esc_html( $status_label ); ?></option>
+												<?php endforeach; ?>
+											</select>
+											<button type="submit" class="button button-small"><?php esc_html_e( 'Enregistrer', 'localcommerce-manager' ); ?></button>
+										</form>
+									</td>
+									<td>
 										<details>
 											<summary><?php esc_html_e( 'Lire le message', 'localcommerce-manager' ); ?></summary>
 											<div class="lc-inquiry-message"><?php echo wp_kses_post( wpautop( esc_html( $inquiry->post_content ) ) ); ?></div>
@@ -1394,7 +1457,7 @@ final class LocalCommerce_Admin {
 								</tr>
 							<?php endforeach; ?>
 						<?php else : ?>
-							<tr><td colspan="5"><?php esc_html_e( 'Aucune demande reçue pour le moment.', 'localcommerce-manager' ); ?></td></tr>
+							<tr><td colspan="6"><?php esc_html_e( 'Aucune demande reçue pour le moment.', 'localcommerce-manager' ); ?></td></tr>
 						<?php endif; ?>
 					</tbody>
 				</table>
