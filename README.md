@@ -40,13 +40,15 @@ wp-content/
 
 ## Installation locale
 
-1. Installer WordPress dans un environnement local (Local, wp-env ou Docker).
-2. Copier `wp-content/plugins/localcommerce-manager` dans le répertoire `wp-content/plugins/`.
+Le dépôt contient un fichier `.wp-env.json` pour démarrer un WordPress prêt à tester avec le plugin et le thème montés automatiquement. Voir [DEVELOPMENT.md](DEVELOPMENT.md) pour les commandes.
+
+Pour une installation manuelle :
+1. Installer WordPress dans un environnement local.
+2. Copier `wp-content/plugins/localcommerce-manager` dans `wp-content/plugins/`.
 3. Copier `wp-content/themes/localcommerce-theme` dans `wp-content/themes/`.
-4. Activer **LocalCommerce Manager** dans l'administration WordPress.
-5. Activer **LocalCommerce** dans Apparence > Thèmes.
-6. Installer et activer WooCommerce si le catalogue produits est nécessaire.
-7. Créer un utilisateur avec le rôle **Commerçant** pour tester l'interface simplifiée.
+4. Activer **LocalCommerce Manager** et **LocalCommerce**.
+5. Installer et activer WooCommerce si le catalogue produits est nécessaire.
+6. Créer un utilisateur avec le rôle **Commerçant** pour tester l'interface simplifiée.
 
 ## Fonctions présentes
 
