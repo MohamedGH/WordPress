@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/offers-grid",
+  "version": "0.1.0",
+  "title": "Offres du commerce",
+  "category": "widgets",
+  "icon": "tag",
+  "description": "Présente les promotions et offres anti-gaspillage actuellement disponibles.",
+  "textdomain": "localcommerce-manager",
+  "attributes": {
+    "limit": { "type": "number", "default": 6 },
+    "offerKind": { "type": "string", "default": "all" }
+  },
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
