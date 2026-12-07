@@ -215,8 +215,13 @@ jobs:
           }
           update_post_meta($test_inquiry_id, "_lc_inquiry_name", "Visiteur test");
           update_post_meta($test_inquiry_id, "_lc_inquiry_email", "visitor@example.test");
+          update_post_meta($test_inquiry_id, "_lc_inquiry_status", "in_progress");
           if ("Visiteur test" !== get_post_meta($test_inquiry_id, "_lc_inquiry_name", true)) {
             fwrite(STDERR, "Les métadonnées des demandes clients ne sont pas conservées." . PHP_EOL);
+            exit(1);
+          }
+          if ("in_progress" !== get_post_meta($test_inquiry_id, "_lc_inquiry_status", true)) {
+            fwrite(STDERR, "Le statut des demandes clients n'est pas conservé." . PHP_EOL);
             exit(1);
           }
           wp_delete_post($test_inquiry_id, true);
