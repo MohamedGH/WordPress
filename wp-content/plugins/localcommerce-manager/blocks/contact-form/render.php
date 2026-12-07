@@ -18,6 +18,7 @@ $status = isset( $_GET['lc_inquiry_status'] ) && is_string( $_GET['lc_inquiry_st
 	: '';
 
 $privacy_url = get_privacy_policy_url();
+$form_id    = wp_unique_id( 'lc-inquiry-' );
 
 ?>
 <div <?php echo get_block_wrapper_attributes( array( 'class' => 'localcommerce-contact-form' ) ); ?>>
@@ -36,34 +37,34 @@ $privacy_url = get_privacy_policy_url();
 		<?php wp_nonce_field( 'lc_submit_inquiry', 'lc_inquiry_nonce' ); ?>
 
 		<div class="localcommerce-contact-form__field">
-			<label for="lc-inquiry-name"><?php esc_html_e( 'Votre nom', 'localcommerce-manager' ); ?></label>
-			<input id="lc-inquiry-name" name="lc_inquiry[name]" type="text" maxlength="100" autocomplete="name" required>
+			<label for="<?php echo esc_attr( $form_id . '-name' ); ?>"><?php esc_html_e( 'Votre nom', 'localcommerce-manager' ); ?></label>
+			<input id="<?php echo esc_attr( $form_id . '-name' ); ?>" name="lc_inquiry[name]" type="text" maxlength="100" autocomplete="name" required>
 		</div>
 
 		<div class="localcommerce-contact-form__field">
-			<label for="lc-inquiry-email"><?php esc_html_e( 'Adresse e-mail', 'localcommerce-manager' ); ?></label>
-			<input id="lc-inquiry-email" name="lc_inquiry[email]" type="email" maxlength="190" autocomplete="email">
+			<label for="<?php echo esc_attr( $form_id . '-email' ); ?>"><?php esc_html_e( 'Adresse e-mail', 'localcommerce-manager' ); ?></label>
+			<input id="<?php echo esc_attr( $form_id . '-email' ); ?>" name="lc_inquiry[email]" type="email" maxlength="190" autocomplete="email">
 		</div>
 
 		<div class="localcommerce-contact-form__field">
-			<label for="lc-inquiry-phone"><?php esc_html_e( 'Téléphone', 'localcommerce-manager' ); ?></label>
-			<input id="lc-inquiry-phone" name="lc_inquiry[phone]" type="tel" maxlength="60" autocomplete="tel">
+			<label for="<?php echo esc_attr( $form_id . '-phone' ); ?>"><?php esc_html_e( 'Téléphone', 'localcommerce-manager' ); ?></label>
+			<input id="<?php echo esc_attr( $form_id . '-phone' ); ?>" name="lc_inquiry[phone]" type="tel" maxlength="60" autocomplete="tel">
 			<p class="localcommerce-contact-form__hint"><?php esc_html_e( 'Indiquez au moins une adresse e-mail ou un numéro de téléphone.', 'localcommerce-manager' ); ?></p>
 		</div>
 
 		<div class="localcommerce-contact-form__field">
-			<label for="lc-inquiry-subject"><?php esc_html_e( 'Objet de votre demande', 'localcommerce-manager' ); ?></label>
-			<input id="lc-inquiry-subject" name="lc_inquiry[subject]" type="text" maxlength="160">
+			<label for="<?php echo esc_attr( $form_id . '-subject' ); ?>"><?php esc_html_e( 'Objet de votre demande', 'localcommerce-manager' ); ?></label>
+			<input id="<?php echo esc_attr( $form_id . '-subject' ); ?>" name="lc_inquiry[subject]" type="text" maxlength="160">
 		</div>
 
 		<div class="localcommerce-contact-form__field">
-			<label for="lc-inquiry-message"><?php esc_html_e( 'Votre message', 'localcommerce-manager' ); ?></label>
-			<textarea id="lc-inquiry-message" name="lc_inquiry[message]" rows="6" maxlength="5000" required></textarea>
+			<label for="<?php echo esc_attr( $form_id . '-message' ); ?>"><?php esc_html_e( 'Votre message', 'localcommerce-manager' ); ?></label>
+			<textarea id="<?php echo esc_attr( $form_id . '-message' ); ?>" name="lc_inquiry[message]" rows="6" maxlength="5000" required></textarea>
 		</div>
 
 		<div class="localcommerce-contact-form__honeypot" aria-hidden="true">
-			<label for="lc-inquiry-website"><?php esc_html_e( 'Ne pas remplir ce champ', 'localcommerce-manager' ); ?></label>
-			<input id="lc-inquiry-website" name="lc_inquiry[website]" type="text" tabindex="-1" autocomplete="off">
+			<label for="<?php echo esc_attr( $form_id . '-website' ); ?>"><?php esc_html_e( 'Ne pas remplir ce champ', 'localcommerce-manager' ); ?></label>
+			<input id="<?php echo esc_attr( $form_id . '-website' ); ?>" name="lc_inquiry[website]" type="text" tabindex="-1" autocomplete="off">
 		</div>
 
 		<?php if ( $privacy_url ) : ?>
