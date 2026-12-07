@@ -105,3 +105,16 @@
 	<!-- /wp:buttons -->
 </div>
 <!-- /wp:group -->
+
+
+<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"48px","bottom":"16px"}}}} -->
+<h2 class="wp-block-heading" style="margin-top:48px;margin-bottom:16px">Nos produits et spécialités</h2>
+<!-- /wp:heading -->
+<!-- wp:localcommerce/featured-products {"limit":6} /-->
+
+<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"48px","bottom":"16px"}}}} -->
+<h2 class="wp-block-heading" style="margin-top:48px;margin-bottom:16px">Nos offres du moment</h2>
+<!-- /wp:heading -->
+<!-- wp:localcommerce/offers-grid {"limit":4,"offerKind":"all"} /-->
+
+<!-- wp:localcommerce/business-info /-->
