@@ -57,7 +57,9 @@ wp-content/
 - Liens simplifiés vers la gestion des produits WooCommerce, des offres et des médias.
 - Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
 - Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
-- Type de contenu **Offres** et bloc Gutenberg dynamique de produits mis en avant.
+- Type de contenu **Offres** avec champs Gutenberg structurés : nature de l'offre, prix initial, prix proposé, quantité et période de disponibilité.
+- Bloc Gutenberg dynamique **Offres du commerce**, filtrable par promotions commerciales ou offres anti-gaspillage et limité aux offres publiées, disponibles et dans leur période.
+- Blocs dynamiques **Produits du commerce** et **Informations du commerce**.
 - Thème bloc compatible avec l'éditeur de site et modèles Gutenberg.
 
 ## Permissions
@@ -69,7 +71,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 ## Limites actuelles
 
 - Les produits reposent sur WooCommerce ; le plugin ne remplace pas un système complet de stock.
-- Les offres sont actuellement un type de contenu éditorial. Les champs de prix, quantité, disponibilité et suivi des pertes restent à implémenter.
+- Les offres disposent de champs structurés pour les prix, quantités et dates. Le suivi des pertes physiques et financières reste à implémenter.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
