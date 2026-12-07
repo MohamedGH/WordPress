@@ -67,6 +67,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_create_page_from_pattern', array( $this, 'create_page_from_pattern' ) );
 		add_action( 'admin_post_lc_save_loss', array( $this, 'save_loss' ) );
 		add_action( 'admin_post_lc_delete_loss', array( $this, 'delete_loss' ) );
+		add_action( 'admin_post_lc_run_setup', array( $this, 'run_setup' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 	}
@@ -119,6 +120,15 @@ final class LocalCommerce_Admin {
 			'manage_localcommerce',
 			'localcommerce-manager',
 			array( $this, 'render_dashboard' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Assistant de démarrage', 'localcommerce-manager' ),
+			__( 'Configurer le site', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-setup',
+			array( $this, 'render_setup' )
 		);
 
 		add_submenu_page(
@@ -314,6 +324,12 @@ final class LocalCommerce_Admin {
 
 			<div class="lc-card-grid">
 				<?php
+				$this->render_action_card(
+					__( 'Assistant de démarrage', 'localcommerce-manager' ),
+					__( 'Renseignez les informations de base et générez les premières pages de votre site.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-setup' ),
+					__( 'Configurer mon site', 'localcommerce-manager' )
+				);
 				$this->render_action_card(
 					__( 'Pages du site', 'localcommerce-manager' ),
 					__( 'Créez une page ou modifiez vos textes, images et sections avec l’éditeur visuel WordPress.', 'localcommerce-manager' ),
@@ -825,6 +841,219 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
+
+
+	/**
+	 * Affiche l'assistant de première configuration du commerce.
+	 *
+	 * @return void
+	 */
+	public function render_setup() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas configurer le commerce.', 'localcommerce-manager' ) );
+		}
+
+		$profile = wp_parse_args(
+			get_option( 'localcommerce_business_profile', array() ),
+			array(
+				'name'     => '',
+				'activity' => 'autre',
+				'phone'    => '',
+				'email'    => '',
+				'address'  => '',
+				'whatsapp' => '',
+				'hours'    => '',
+			)
+		);
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'MISE EN SERVICE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Assistant de démarrage', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Renseignez votre établissement. LocalCommerce préparera un premier ensemble de pages brouillon, avec une composition adaptée à votre activité.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+
+			<?php if ( isset( $_GET['setup_done'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['setup_done'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible">
+					<p>
+						<?php
+						printf(
+							/* translators: 1: number of created pages, 2: number of existing pages, 3: number of errors. */
+							esc_html__( 'Configuration enregistrée. Pages créées : %1$d · Pages déjà présentes : %2$d · Erreurs : %3$d. Les nouvelles pages sont des brouillons à relire avant publication.', 'localcommerce-manager' ),
+							isset( $_GET['created'] ) ? absint( $_GET['created'] ) : 0,
+							isset( $_GET['skipped'] ) ? absint( $_GET['skipped'] ) : 0,
+							isset( $_GET['failed'] ) ? absint( $_GET['failed'] ) : 0
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+
+			<form class="lc-form-card lc-setup-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="lc_run_setup">
+				<?php wp_nonce_field( 'lc_run_setup' ); ?>
+
+				<h2><?php esc_html_e( '1. Votre établissement', 'localcommerce-manager' ); ?></h2>
+				<div class="lc-form-grid">
+					<p>
+						<label for="lc-setup-name"><?php esc_html_e( 'Nom du commerce', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-name" name="business[name]" type="text" value="<?php echo esc_attr( $profile['name'] ); ?>" required>
+					</p>
+					<p>
+						<label for="lc-setup-activity"><?php esc_html_e( 'Activité principale', 'localcommerce-manager' ); ?></label>
+						<select id="lc-setup-activity" name="business[activity]">
+							<?php foreach ( $this->get_business_types() as $key => $label ) : ?>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $profile['activity'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<p>
+						<label for="lc-setup-phone"><?php esc_html_e( 'Téléphone', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-phone" name="business[phone]" type="tel" value="<?php echo esc_attr( $profile['phone'] ); ?>">
+					</p>
+					<p>
+						<label for="lc-setup-email"><?php esc_html_e( 'Adresse e-mail', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-email" name="business[email]" type="email" value="<?php echo esc_attr( $profile['email'] ); ?>">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-setup-address"><?php esc_html_e( 'Adresse', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" id="lc-setup-address" name="business[address]" rows="2"><?php echo esc_textarea( $profile['address'] ); ?></textarea>
+					</p>
+					<p>
+						<label for="lc-setup-whatsapp"><?php esc_html_e( 'WhatsApp (numéro international)', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-setup-whatsapp" name="business[whatsapp]" type="tel" value="<?php echo esc_attr( $profile['whatsapp'] ); ?>" placeholder="+33600000000">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-setup-hours"><?php esc_html_e( 'Horaires d’ouverture', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" id="lc-setup-hours" name="business[hours]" rows="4"><?php echo esc_textarea( $profile['hours'] ); ?></textarea>
+					</p>
+				</div>
+
+				<h2><?php esc_html_e( '2. Génération des premières pages', 'localcommerce-manager' ); ?></h2>
+				<p><?php esc_html_e( 'Quatre pages seront proposées : Accueil, Nos produits, Offres et bons plans, Contact. Les pages existantes ne seront jamais écrasées. Les nouvelles pages seront créées en brouillon pour vous permettre de les personnaliser dans Gutenberg avant publication.', 'localcommerce-manager' ); ?></p>
+
+				<?php submit_button( __( 'Enregistrer et préparer mon site', 'localcommerce-manager' ), 'primary', 'submit', true ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Enregistre le profil et génère les pages initiales en brouillon.
+	 *
+	 * @return void
+	 */
+	public function run_setup() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'lc_run_setup' );
+
+		$submitted = isset( $_POST['business'] ) && is_array( $_POST['business'] ) ? wp_unslash( $_POST['business'] ) : array();
+		$name      = isset( $submitted['name'] ) ? sanitize_text_field( $submitted['name'] ) : '';
+		$activity  = isset( $submitted['activity'] ) && is_string( $submitted['activity'] ) ? sanitize_key( $submitted['activity'] ) : 'autre';
+
+		if ( '' === $name ) {
+			wp_die( esc_html__( 'Le nom du commerce est obligatoire.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		if ( ! array_key_exists( $activity, $this->get_business_types() ) ) {
+			$activity = 'autre';
+		}
+
+		$profile = array(
+			'name'     => $name,
+			'activity' => $activity,
+			'phone'    => isset( $submitted['phone'] ) ? sanitize_text_field( $submitted['phone'] ) : '',
+			'email'    => isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '',
+			'address'  => isset( $submitted['address'] ) ? sanitize_textarea_field( $submitted['address'] ) : '',
+			'whatsapp' => isset( $submitted['whatsapp'] ) ? sanitize_text_field( $submitted['whatsapp'] ) : '',
+			'hours'    => isset( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+		);
+
+		update_option( 'localcommerce_business_profile', $profile, false );
+		update_option( 'blogname', $name );
+
+		$registry     = class_exists( 'WP_Block_Patterns_Registry' ) ? WP_Block_Patterns_Registry::get_instance() : null;
+		$pattern_slug = 'localcommerce-theme/' . $activity . '-home';
+		$pattern      = $registry ? $registry->get_registered( $pattern_slug ) : null;
+
+		if ( ! is_array( $pattern ) || empty( $pattern['content'] ) ) {
+			$pattern = $registry ? $registry->get_registered( 'localcommerce-theme/hero' ) : null;
+		}
+
+		$home_content = is_array( $pattern ) && isset( $pattern['content'] ) ? $pattern['content'] : '<!-- wp:heading --><h2>' . esc_html__( 'Bienvenue dans notre commerce', 'localcommerce-manager' ) . '</h2><!-- /wp:heading -->';
+
+		$page_definitions = array(
+			'accueil' => array(
+				'title'   => __( 'Accueil', 'localcommerce-manager' ),
+				'content' => $home_content,
+			),
+			'nos-produits' => array(
+				'title'   => __( 'Nos produits', 'localcommerce-manager' ),
+				'content' => '<!-- wp:heading --><h2>' . esc_html__( 'Découvrez nos produits', 'localcommerce-manager' ) . '</h2><!-- /wp:heading -->' . "
+" . '<!-- wp:localcommerce/featured-products {"limit":12} /-->',
+			),
+			'offres-et-bons-plans' => array(
+				'title'   => __( 'Offres et bons plans', 'localcommerce-manager' ),
+				'content' => '<!-- wp:heading --><h2>' . esc_html__( 'Nos offres du moment', 'localcommerce-manager' ) . '</h2><!-- /wp:heading -->' . "
+" . '<!-- wp:localcommerce/offers-grid {"limit":12,"offerKind":"all"} /-->',
+			),
+			'contact' => array(
+				'title'   => __( 'Contact', 'localcommerce-manager' ),
+				'content' => '<!-- wp:heading --><h2>' . esc_html__( 'Nous contacter', 'localcommerce-manager' ) . '</h2><!-- /wp:heading -->' . "
+" . '<!-- wp:localcommerce/business-info /-->',
+			),
+		);
+
+		$created = 0;
+		$skipped = 0;
+		$failed  = 0;
+
+		foreach ( $page_definitions as $slug => $definition ) {
+			if ( get_page_by_path( $slug, OBJECT, 'page' ) ) {
+				++$skipped;
+				continue;
+			}
+
+			$page_id = wp_insert_post(
+				array(
+					'post_type'    => 'page',
+					'post_status'  => 'draft',
+					'post_title'   => $definition['title'],
+					'post_name'    => $slug,
+					'post_content' => $definition['content'],
+					'post_author'  => get_current_user_id(),
+				),
+				true
+			);
+
+			if ( is_wp_error( $page_id ) ) {
+				++$failed;
+				continue;
+			}
+
+			update_post_meta( $page_id, '_lc_created_by_localcommerce', '1' );
+			++$created;
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'       => 'localcommerce-setup',
+					'setup_done' => '1',
+					'created'    => $created,
+					'skipped'    => $skipped,
+					'failed'     => $failed,
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
 
 	/**
 	 * Motifs de pertes autorisés.
