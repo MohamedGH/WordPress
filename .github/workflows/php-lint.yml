@@ -148,6 +148,67 @@ jobs:
             exit(1);
           }
 
+          $single_template = get_theme_file_path("templates/single-lc_product.html");
+          $archive_template = get_theme_file_path("templates/archive-lc_product.html");
+          if (!file_exists($single_template) || !file_exists($archive_template)) {
+            fwrite(STDERR, "Les modèles single/archive du catalogue ne sont pas présents." . PHP_EOL);
+            exit(1);
+          }
+
+          $test_product_id = wp_insert_post(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "post_title" => "LocalCommerce Smoke Product",
+            "post_content" => "Produit de test du catalogue natif."
+          ), true);
+          if (is_wp_error($test_product_id)) {
+            fwrite(STDERR, "Impossible de créer un produit de test: " . $test_product_id->get_error_message() . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_product_id, "_lc_product_price", 4.90);
+          update_post_meta($test_product_id, "_lc_attr_origin", "Production locale");
+          $product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
+          if (strpos($product_html, "LocalCommerce Smoke Product") === false) {
+            fwrite(STDERR, "Le bloc catalogue ne présente pas le produit natif." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($test_product_id, true);
+
+          update_option("localcommerce_business_profile", array(
+            "name" => "Commerce de test",
+            "phone" => "0102030405",
+            "email" => "test@example.test",
+            "address" => "1 rue de test",
+            "whatsapp" => "",
+            "hours" => "Du lundi au samedi"
+          ));
+          $business_html = do_blocks("<!-- wp:localcommerce/business-info /-->");
+          if (strpos($business_html, "Commerce de test") === false || strpos($business_html, "1 rue de test") === false) {
+            fwrite(STDERR, "Le bloc Informations du commerce ne rend pas les données du profil." . PHP_EOL);
+            exit(1);
+          }
+
+          $test_offer_id = wp_insert_post(array(
+            "post_type" => "lc_offer",
+            "post_status" => "publish",
+            "post_title" => "LocalCommerce Smoke Offer",
+            "post_content" => "Offre de test."
+          ), true);
+          if (is_wp_error($test_offer_id)) {
+            fwrite(STDERR, "Impossible de créer une offre de test: " . $test_offer_id->get_error_message() . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_offer_id, "_lc_offer_kind", "commercial");
+          update_post_meta($test_offer_id, "_lc_price_original", 6.00);
+          update_post_meta($test_offer_id, "_lc_price_offer", 4.00);
+          update_post_meta($test_offer_id, "_lc_quantity_available", 2);
+          $offers_html = do_blocks("<!-- wp:localcommerce/offers-grid {\"limit\":6,\"offerKind\":\"all\"} /-->");
+          if (strpos($offers_html, "LocalCommerce Smoke Offer") === false) {
+            fwrite(STDERR, "Le bloc Offres ne présente pas l’offre de test." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($test_offer_id, true);
+
           echo "LocalCommerce WordPress smoke test: OK" . PHP_EOL;
           '
 
