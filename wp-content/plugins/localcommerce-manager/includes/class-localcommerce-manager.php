@@ -48,6 +48,7 @@ final class LocalCommerce_Manager {
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_offer_editor_assets' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_product_editor_assets' ) );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'render_product_attributes' ), 25 );
+		add_filter( 'the_content', array( $this, 'append_local_product_attributes' ), 20 );
 	}
 
 	/**
@@ -56,6 +57,80 @@ final class LocalCommerce_Manager {
 	 * @return void
 	 */
 	public function register_content_types() {
+		$product_labels = array(
+			'name'                  => __( 'Produits', 'localcommerce-manager' ),
+			'singular_name'         => __( 'Produit', 'localcommerce-manager' ),
+			'add_new_item'          => __( 'Ajouter un produit', 'localcommerce-manager' ),
+			'edit_item'             => __( 'Modifier le produit', 'localcommerce-manager' ),
+			'new_item'              => __( 'Nouveau produit', 'localcommerce-manager' ),
+			'view_item'             => __( 'Voir le produit', 'localcommerce-manager' ),
+			'search_items'          => __( 'Rechercher des produits', 'localcommerce-manager' ),
+			'not_found'             => __( 'Aucun produit trouvé', 'localcommerce-manager' ),
+			'not_found_in_trash'    => __( 'Aucun produit dans la corbeille', 'localcommerce-manager' ),
+			'all_items'             => __( 'Tous les produits', 'localcommerce-manager' ),
+			'menu_name'             => __( 'Produits', 'localcommerce-manager' ),
+		);
+
+		register_post_type(
+			'lc_product',
+			array(
+				'labels'              => $product_labels,
+				'public'              => true,
+				'show_in_rest'        => true,
+				'rest_base'           => 'local-products',
+				'menu_icon'           => 'dashicons-products',
+				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'author', 'custom-fields' ),
+				'has_archive'         => true,
+				'rewrite'             => array( 'slug' => 'produits' ),
+				'publicly_queryable'  => true,
+				'capability_type'     => array( 'lc_product', 'lc_products' ),
+				'map_meta_cap'        => true,
+				'capabilities'        => array(
+					'edit_post'              => 'edit_lc_product',
+					'read_post'              => 'read_lc_product',
+					'delete_post'            => 'delete_lc_product',
+					'edit_posts'             => 'edit_lc_products',
+					'edit_others_posts'      => 'edit_others_lc_products',
+					'publish_posts'          => 'publish_lc_products',
+					'read_private_posts'     => 'read_private_lc_products',
+					'delete_posts'           => 'delete_lc_products',
+					'delete_private_posts'   => 'delete_private_lc_products',
+					'delete_published_posts' => 'delete_published_lc_products',
+					'delete_others_posts'    => 'delete_others_lc_products',
+					'edit_private_posts'     => 'edit_private_lc_products',
+					'edit_published_posts'   => 'edit_published_lc_products',
+					'create_posts'           => 'edit_lc_products',
+				),
+			)
+		);
+
+		register_taxonomy(
+			'lc_product_category',
+			array( 'lc_product' ),
+			array(
+				'labels' => array(
+					'name'          => __( 'Catégories de produits', 'localcommerce-manager' ),
+					'singular_name' => __( 'Catégorie de produits', 'localcommerce-manager' ),
+					'search_items'  => __( 'Rechercher des catégories', 'localcommerce-manager' ),
+					'all_items'     => __( 'Toutes les catégories', 'localcommerce-manager' ),
+					'edit_item'     => __( 'Modifier la catégorie', 'localcommerce-manager' ),
+					'add_new_item'  => __( 'Ajouter une catégorie', 'localcommerce-manager' ),
+					'menu_name'     => __( 'Catégories', 'localcommerce-manager' ),
+				),
+				'public'            => true,
+				'hierarchical'      => true,
+				'show_in_rest'      => true,
+				'show_admin_column' => true,
+				'capabilities'      => array(
+					'manage_terms' => 'manage_lc_product_categories',
+					'edit_terms'   => 'manage_lc_product_categories',
+					'delete_terms' => 'manage_lc_product_categories',
+					'assign_terms' => 'assign_lc_product_categories',
+				),
+				'rewrite'           => array( 'slug' => 'categorie-produit' ),
+			)
+		);
+
 		$labels = array(
 			'name'               => __( 'Offres', 'localcommerce-manager' ),
 			'singular_name'      => __( 'Offre', 'localcommerce-manager' ),
