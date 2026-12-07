@@ -1043,6 +1043,7 @@ final class LocalCommerce_Admin {
 				<div class="lc-stat"><span><?php esc_html_e( 'Valeur des pertes au coût d’achat', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_loss, 2 ) ); ?> €</strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Quantité perdue', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_quantity ) ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Recettes récupérées déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_recovered, 2 ) ); ?> €</strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Déclarations analysées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( count( $records ) ) ); ?></strong></div>
 			</div>
 
 			<div class="lc-loss-breakdowns">
