@@ -126,24 +126,28 @@ final class LocalCommerce_Manager {
 	 * @return void
 	 */
 	public function register_editor_assets() {
-		$script_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/featured-products/index.js';
+		$scripts = array(
+			'localcommerce-featured-products-editor' => 'blocks/featured-products/index.js',
+			'localcommerce-business-info-editor'     => 'blocks/business-info/index.js',
+		);
 
-		if ( ! file_exists( $script_path ) ) {
-			return;
+		foreach ( $scripts as $handle => $relative_path ) {
+			$script_path = LOCALCOMMERCE_MANAGER_PATH . $relative_path;
+
+			if ( ! file_exists( $script_path ) ) {
+				continue;
+			}
+
+			wp_register_script(
+				$handle,
+				LOCALCOMMERCE_MANAGER_URL . $relative_path,
+				array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
+				(string) filemtime( $script_path ),
+				true
+			);
+
+			wp_set_script_translations( $handle, 'localcommerce-manager' );
 		}
-
-		wp_register_script(
-			'localcommerce-featured-products-editor',
-			LOCALCOMMERCE_MANAGER_URL . 'blocks/featured-products/index.js',
-			array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
-			(string) filemtime( $script_path ),
-			true
-		);
-
-		wp_set_script_translations(
-			'localcommerce-featured-products-editor',
-			'localcommerce-manager'
-		);
 	}
 
 	/**
@@ -159,6 +163,17 @@ final class LocalCommerce_Manager {
 				$block_path,
 				array(
 					'editor_script' => 'localcommerce-featured-products-editor',
+				)
+			);
+		}
+
+		$business_info_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/business-info';
+
+		if ( function_exists( 'register_block_type' ) && file_exists( $business_info_path . '/block.json' ) ) {
+			register_block_type(
+				$business_info_path,
+				array(
+					'editor_script' => 'localcommerce-business-info-editor',
 				)
 			);
 		}
