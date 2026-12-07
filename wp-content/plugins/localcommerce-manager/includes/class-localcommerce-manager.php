@@ -276,6 +276,7 @@ final class LocalCommerce_Manager {
 			'localcommerce-offers-grid-editor'         => 'blocks/offers-grid/index.js',
 			'localcommerce-product-attributes-editor'   => 'blocks/product-attributes/index.js',
 			'localcommerce-contact-form-editor'          => 'blocks/contact-form/index.js',
+			'localcommerce-reservation-form-editor'       => 'blocks/reservation-form/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -332,6 +333,17 @@ final class LocalCommerce_Manager {
 				$offers_grid_path,
 				array(
 					'editor_script' => 'localcommerce-offers-grid-editor',
+				)
+			);
+		}
+
+		$reservation_form_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/reservation-form';
+
+		if ( function_exists( 'register_block_type' ) && file_exists( $reservation_form_path . '/block.json' ) ) {
+			register_block_type(
+				$reservation_form_path,
+				array(
+					'editor_script' => 'localcommerce-reservation-form-editor',
 				)
 			);
 		}

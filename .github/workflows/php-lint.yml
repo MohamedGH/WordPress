@@ -98,7 +98,8 @@ jobs:
             "localcommerce/featured-products",
             "localcommerce/business-info",
             "localcommerce/offers-grid",
-            "localcommerce/contact-form"
+            "localcommerce/contact-form",
+            "localcommerce/reservation-form"
           );
           foreach ($required_blocks as $block) {
             if (!$blocks->is_registered($block)) {
@@ -219,6 +220,12 @@ jobs:
             exit(1);
           }
 
+          $reservation_html = do_blocks("<!-- wp:localcommerce/reservation-form /-->");
+          if (strpos($reservation_html, "lc_submit_reservation") === false || strpos($reservation_html, "lc_reservation[reservation_date]") === false || strpos($reservation_html, "lc_reservation[reservation_time]") === false || strpos($reservation_html, "lc_reservation_nonce") === false || strpos($reservation_html, "Aucun stock n’est bloqué automatiquement") === false) {
+            fwrite(STDERR, "Le formulaire de réservation ne produit pas les champs et avertissements attendus." . PHP_EOL);
+            exit(1);
+          }
+
           $test_inquiry_id = wp_insert_post(array(
             "post_type" => "lc_inquiry",
             "post_status" => "private",
@@ -232,6 +239,11 @@ jobs:
           update_post_meta($test_inquiry_id, "_lc_inquiry_name", "Visiteur test");
           update_post_meta($test_inquiry_id, "_lc_inquiry_email", "visitor@example.test");
           update_post_meta($test_inquiry_id, "_lc_inquiry_status", "in_progress");
+          update_post_meta($test_inquiry_id, "_lc_inquiry_type", "reservation");
+          update_post_meta($test_inquiry_id, "_lc_reservation_product_name", "Produit de test");
+          update_post_meta($test_inquiry_id, "_lc_reservation_quantity", 2);
+          update_post_meta($test_inquiry_id, "_lc_reservation_date", "2026-12-08");
+          update_post_meta($test_inquiry_id, "_lc_reservation_time", "11:30");
           if ("Visiteur test" !== get_post_meta($test_inquiry_id, "_lc_inquiry_name", true)) {
             fwrite(STDERR, "Les métadonnées des demandes clients ne sont pas conservées." . PHP_EOL);
             exit(1);
@@ -259,7 +271,7 @@ jobs:
 
           $export_result = call_user_func($privacy_exporters["localcommerce-inquiries"]["callback"], "visitor@example.test", 1);
           $export_json = wp_json_encode($export_result);
-          if (strpos($export_json, "Visiteur test") === false || strpos($export_json, "Note interne de test") === false || strpos($export_json, "2026-12-08") === false) {
+          if (strpos($export_json, "Visiteur test") === false || strpos($export_json, "Note interne de test") === false || strpos($export_json, "2026-12-08") === false || strpos($export_json, "Produit de test") === false || strpos($export_json, "11:30") === false) {
             fwrite(STDERR, "L'export des données personnelles ne contient pas les données CRM." . PHP_EOL);
             exit(1);
           }

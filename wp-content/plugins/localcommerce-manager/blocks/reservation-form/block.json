@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/reservation-form",
+  "version": "0.1.0",
+  "title": "Demande de réservation / retrait",
+  "category": "widgets",
+  "icon": "calendar-alt",
+  "description": "Permet aux clients de demander un produit et un créneau, à confirmer manuellement par le commerce.",
+  "textdomain": "localcommerce-manager",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}

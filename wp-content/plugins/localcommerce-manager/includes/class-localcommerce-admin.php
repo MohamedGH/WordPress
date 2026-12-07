@@ -70,6 +70,8 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_run_setup', array( $this, 'run_setup' ) );
 		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
+		add_action( 'admin_post_lc_submit_reservation', array( $this, 'submit_public_reservation' ) );
+		add_action( 'admin_post_nopriv_lc_submit_reservation', array( $this, 'submit_public_reservation' ) );
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_post_lc_update_inquiry_status', array( $this, 'update_inquiry_status' ) );
 		add_action( 'admin_post_lc_save_inquiry_activity', array( $this, 'save_inquiry_activity' ) );
@@ -1210,6 +1212,28 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
+
+	/**
+	 * Redirige vers le formulaire de réservation avec son état de retour.
+	 *
+	 * @param string $status Statut à afficher.
+	 * @return void
+	 */
+	private function redirect_reservation_form( $status ) {
+		$referer = wp_get_referer();
+		$target  = wp_validate_redirect( $referer, home_url( '/' ) );
+		$target  = remove_query_arg( 'lc_reservation_status', $target );
+
+		wp_safe_redirect(
+			add_query_arg(
+				'lc_reservation_status',
+				sanitize_key( $status ),
+				$target
+			)
+		);
+		exit;
+	}
+
 	/**
 	 * Nettoie un champ texte du formulaire sans accepter de valeur non scalaire.
 	 *
@@ -1341,6 +1365,159 @@ final class LocalCommerce_Admin {
 		}
 
 		$this->redirect_inquiry_form( 'sent' );
+	}
+
+
+	/**
+	 * Enregistre une demande de réservation ou de retrait à confirmer par le commerce.
+	 *
+	 * @return void
+	 */
+	public function submit_public_reservation() {
+		$nonce = isset( $_POST['lc_reservation_nonce'] ) && is_string( $_POST['lc_reservation_nonce'] )
+			? sanitize_text_field( wp_unslash( $_POST['lc_reservation_nonce'] ) )
+			: '';
+
+		if ( '' === $nonce || ! wp_verify_nonce( $nonce, 'lc_submit_reservation' ) ) {
+			$this->redirect_reservation_form( 'error' );
+		}
+
+		$submitted = isset( $_POST['lc_reservation'] ) && is_array( $_POST['lc_reservation'] )
+			? wp_unslash( $_POST['lc_reservation'] )
+			: array();
+
+		$honeypot = $this->sanitize_inquiry_input( $submitted, 'website', 'sanitize_text_field' );
+		if ( '' !== $honeypot ) {
+			$this->redirect_reservation_form( 'sent' );
+		}
+
+		$name             = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
+		$email            = strtolower( $this->sanitize_inquiry_input( $submitted, 'email', 'sanitize_email' ) );
+		$phone            = $this->sanitize_inquiry_input( $submitted, 'phone', 'sanitize_text_field' );
+		$reservation_date = $this->sanitize_inquiry_input( $submitted, 'reservation_date', 'sanitize_text_field' );
+		$reservation_time = $this->sanitize_inquiry_input( $submitted, 'reservation_time', 'sanitize_text_field' );
+		$message          = $this->sanitize_inquiry_input( $submitted, 'message', 'sanitize_textarea_field' );
+		$quantity_value   = $this->sanitize_inquiry_input( $submitted, 'quantity', 'sanitize_text_field' );
+		$quantity         = absint( $quantity_value );
+		$product_id       = isset( $submitted['product_id'] ) && is_scalar( $submitted['product_id'] ) ? absint( $submitted['product_id'] ) : 0;
+
+		if ( function_exists( 'mb_substr' ) ) {
+			$name    = mb_substr( $name, 0, 100 );
+			$email   = mb_substr( $email, 0, 190 );
+			$phone   = mb_substr( $phone, 0, 60 );
+			$message = mb_substr( $message, 0, 1000 );
+		} else {
+			$name    = substr( $name, 0, 100 );
+			$email   = substr( $email, 0, 190 );
+			$phone   = substr( $phone, 0, 60 );
+			$message = substr( $message, 0, 1000 );
+		}
+
+		$date   = DateTimeImmutable::createFromFormat( '!Y-m-d', $reservation_date, wp_timezone() );
+		$errors = DateTimeImmutable::getLastErrors();
+		$date_is_valid = $date
+			&& ( ! is_array( $errors ) || ( 0 === $errors['warning_count'] && 0 === $errors['error_count'] ) )
+			&& $date->format( 'Y-m-d' ) === $reservation_date
+			&& $reservation_date >= current_datetime()->format( 'Y-m-d' );
+		$quantity_is_valid = preg_match( '/^[0-9]{1,2}$/', $quantity_value ) && 1 <= $quantity && 99 >= $quantity;
+
+		if (
+			'' === $name
+			|| ( '' === $email && '' === $phone )
+			|| ( '' !== $email && ! is_email( $email ) )
+			|| ! $date_is_valid
+			|| ! preg_match( '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $reservation_time )
+			|| ! $quantity_is_valid
+		) {
+			$this->redirect_reservation_form( 'invalid' );
+		}
+
+		$product_name = '';
+		if ( $product_id > 0 ) {
+			$product = get_post( $product_id );
+			if ( ! $product || 'lc_product' !== $product->post_type || 'publish' !== $product->post_status ) {
+				$this->redirect_reservation_form( 'invalid' );
+			}
+			$product_name = sanitize_text_field( get_the_title( $product ) );
+		}
+
+		$subject = __( 'Demande de réservation / retrait', 'localcommerce-manager' );
+		if ( '' !== $product_name ) {
+			$subject .= ' — ' . $product_name;
+		}
+		if ( '' === $message ) {
+			$message = __( 'Le client souhaite être recontacté au sujet de cette demande de réservation ou de retrait.', 'localcommerce-manager' );
+		}
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'    => 'lc_inquiry',
+				'post_status'  => 'private',
+				'post_title'   => sprintf(
+					/* translators: 1: customer name, 2: reservation subject. */
+					__( '%1$s — %2$s', 'localcommerce-manager' ),
+					$name,
+					$subject
+				),
+				'post_content' => $message,
+				'post_author'  => 0,
+			),
+			true
+		);
+		if ( is_wp_error( $post_id ) ) {
+			$this->redirect_reservation_form( 'error' );
+		}
+
+		update_post_meta( $post_id, '_lc_inquiry_type', 'reservation' );
+		update_post_meta( $post_id, '_lc_inquiry_name', $name );
+		update_post_meta( $post_id, '_lc_inquiry_email', $email );
+		update_post_meta( $post_id, '_lc_inquiry_phone', $phone );
+		update_post_meta( $post_id, '_lc_inquiry_subject', $subject );
+		update_post_meta( $post_id, '_lc_inquiry_status', 'new' );
+		update_post_meta( $post_id, '_lc_reservation_date', $reservation_date );
+		update_post_meta( $post_id, '_lc_reservation_time', $reservation_time );
+		update_post_meta( $post_id, '_lc_reservation_quantity', $quantity );
+		update_post_meta( $post_id, '_lc_reservation_product_id', $product_id );
+		update_post_meta( $post_id, '_lc_reservation_product_name', $product_name );
+
+		$profile   = get_option( 'localcommerce_business_profile', array() );
+		$recipient = isset( $profile['email'] ) && is_email( $profile['email'] )
+			? $profile['email']
+			: get_option( 'admin_email' );
+		$shop_name = isset( $profile['name'] ) && '' !== $profile['name']
+			? sanitize_text_field( $profile['name'] )
+			: get_bloginfo( 'name' );
+
+		if ( is_email( $recipient ) ) {
+			$mail_subject = sprintf(
+				/* translators: %s: business name. */
+				__( 'Nouvelle demande de réservation à confirmer — %s', 'localcommerce-manager' ),
+				$shop_name
+			);
+			$mail_body = implode(
+				"\n",
+				array(
+					__( 'Une demande de réservation ou de retrait attend votre confirmation. Aucun créneau ni stock n’a été réservé automatiquement.', 'localcommerce-manager' ),
+					'',
+					__( 'Client :', 'localcommerce-manager' ) . ' ' . $name,
+					__( 'E-mail :', 'localcommerce-manager' ) . ' ' . ( '' !== $email ? $email : __( 'Non renseigné', 'localcommerce-manager' ) ),
+					__( 'Téléphone :', 'localcommerce-manager' ) . ' ' . ( '' !== $phone ? $phone : __( 'Non renseigné', 'localcommerce-manager' ) ),
+					__( 'Produit :', 'localcommerce-manager' ) . ' ' . ( '' !== $product_name ? $product_name : __( 'Non précisé', 'localcommerce-manager' ) ),
+					__( 'Quantité demandée :', 'localcommerce-manager' ) . ' ' . number_format_i18n( $quantity ),
+					__( 'Date souhaitée :', 'localcommerce-manager' ) . ' ' . $reservation_date,
+					__( 'Heure souhaitée :', 'localcommerce-manager' ) . ' ' . $reservation_time,
+					'',
+					$message,
+				)
+			);
+			$headers = array();
+			if ( is_email( $email ) ) {
+				$headers[] = 'Reply-To: ' . $email;
+			}
+			wp_mail( $recipient, $mail_subject, $mail_body, $headers );
+		}
+
+		$this->redirect_reservation_form( 'sent' );
 	}
 
 	/**
@@ -1549,6 +1726,11 @@ final class LocalCommerce_Admin {
 								$subject    = get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true );
 								$status     = get_post_meta( $inquiry->ID, '_lc_inquiry_status', true );
 								$status     = in_array( $status, array( 'new', 'in_progress', 'closed' ), true ) ? $status : 'new';
+				$request_type = get_post_meta( $inquiry->ID, '_lc_inquiry_type', true );
+				$reservation_date = get_post_meta( $inquiry->ID, '_lc_reservation_date', true );
+				$reservation_time = get_post_meta( $inquiry->ID, '_lc_reservation_time', true );
+				$reservation_quantity = absint( get_post_meta( $inquiry->ID, '_lc_reservation_quantity', true ) );
+				$reservation_product = get_post_meta( $inquiry->ID, '_lc_reservation_product_name', true );
 				$notes      = get_post_meta( $inquiry->ID, '_lc_inquiry_notes', true );
 				$notes      = is_array( $notes ) ? $notes : array();
 				$follow_up  = get_post_meta( $inquiry->ID, '_lc_inquiry_follow_up', true );
@@ -1580,7 +1762,21 @@ final class LocalCommerce_Admin {
 											<br><?php echo esc_html( $phone ); ?>
 										<?php endif; ?>
 									</td>
-									<td><?php echo esc_html( $subject ); ?></td>
+									<td><?php if ( 'reservation' === $request_type ) : ?>
+												<p><strong class="lc-inquiry-type-badge"><?php esc_html_e( 'Réservation / retrait à confirmer', 'localcommerce-manager' ); ?></strong></p>
+												<?php if ( is_string( $reservation_product ) && '' !== $reservation_product ) : ?>
+													<p><?php esc_html_e( 'Produit :', 'localcommerce-manager' ); ?> <?php echo esc_html( $reservation_product ); ?></p>
+												<?php endif; ?>
+												<?php if ( is_string( $reservation_date ) && preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $reservation_date ) && is_string( $reservation_time ) ) : ?>
+													<p>
+														<?php esc_html_e( 'Souhaité le :', 'localcommerce-manager' ); ?>
+														<?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $reservation_date ) ) ); ?>
+														<?php echo esc_html( $reservation_time ); ?>
+													</p>
+												<?php endif; ?>
+												<p><?php esc_html_e( 'Quantité :', 'localcommerce-manager' ); ?> <?php echo esc_html( number_format_i18n( $reservation_quantity ) ); ?></p>
+											<?php endif; ?>
+											<?php echo esc_html( $subject ); ?></td>
 									<td>
 										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 											<input type="hidden" name="action" value="lc_update_inquiry_status">
