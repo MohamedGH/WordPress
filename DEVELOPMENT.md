@@ -39,9 +39,9 @@ Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ».
 
 ## WooCommerce
 
-Le catalogue produits, les blocs liés aux produits et les attributs métier nécessitent WooCommerce. Installe-le depuis Extensions > Ajouter dans le tableau de bord local, puis active-le.
+Le catalogue produits LocalCommerce, ses catégories, le bloc produits et les attributs métier fonctionnent sans WooCommerce.
 
-Les pages, les modèles Gutenberg, les offres et le suivi des pertes fonctionnent sans WooCommerce.
+WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement si tu souhaites tester un panier, des commandes et le paiement en ligne. Les attributs métier peuvent alors également être réutilisés pour ses fiches produits.
 
 ## Arrêter ou réinitialiser
 
