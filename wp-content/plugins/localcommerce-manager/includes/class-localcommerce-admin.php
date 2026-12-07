@@ -71,6 +71,9 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
 		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
+		add_action( 'admin_post_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
+		add_action( 'admin_post_nopriv_lc_submit_inquiry', array( $this, 'submit_public_inquiry' ) );
+		add_action( 'admin_post_lc_delete_inquiry', array( $this, 'delete_inquiry' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
 		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
@@ -182,6 +185,15 @@ final class LocalCommerce_Admin {
 
 		add_submenu_page(
 			'localcommerce-manager',
+			__( 'Demandes clients', 'localcommerce-manager' ),
+			__( 'Demandes clients', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-inquiries',
+			array( $this, 'render_inquiries' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
 			__( 'Suivi des pertes', 'localcommerce-manager' ),
 			__( 'Suivi des pertes', 'localcommerce-manager' ),
 			'manage_localcommerce',
@@ -232,6 +244,7 @@ final class LocalCommerce_Admin {
 			'edit.php?post_type=lc_offer',
 			'edit.php?post_type=product',
 			'edit.php?post_type=lc_product',
+			'edit.php?post_type=lc_inquiry',
 			'edit.php?post_type=lc_inquiry',
 			'woocommerce',
 		);
@@ -311,8 +324,10 @@ final class LocalCommerce_Admin {
 		$page_count    = isset( $page_counts->publish ) ? (int) $page_counts->publish : 0;
 		$offer_counts  = wp_count_posts( 'lc_offer' );
 		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
-		$loss_counts   = wp_count_posts( 'lc_loss' );
-		$loss_count    = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
+		$loss_counts    = wp_count_posts( 'lc_loss' );
+		$loss_count     = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
+		$inquiry_counts = wp_count_posts( 'lc_inquiry' );
+		$inquiry_count  = isset( $inquiry_counts->private ) ? (int) $inquiry_counts->private : 0;
 		$inquiry_counts = wp_count_posts( 'lc_inquiry' );
 		$inquiry_count  = isset( $inquiry_counts->private ) ? (int) $inquiry_counts->private : 0;
 		$product_count  = 0;
@@ -334,6 +349,7 @@ final class LocalCommerce_Admin {
 				<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $product_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $offer_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $loss_count ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $inquiry_count ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $inquiry_count ); ?></strong></div>
 			</div>
 
@@ -368,6 +384,12 @@ final class LocalCommerce_Admin {
 					__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
 					admin_url( 'admin.php?page=localcommerce-offers' ),
 					__( 'Gérer les offres', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Demandes clients', 'localcommerce-manager' ),
+					__( 'Consultez les demandes envoyées depuis le formulaire de contact de votre site.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-inquiries' ),
+					__( 'Consulter les demandes', 'localcommerce-manager' )
 				);
 				$this->render_action_card(
 					__( 'Demandes clients', 'localcommerce-manager' ),
@@ -1035,7 +1057,8 @@ final class LocalCommerce_Admin {
 			'contact' => array(
 				'title'   => __( 'Contact', 'localcommerce-manager' ),
 				'content' => '<!-- wp:heading --><h2>' . esc_html__( 'Nous contacter', 'localcommerce-manager' ) . '</h2><!-- /wp:heading -->' . "
-" . '<!-- wp:localcommerce/business-info /-->',
+" . '<!-- wp:localcommerce/business-info /-->' . "
+" . '<!-- wp:localcommerce/contact-form /-->',
 			),
 		);
 
