@@ -1,0 +1,31 @@
+name: PHP lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    name: Vérifier la syntaxe PHP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Vérifier les fichiers PHP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find wp-content -type f -name '*.php' -print0)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "Aucun fichier PHP trouvé."
+            exit 0
+          fi
+          for file in "${files[@]}"; do
+            php -l "$file"
+          done
