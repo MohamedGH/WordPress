@@ -56,7 +56,7 @@ Pour une installation manuelle :
 - Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes. La première page Accueil LocalCommerce publiée devient la page d’accueil statique si le site n’en possède pas déjà.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
-- Formulaire de contact Gutenberg : validation, champ anti-spam, stockage privé des demandes, notification par e-mail et espace de consultation/suppression.
+- Formulaire de contact Gutenberg : validation, champ anti-spam, stockage privé des demandes, notification par e-mail et espace de consultation/suppression depuis le tableau de bord.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
 - Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
