@@ -43,6 +43,8 @@ final class LocalCommerce_Manager {
 		add_action( 'init', array( $this, 'register_content_types' ) );
 		add_action( 'init', array( $this, 'register_editor_assets' ), 5 );
 		add_action( 'init', array( $this, 'register_blocks' ) );
+		add_action( 'init', array( $this, 'register_offer_meta' ), 20 );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_offer_editor_assets' ) );
 	}
 
 	/**
@@ -72,7 +74,7 @@ final class LocalCommerce_Manager {
 				'public'              => true,
 				'show_in_rest'        => true,
 				'menu_icon'           => 'dashicons-tag',
-				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'author' ),
+				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'author', 'custom-fields' ),
 				'has_archive'         => true,
 				'rewrite'             => array( 'slug' => 'offres' ),
 				'publicly_queryable'  => true,
@@ -129,6 +131,7 @@ final class LocalCommerce_Manager {
 		$scripts = array(
 			'localcommerce-featured-products-editor' => 'blocks/featured-products/index.js',
 			'localcommerce-business-info-editor'     => 'blocks/business-info/index.js',
+			'localcommerce-offer-details-editor'     => 'blocks/offer-details/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -178,4 +181,91 @@ final class LocalCommerce_Manager {
 			);
 		}
 	}
+
+	/**
+	 * Déclare les métadonnées structurées des offres.
+	 *
+	 * @return void
+	 */
+	public function register_offer_meta() {
+		$can_edit_offer = function ( $allowed, $meta_key, $post_id ) {
+			return current_user_can( 'edit_post', $post_id );
+		};
+
+		$meta_fields = array(
+			'_lc_offer_kind' => array(
+				'type'              => 'string',
+				'default'           => 'commercial',
+				'sanitize_callback' => function ( $value ) {
+					$value = sanitize_key( $value );
+					return in_array( $value, array( 'commercial', 'anti_waste' ), true ) ? $value : 'commercial';
+				},
+			),
+			'_lc_price_original' => array(
+				'type'              => 'number',
+				'default'           => 0,
+				'sanitize_callback' => function ( $value ) {
+					return max( 0, (float) $value );
+				},
+			),
+			'_lc_price_offer' => array(
+				'type'              => 'number',
+				'default'           => 0,
+				'sanitize_callback' => function ( $value ) {
+					return max( 0, (float) $value );
+				},
+			),
+			'_lc_quantity_available' => array(
+				'type'              => 'integer',
+				'default'           => 0,
+				'sanitize_callback' => function ( $value ) {
+					return absint( $value );
+				},
+			),
+			'_lc_available_from' => array(
+				'type'              => 'string',
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'_lc_available_until' => array(
+				'type'              => 'string',
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+		);
+
+		foreach ( $meta_fields as $meta_key => $args ) {
+			register_post_meta(
+				'lc_offer',
+				$meta_key,
+				array_merge(
+					$args,
+					array(
+						'single'        => true,
+						'show_in_rest'  => true,
+						'auth_callback' => $can_edit_offer,
+					)
+				)
+			);
+		}
+	}
+
+	/**
+	 * Charge les champs complémentaires uniquement dans l'éditeur d'une offre.
+	 *
+	 * @return void
+	 */
+	public function enqueue_offer_editor_assets() {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( ! $screen || 'lc_offer' !== $screen->post_type ) {
+			return;
+		}
+
+		wp_enqueue_script( 'localcommerce-offer-details-editor' );
+	}
+
 }
