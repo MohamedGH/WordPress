@@ -1,0 +1,23 @@
+# Dependencies and build artifacts
+/vendor/
+/node_modules/
+/build/
+
+# Local WordPress environments
+/wp/
+ wp-config.php
+/.wp-env.json
+/.wp-env.override.json
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
