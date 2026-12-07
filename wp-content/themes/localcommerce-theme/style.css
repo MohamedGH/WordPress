@@ -225,3 +225,98 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 .localcommerce-product-detail-price {
 	margin: 1rem 0;
 }
+
+
+/* Public contact form block. */
+.localcommerce-contact-form {
+	max-width: 760px;
+	margin: 2rem auto;
+	padding: clamp(1.25rem, 3vw, 2rem);
+	border: 1px solid #e2e8e4;
+	border-radius: 12px;
+	background: #fff;
+}
+
+.localcommerce-contact-form__form {
+	display: grid;
+	gap: 1rem;
+}
+
+.localcommerce-contact-form__field {
+	display: grid;
+	gap: .4rem;
+}
+
+.localcommerce-contact-form__field label {
+	font-weight: 650;
+}
+
+.localcommerce-contact-form__field input,
+.localcommerce-contact-form__field textarea {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: .75rem .85rem;
+	border: 1px solid #cbd5ce;
+	border-radius: 6px;
+	background: #fff;
+	color: #202820;
+	font: inherit;
+}
+
+.localcommerce-contact-form__field input:focus,
+.localcommerce-contact-form__field textarea:focus {
+	border-color: #245b4a;
+	outline: 2px solid rgba(36, 91, 74, .15);
+}
+
+.localcommerce-contact-form__hint,
+.localcommerce-contact-form__privacy {
+	margin: 0;
+	color: #59665f;
+	font-size: .86rem;
+}
+
+.localcommerce-contact-form__privacy a {
+	text-decoration: underline;
+}
+
+.localcommerce-contact-form__submit {
+	justify-self: start;
+	padding: .8rem 1.2rem;
+	border: 0;
+	border-radius: 6px;
+	background: #245b4a;
+	color: #fff;
+	font: inherit;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.localcommerce-contact-form__submit:hover {
+	filter: brightness(.92);
+}
+
+.localcommerce-contact-form__notice {
+	margin-bottom: 1rem;
+	padding: .9rem 1rem;
+	border-radius: 8px;
+}
+
+.localcommerce-contact-form__notice--success {
+	background: #edf7f0;
+	color: #205b35;
+}
+
+.localcommerce-contact-form__notice--error {
+	background: #fff1f0;
+	color: #9c2820;
+}
+
+.localcommerce-contact-form__honeypot {
+	position: absolute !important;
+	left: -10000px !important;
+	width: 1px !important;
+	height: 1px !important;
+	overflow: hidden !important;
+}
