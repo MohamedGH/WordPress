@@ -43,6 +43,10 @@ Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fich
 
 WooCommerce est facultatif. Installe-le depuis Extensions > Ajouter uniquement si tu souhaites tester un panier, des commandes et le paiement en ligne. Les attributs métier peuvent alors également être réutilisés pour ses fiches produits.
 
+## Formulaire de contact
+
+Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon commerce > Demandes clients** et tente d'envoyer une notification à l'adresse e-mail définie dans le profil du commerce (ou à l'adresse administrateur en l'absence de celle-ci). Un champ piège simple filtre les robots basiques. Ce mécanisme ne remplace pas un service anti-spam avancé. Les demandes contiennent des données personnelles : configure une politique de confidentialité et supprime les messages qui ne sont plus nécessaires.
+
 ## Arrêter ou réinitialiser
 
 Arrêter les conteneurs en conservant la base :
