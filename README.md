@@ -85,6 +85,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Le catalogue natif est un catalogue de présentation, pas un système de stock, de caisse, de commandes ou de paiement. WooCommerce peut être ajouté séparément pour les besoins de vente en ligne.
 - Les offres disposent de champs structurés pour les prix, quantités et dates.
 - Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable.
+- Export CSV des déclarations de pertes avec date, produit, motif, quantités, coût unitaire, coût total et recettes récupérées. Les filtres de période de l’écran sont également appliqués à l’export.
 - Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.

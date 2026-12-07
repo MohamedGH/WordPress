@@ -59,6 +59,10 @@ Dans **Mon commerce > Mon établissement**, renseigne une description courte et 
 
 Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon commerce > Demandes clients** et tente d'envoyer une notification à l'adresse e-mail définie dans le profil du commerce (ou à l'adresse administrateur en l'absence de celle-ci). Un champ piège simple filtre les robots basiques. Ce mécanisme ne remplace pas un service anti-spam avancé. Les demandes contiennent des données personnelles : configure une politique de confidentialité et supprime les messages qui ne sont plus nécessaires.
 
+## Suivi et export des pertes
+
+Le journal des pertes calcule les indicateurs sur l’ensemble des déclarations de la période sélectionnée, sans limite arbitraire de 500 lignes. Le bouton **Exporter les pertes CSV** reprend le filtre de période actif (toute la période, mois courant, mois précédent ou année en cours). Le fichier inclut le motif, la quantité, le coût unitaire et total, les recettes récupérées et un lien interne vers la déclaration. L’accès à l’export nécessite la capacité `manage_localcommerce`.
+
 ## Suivi client et confidentialité
 
 Chaque demande peut recevoir des notes internes horodatées et une date de prochaine relance dans **Mon commerce > Demandes clients**. Les relances en retard et celles prévues le jour même sont signalées ; aucun e-mail ou SMS automatique n’est envoyé.

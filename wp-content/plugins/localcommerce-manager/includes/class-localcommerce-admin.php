@@ -488,6 +488,21 @@ final class LocalCommerce_Admin {
 	 * @return array
 	 */
 	private function get_catalog_export_headers( $type ) {
+		if ( 'losses' === $type ) {
+			return array(
+				'ID',
+				'Date de perte',
+				'Produit',
+				'Motif',
+				'Quantité perdue',
+				'Coût unitaire EUR',
+				'Coût total EUR',
+				'Recettes récupérées EUR',
+				'Déclaré le',
+				'URL interne',
+			);
+		}
+
 		if ( 'products' === $type ) {
 			return array(
 				'ID',
@@ -637,6 +652,35 @@ final class LocalCommerce_Admin {
 			return array_map( array( $this, 'sanitize_catalog_csv_cell' ), $row );
 		}
 
+		if ( 'losses' === $type ) {
+			$quantity      = absint( get_post_meta( $post->ID, '_lc_loss_quantity', true ) );
+			$unit_cost     = max( 0, (float) get_post_meta( $post->ID, '_lc_loss_unit_cost', true ) );
+			$recovered     = max( 0, (float) get_post_meta( $post->ID, '_lc_loss_recovered_amount', true ) );
+			$reason        = get_post_meta( $post->ID, '_lc_loss_reason', true );
+			$reason_labels = $this->get_loss_reasons();
+			$reason_label  = isset( $reason_labels[ $reason ] ) ? $reason_labels[ $reason ] : $reason_labels['other'];
+			$loss_date     = get_post_meta( $post->ID, '_lc_loss_date', true );
+			$product       = get_post_meta( $post->ID, '_lc_loss_product', true );
+			$loss_date     = is_string( $loss_date ) ? $loss_date : '';
+
+			$row = array_merge(
+				$base,
+				array(
+					$loss_date,
+					$product,
+					$reason_label,
+					$quantity,
+					number_format( $unit_cost, 2, '.', '' ),
+					number_format( $quantity * $unit_cost, 2, '.', '' ),
+					number_format( $recovered, 2, '.', '' ),
+					get_post_time( 'c', true, $post ),
+					get_edit_post_link( $post->ID, 'raw' ),
+				)
+			);
+
+			return array_map( array( $this, 'sanitize_catalog_csv_cell' ), $row );
+		}
+
 		if ( 'offers' === $type ) {
 			$kind = get_post_meta( $post->ID, '_lc_offer_kind', true );
 			$kind = in_array( $kind, array( 'commercial', 'anti_waste' ), true ) ? $kind : 'commercial';
@@ -679,7 +723,7 @@ final class LocalCommerce_Admin {
 
 		$capability = 'products' === $type
 			? 'edit_lc_products'
-			: ( 'offers' === $type ? 'edit_lc_offers' : '' );
+			: ( 'offers' === $type ? 'edit_lc_offers' : ( 'losses' === $type ? 'manage_localcommerce' : '' ) );
 
 		if ( '' === $capability ) {
 			wp_die( esc_html__( 'Type d’export invalide.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
@@ -695,7 +739,7 @@ final class LocalCommerce_Admin {
 			wp_die( esc_html__( 'Le téléchargement CSV ne peut pas commencer car des données ont déjà été envoyées.', 'localcommerce-manager' ) );
 		}
 
-		$post_type = 'products' === $type ? 'lc_product' : 'lc_offer';
+		$post_type = 'products' === $type ? 'lc_product' : ( 'offers' === $type ? 'lc_offer' : 'lc_loss' );
 		$filename  = sprintf(
 			'localcommerce-%s-%s.csv',
 			$type,
@@ -719,20 +763,61 @@ final class LocalCommerce_Admin {
 		$page      = 1;
 		$max_pages = 1;
 		do {
-			$query = new WP_Query(
-				array(
-					'post_type'              => $post_type,
-					'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
-					'posts_per_page'         => 200,
-					'paged'                  => $page,
-					'orderby'                => 'ID',
-					'order'                  => 'ASC',
-					'perm'                   => 'editable',
-					'no_found_rows'          => false,
-					'update_post_meta_cache' => true,
-					'update_post_term_cache' => true,
-				)
+			$query_args = array(
+				'post_type'              => $post_type,
+				'post_status'            => 'losses' === $type ? 'private' : array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page'         => 200,
+				'paged'                  => $page,
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'perm'                   => 'editable',
+				'no_found_rows'          => false,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => true,
 			);
+
+			if ( 'losses' === $type ) {
+				$period = isset( $_GET['period'] ) && is_string( $_GET['period'] )
+					? sanitize_key( wp_unslash( $_GET['period'] ) )
+					: 'all';
+				if ( ! in_array( $period, array( 'all', 'month', 'previous_month', 'year' ), true ) ) {
+					$period = 'all';
+				}
+
+				$now = current_datetime();
+				switch ( $period ) {
+					case 'month':
+						$period_start = $now->format( 'Y-m-01' );
+						$period_end   = $now->format( 'Y-m-t' );
+						break;
+					case 'previous_month':
+						$previous_month = $now->modify( 'first day of previous month' );
+						$period_start   = $previous_month->format( 'Y-m-01' );
+						$period_end     = $previous_month->format( 'Y-m-t' );
+						break;
+					case 'year':
+						$period_start = $now->format( 'Y-01-01' );
+						$period_end   = $now->format( 'Y-12-31' );
+						break;
+					default:
+						$period_start = '';
+						$period_end   = '';
+						break;
+				}
+
+				if ( '' !== $period_start && '' !== $period_end ) {
+					$query_args['meta_query'] = array(
+						array(
+							'key'     => '_lc_loss_date',
+							'value'   => array( $period_start, $period_end ),
+							'compare' => 'BETWEEN',
+							'type'    => 'DATE',
+						),
+					);
+				}
+			}
+
+			$query = new WP_Query( $query_args );
 
 			foreach ( $query->posts as $post ) {
 				$row = $this->get_catalog_export_row( $post, $type );
@@ -2331,7 +2416,7 @@ final class LocalCommerce_Admin {
 		$query_args = array(
 			'post_type'      => 'lc_loss',
 			'post_status'    => 'private',
-			'posts_per_page' => 500,
+			'posts_per_page' => -1,
 			'orderby'        => 'date',
 			'order'          => 'DESC',
 		);
@@ -2386,6 +2471,22 @@ final class LocalCommerce_Admin {
 					<p class="lc-eyebrow"><?php esc_html_e( 'PILOTAGE DU COMMERCE', 'localcommerce-manager' ); ?></p>
 					<h1><?php esc_html_e( 'Suivi des pertes', 'localcommerce-manager' ); ?></h1>
 					<p><?php esc_html_e( 'Enregistrez les produits jetés ou détériorés pour comprendre leur coût et suivre les recettes récupérées grâce aux ventes remisées.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<div class="lc-page-header__actions">
+					<?php
+					$loss_export_url = wp_nonce_url(
+						add_query_arg(
+							array(
+								'action' => 'lc_export_catalog_csv',
+								'type'   => 'losses',
+								'period' => $selected_period,
+							),
+							admin_url( 'admin-post.php' )
+						),
+						'lc_export_catalog_csv_losses'
+					);
+					?>
+					<a class="button button-primary" href="<?php echo esc_url( $loss_export_url ); ?>"><?php esc_html_e( 'Exporter les pertes CSV', 'localcommerce-manager' ); ?></a>
 				</div>
 			</header>
 

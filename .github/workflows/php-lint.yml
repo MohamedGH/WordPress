@@ -195,6 +195,30 @@ jobs:
             exit(1);
           }
 
+          $test_loss_id = wp_insert_post(array(
+            "post_type" => "lc_loss",
+            "post_status" => "private",
+            "post_title" => "LocalCommerce Smoke Loss",
+            "post_author" => 1
+          ), true);
+          if (is_wp_error($test_loss_id)) {
+            fwrite(STDERR, "Impossible de créer une déclaration de perte de test." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_loss_id, "_lc_loss_product", "Pain de campagne");
+          update_post_meta($test_loss_id, "_lc_loss_quantity", 3);
+          update_post_meta($test_loss_id, "_lc_loss_unit_cost", 2.50);
+          update_post_meta($test_loss_id, "_lc_loss_reason", "unsold");
+          update_post_meta($test_loss_id, "_lc_loss_date", current_datetime()->format("Y-m-d"));
+          update_post_meta($test_loss_id, "_lc_loss_recovered_amount", 1.25);
+          $loss_csv_row = $csv_row_method->invoke($csv_admin, get_post($test_loss_id), "losses");
+          $loss_csv_json = wp_json_encode($loss_csv_row);
+          if (strpos($loss_csv_json, "Pain de campagne") === false || strpos($loss_csv_json, "Invendu") === false || strpos($loss_csv_json, "2.50") === false || strpos($loss_csv_json, "7.50") === false || strpos($loss_csv_json, "1.25") === false) {
+            fwrite(STDERR, "L’export CSV des pertes ne conserve pas le produit, le motif ou les montants." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($test_loss_id, true);
+
           $product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
           if (strpos($product_html, "LocalCommerce Smoke Product") === false) {
             fwrite(STDERR, "Le bloc catalogue ne présente pas le produit natif." . PHP_EOL);
