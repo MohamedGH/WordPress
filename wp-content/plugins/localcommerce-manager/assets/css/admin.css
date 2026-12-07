@@ -1,0 +1,160 @@
+.lc-admin {
+	max-width: 1280px;
+}
+
+.lc-page-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 24px;
+	margin: 24px 0;
+	padding: 28px;
+	background: #fff;
+	border: 1px solid #e2e8e4;
+	border-radius: 12px;
+}
+
+.lc-page-header h1 {
+	margin: 4px 0 8px;
+	font-size: 28px;
+	line-height: 1.25;
+}
+
+.lc-page-header p {
+	margin: 0;
+	color: #59665f;
+	font-size: 14px;
+}
+
+.lc-page-header .lc-eyebrow {
+	color: #28644f;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .12em;
+}
+
+.lc-page-header > .button {
+	align-self: center;
+}
+
+.lc-stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+	margin: 20px 0;
+}
+
+.lc-stat,
+.lc-card,
+.lc-form-card {
+	padding: 22px;
+	background: #fff;
+	border: 1px solid #e2e8e4;
+	border-radius: 12px;
+}
+
+.lc-stat span {
+	display: block;
+	color: #59665f;
+	font-size: 13px;
+}
+
+.lc-stat strong {
+	display: block;
+	margin-top: 6px;
+	color: #1e3e32;
+	font-size: 30px;
+	line-height: 1.2;
+}
+
+.lc-card-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	margin-top: 20px;
+}
+
+.lc-card h2 {
+	margin-top: 0;
+	font-size: 17px;
+}
+
+.lc-card p {
+	min-height: 42px;
+	color: #59665f;
+}
+
+.lc-table-wrap {
+	overflow-x: auto;
+	background: #fff;
+	border: 1px solid #e2e8e4;
+	border-radius: 10px;
+}
+
+.lc-pages-table {
+	border: 0;
+}
+
+.lc-pages-table th,
+.lc-pages-table td {
+	padding: 14px 16px;
+	vertical-align: middle;
+}
+
+.lc-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.lc-delete-link {
+	color: #b42318;
+}
+
+.lc-form-card {
+	max-width: 900px;
+}
+
+.lc-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px 24px;
+}
+
+.lc-form-grid label {
+	display: block;
+	margin-bottom: 7px;
+	font-weight: 600;
+}
+
+.lc-form-grid input,
+.lc-form-grid select,
+.lc-form-grid textarea {
+	width: 100%;
+	max-width: 100%;
+}
+
+.lc-form-wide {
+	grid-column: 1 / -1;
+}
+
+@media (max-width: 782px) {
+	.lc-page-header {
+		flex-direction: column;
+		padding: 20px;
+	}
+
+	.lc-stats,
+	.lc-card-grid,
+	.lc-form-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.lc-form-wide {
+		grid-column: auto;
+	}
+
+	.lc-row-actions {
+		min-width: 180px;
+	}
+}
