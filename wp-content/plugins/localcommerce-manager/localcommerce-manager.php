@@ -3,7 +3,7 @@
  * Plugin Name:       LocalCommerce Manager
  * Plugin URI:        https://github.com/MohamedGH/WordPress
  * Description:       Tableau de bord commerçant, contenus métier et blocs Gutenberg pour commerces indépendants.
- * Version:           0.7.0
+ * Version:           0.8.0
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            LocalCommerce
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.7.0' );
+define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.8.0' );
 define( 'LOCALCOMMERCE_MANAGER_FILE', __FILE__ );
 define( 'LOCALCOMMERCE_MANAGER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LOCALCOMMERCE_MANAGER_URL', plugin_dir_url( __FILE__ ) );
