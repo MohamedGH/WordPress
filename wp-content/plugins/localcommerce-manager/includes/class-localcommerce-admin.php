@@ -64,6 +64,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_menu', array( $this, 'simplify_merchant_menu' ), 999 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_post_lc_save_business_profile', array( $this, 'save_business_profile' ) );
+		add_action( 'admin_post_lc_create_page_from_pattern', array( $this, 'create_page_from_pattern' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 	}
 
@@ -103,6 +104,15 @@ final class LocalCommerce_Admin {
 			'edit_pages',
 			'localcommerce-pages',
 			array( $this, 'render_pages' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Créer une page avec un modèle', 'localcommerce-manager' ),
+			__( 'Créer avec un modèle', 'localcommerce-manager' ),
+			'edit_pages',
+			'localcommerce-page-patterns',
+			array( $this, 'render_page_patterns' )
 		);
 
 		add_submenu_page(
@@ -275,6 +285,12 @@ final class LocalCommerce_Admin {
 					__( 'Gérer les pages', 'localcommerce-manager' )
 				);
 				$this->render_action_card(
+					__( 'Créer une page avec un modèle', 'localcommerce-manager' ),
+					__( 'Démarrez une page à partir d’une composition adaptée à votre activité.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-page-patterns' ),
+					__( 'Choisir un modèle', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
 					__( 'Catalogue produits', 'localcommerce-manager' ),
 					__( 'Ajoutez vos produits, photos, descriptions et catégories.', 'localcommerce-manager' ),
 					admin_url( 'admin.php?page=localcommerce-products' ),
@@ -332,7 +348,10 @@ final class LocalCommerce_Admin {
 					<h1><?php esc_html_e( 'Pages du site', 'localcommerce-manager' ); ?></h1>
 					<p><?php esc_html_e( 'Modifiez vos pages dans Gutenberg ou créez une nouvelle page à partir de zéro ou d’un modèle.', 'localcommerce-manager' ); ?></p>
 				</div>
-				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Créer une page', 'localcommerce-manager' ); ?></a>
+				<div class="lc-header-actions">
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-page-patterns' ) ); ?>"><?php esc_html_e( 'Partir d’un modèle', 'localcommerce-manager' ); ?></a>
+					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Créer une page vierge', 'localcommerce-manager' ); ?></a>
+				</div>
 			</header>
 
 			<div class="lc-table-wrap">
@@ -616,4 +635,152 @@ final class LocalCommerce_Admin {
 		</div>
 		<?php
 	}
+
+	/**
+	 * Présente les modèles métier disponibles pour créer une page.
+	 *
+	 * @return void
+	 */
+	public function render_page_patterns() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas créer de pages.', 'localcommerce-manager' ) );
+		}
+
+		$patterns = array(
+			'boucherie-home'   => array(
+				'title'       => __( 'Accueil — Boucherie', 'localcommerce-manager' ),
+				'description' => __( 'Présentation de la boucherie, sélection de viandes et contact.', 'localcommerce-manager' ),
+			),
+			'boulangerie-home' => array(
+				'title'       => __( 'Accueil — Boulangerie', 'localcommerce-manager' ),
+				'description' => __( 'Mise en avant du pain, des viennoiseries et du savoir-faire artisanal.', 'localcommerce-manager' ),
+			),
+			'fleuriste-home'   => array(
+				'title'       => __( 'Accueil — Fleuriste', 'localcommerce-manager' ),
+				'description' => __( 'Bouquets, compositions florales et créations de saison.', 'localcommerce-manager' ),
+			),
+			'epicerie-home'    => array(
+				'title'       => __( 'Accueil — Épicerie', 'localcommerce-manager' ),
+				'description' => __( 'Produits du quotidien, spécialités et producteurs locaux.', 'localcommerce-manager' ),
+			),
+			'mode-home'        => array(
+				'title'       => __( 'Accueil — Mode', 'localcommerce-manager' ),
+				'description' => __( 'Collections, nouveautés et présentation de la boutique.', 'localcommerce-manager' ),
+			),
+			'decoration-home'  => array(
+				'title'       => __( 'Accueil — Décoration', 'localcommerce-manager' ),
+				'description' => __( 'Objets, mobilier et idées pour la maison.', 'localcommerce-manager' ),
+			),
+		);
+		$registry = class_exists( 'WP_Block_Patterns_Registry' ) ? WP_Block_Patterns_Registry::get_instance() : null;
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'BIBLIOTHÈQUE DE MODÈLES', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Créer une page avec un modèle', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Choisissez une composition adaptée à votre activité. Le contenu sera copié dans une nouvelle page brouillon que vous pourrez ensuite modifier avec Gutenberg.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+
+			<?php if ( ! $registry ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'La bibliothèque de modèles WordPress est indisponible. Vérifiez que le thème LocalCommerce est actif.', 'localcommerce-manager' ); ?></p></div>
+			<?php else : ?>
+				<div class="lc-pattern-grid">
+					<?php foreach ( $patterns as $slug => $details ) : ?>
+						<?php $registered_pattern = $registry->get_registered( 'localcommerce-theme/' . $slug ); ?>
+						<section class="lc-pattern-card">
+							<div class="lc-pattern-card__preview" aria-hidden="true">
+								<span class="dashicons dashicons-layout"></span>
+								<strong><?php echo esc_html( $details['title'] ); ?></strong>
+							</div>
+							<div class="lc-pattern-card__body">
+								<h2><?php echo esc_html( $details['title'] ); ?></h2>
+								<p><?php echo esc_html( $details['description'] ); ?></p>
+								<?php if ( is_array( $registered_pattern ) && ! empty( $registered_pattern['content'] ) ) : ?>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+										<input type="hidden" name="action" value="lc_create_page_from_pattern">
+										<input type="hidden" name="pattern" value="<?php echo esc_attr( $slug ); ?>">
+										<?php wp_nonce_field( 'lc_create_page_from_pattern' ); ?>
+										<label class="screen-reader-text" for="lc-page-title-<?php echo esc_attr( $slug ); ?>"><?php esc_html_e( 'Titre de la nouvelle page', 'localcommerce-manager' ); ?></label>
+										<input class="lc-pattern-title" id="lc-page-title-<?php echo esc_attr( $slug ); ?>" name="page_title" type="text" value="<?php echo esc_attr( $details['title'] ); ?>" required>
+										<button class="button button-primary" type="submit"><?php esc_html_e( 'Créer cette page', 'localcommerce-manager' ); ?></button>
+									</form>
+								<?php else : ?>
+									<p class="lc-pattern-unavailable"><?php esc_html_e( 'Ce modèle n’est pas enregistré. Vérifiez que le thème LocalCommerce est actif.', 'localcommerce-manager' ); ?></p>
+								<?php endif; ?>
+							</div>
+						</section>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Crée un brouillon à partir d'un modèle Gutenberg autorisé.
+	 *
+	 * @return void
+	 */
+	public function create_page_from_pattern() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas créer de pages.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'lc_create_page_from_pattern' );
+
+		$allowed_patterns = array(
+			'boucherie-home',
+			'boulangerie-home',
+			'fleuriste-home',
+			'epicerie-home',
+			'mode-home',
+			'decoration-home',
+		);
+		$submitted_pattern = isset( $_POST['pattern'] ) && is_string( $_POST['pattern'] ) ? sanitize_key( wp_unslash( $_POST['pattern'] ) ) : '';
+
+		if ( ! in_array( $submitted_pattern, $allowed_patterns, true ) ) {
+			wp_die( esc_html__( 'Le modèle sélectionné n’est pas autorisé.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		$registry = class_exists( 'WP_Block_Patterns_Registry' ) ? WP_Block_Patterns_Registry::get_instance() : null;
+		$pattern  = $registry ? $registry->get_registered( 'localcommerce-theme/' . $submitted_pattern ) : null;
+
+		if ( ! is_array( $pattern ) || empty( $pattern['content'] ) || ! is_string( $pattern['content'] ) ) {
+			wp_die( esc_html__( 'Le modèle demandé est introuvable. Vérifiez que le thème LocalCommerce est actif.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
+		}
+
+		$page_title = isset( $_POST['page_title'] ) && is_string( $_POST['page_title'] ) ? sanitize_text_field( wp_unslash( $_POST['page_title'] ) ) : '';
+		if ( '' === $page_title ) {
+			$page_title = __( 'Nouvelle page', 'localcommerce-manager' );
+		}
+
+		$page_id = wp_insert_post(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_title'   => $page_title,
+				'post_content' => $pattern['content'],
+				'post_author'  => get_current_user_id(),
+			),
+			true
+		);
+
+		if ( is_wp_error( $page_id ) ) {
+			wp_die( esc_html( $page_id->get_error_message() ), '', array( 'response' => 500 ) );
+		}
+
+		$edit_url = add_query_arg(
+			array(
+				'post'   => absint( $page_id ),
+				'action' => 'edit',
+			),
+			admin_url( 'post.php' )
+		);
+
+		wp_safe_redirect( $edit_url );
+		exit;
+	}
+
 }
