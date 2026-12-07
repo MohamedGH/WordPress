@@ -132,6 +132,7 @@ final class LocalCommerce_Manager {
 			'localcommerce-featured-products-editor' => 'blocks/featured-products/index.js',
 			'localcommerce-business-info-editor'     => 'blocks/business-info/index.js',
 			'localcommerce-offer-details-editor'     => 'blocks/offer-details/index.js',
+			'localcommerce-offers-grid-editor'         => 'blocks/offers-grid/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -177,6 +178,17 @@ final class LocalCommerce_Manager {
 				$business_info_path,
 				array(
 					'editor_script' => 'localcommerce-business-info-editor',
+				)
+			);
+		}
+
+		$offers_grid_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/offers-grid';
+
+		if ( function_exists( 'register_block_type' ) && file_exists( $offers_grid_path . '/block.json' ) ) {
+			register_block_type(
+				$offers_grid_path,
+				array(
+					'editor_script' => 'localcommerce-offers-grid-editor',
 				)
 			);
 		}
