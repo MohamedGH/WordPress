@@ -1,0 +1,91 @@
+<?php
+/**
+ * Gestion des rôles et capacités LocalCommerce.
+ *
+ * @package LocalCommerce_Manager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Installe les capacités minimales du commerçant.
+ */
+final class LocalCommerce_Roles {
+
+	/**
+	 * Version du schéma des rôles.
+	 *
+	 * @var string
+	 */
+	const VERSION = '1.0.0';
+
+	/**
+	 * Installe ou met à jour les rôles.
+	 *
+	 * @return void
+	 */
+	public static function install() {
+		$merchant_capabilities = array(
+			'read'                         => true,
+			'upload_files'                 => true,
+			'manage_localcommerce'         => true,
+			'edit_pages'                   => true,
+			'edit_published_pages'         => true,
+			'publish_pages'                => true,
+			'delete_pages'                 => true,
+			'delete_published_pages'       => true,
+			'edit_lc_offers'               => true,
+			'edit_published_lc_offers'     => true,
+			'publish_lc_offers'            => true,
+			'delete_lc_offers'             => true,
+			'delete_published_lc_offers'   => true,
+			'read_lc_offer'                => true,
+			'edit_products'                => true,
+			'edit_published_products'     => true,
+			'publish_products'             => true,
+			'delete_products'              => true,
+			'delete_published_products'    => true,
+			'read_product'                 => true,
+			'edit_product'                 => true,
+			'delete_product'               => true,
+			'assign_product_terms'         => true,
+			'edit_product_terms'           => true,
+			'delete_product_terms'         => true,
+			'manage_product_terms'          => true,
+		);
+
+		add_role(
+			'lc_merchant',
+			__( 'Commerçant', 'localcommerce-manager' ),
+			$merchant_capabilities
+		);
+
+		$merchant_role = get_role( 'lc_merchant' );
+		if ( $merchant_role ) {
+			foreach ( $merchant_capabilities as $capability => $grant ) {
+				if ( $grant ) {
+					$merchant_role->add_cap( $capability );
+				}
+			}
+		}
+
+		$administrator_role = get_role( 'administrator' );
+		if ( $administrator_role ) {
+			$administrator_capabilities = array_keys( $merchant_capabilities );
+			$administrator_capabilities[] = 'edit_others_lc_offers';
+			$administrator_capabilities[] = 'delete_others_lc_offers';
+			$administrator_capabilities[] = 'read_private_lc_offers';
+			$administrator_capabilities[] = 'edit_others_products';
+			$administrator_capabilities[] = 'delete_others_products';
+			$administrator_capabilities[] = 'read_private_products';
+
+			foreach ( array_unique( $administrator_capabilities ) as $capability ) {
+				$administrator_role->add_cap( $capability );
+			}
+		}
+
+		update_option( 'localcommerce_roles_version', self::VERSION, false );
+	}
+}
