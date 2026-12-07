@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       LocalCommerce Manager
  * Plugin URI:        https://github.com/MohamedGH/WordPress
- * Description:       Fonctionnalités métier et blocs Gutenberg pour les commerces indépendants.
- * Version:           0.1.0
+ * Description:       Tableau de bord commerçant, contenus métier et blocs Gutenberg pour commerces indépendants.
+ * Version:           0.2.0
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            LocalCommerce
@@ -16,29 +16,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.1.0' );
+define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.2.0' );
 define( 'LOCALCOMMERCE_MANAGER_FILE', __FILE__ );
 define( 'LOCALCOMMERCE_MANAGER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LOCALCOMMERCE_MANAGER_URL', plugin_dir_url( __FILE__ ) );
 
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-manager.php';
+require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-roles.php';
+require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-admin.php';
 
 /**
- * Démarre le plugin.
+ * Démarre les services du plugin.
  *
  * @return void
  */
 function localcommerce_manager_init() {
+	if ( get_option( 'localcommerce_roles_version' ) !== LocalCommerce_Roles::VERSION ) {
+		LocalCommerce_Roles::install();
+	}
+
 	LocalCommerce_Manager::instance()->init();
+	LocalCommerce_Admin::instance()->init();
 }
 add_action( 'plugins_loaded', 'localcommerce_manager_init' );
 
 /**
- * Active les types de contenu avant de rafraîchir les permaliens.
+ * Active les contenus métier, les rôles et les règles de réécriture.
  *
  * @return void
  */
 function localcommerce_manager_activate() {
+	LocalCommerce_Roles::install();
 	LocalCommerce_Manager::instance()->register_content_types();
 	flush_rewrite_rules();
 }
