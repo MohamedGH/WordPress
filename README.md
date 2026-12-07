@@ -1,6 +1,6 @@
 # LocalCommerce
 
-Solution de digitalisation pour commerces indépendants, construite sur WordPress avec l'éditeur natif Gutenberg. Le projet vise à fournir un socle commun pour créer et administrer des sites adaptés à différents métiers : alimentation, mode, beauté, décoration, artisanat et services de proximité.
+Solution de digitalisation pour commerces indépendants, construite sur WordPress avec l'éditeur natif Gutenberg. Le projet fournit un socle commun pour créer et administrer des sites adaptés à différents métiers : alimentation, mode, beauté, décoration, artisanat et services de proximité.
 
 ## Principes
 
@@ -8,7 +8,7 @@ Solution de digitalisation pour commerces indépendants, construite sur WordPres
 - **Séparation stricte** : les fonctionnalités métier résident dans le plugin ; la présentation réside dans le thème.
 - **Données indépendantes du design** : changer de thème ne doit pas supprimer les contenus, produits ou offres.
 - **Blocs et modèles réutilisables** : blocs Gutenberg personnalisés et Block Patterns par métier.
-- **Évolution progressive** : commencer par un socle simple, puis ajouter catalogue, promotions, anti-gaspillage et suivi des pertes.
+- **Administration simplifiée** : tableau de bord « Mon commerce » avec accès aux pages, produits, offres, médias et informations de l'établissement.
 
 ## Structure
 
@@ -16,6 +16,7 @@ Solution de digitalisation pour commerces indépendants, construite sur WordPres
 wp-content/
   plugins/
     localcommerce-manager/
+      assets/css/
       blocks/
       includes/
       localcommerce-manager.php
@@ -35,21 +36,42 @@ wp-content/
 
 - WordPress 6.6 ou supérieur.
 - PHP 8.1 ou supérieur.
-- WooCommerce facultatif pour le bloc de catalogue mis en avant.
+- WooCommerce facultatif pour le catalogue produits.
 
 ## Installation locale
 
-1. Installer WordPress dans un environnement local (par exemple Local, wp-env ou Docker).
-2. Copier `wp-content/plugins/localcommerce-manager` dans le répertoire des extensions.
-3. Copier `wp-content/themes/localcommerce-theme` dans le répertoire des thèmes.
+1. Installer WordPress dans un environnement local (Local, wp-env ou Docker).
+2. Copier `wp-content/plugins/localcommerce-manager` dans le répertoire `wp-content/plugins/`.
+3. Copier `wp-content/themes/localcommerce-theme` dans `wp-content/themes/`.
 4. Activer **LocalCommerce Manager** dans l'administration WordPress.
 5. Activer **LocalCommerce** dans Apparence > Thèmes.
-6. Installer et activer WooCommerce si le catalogue de produits doit être affiché.
+6. Installer et activer WooCommerce si le catalogue produits est nécessaire.
+7. Créer un utilisateur avec le rôle **Commerçant** pour tester l'interface simplifiée.
 
-## État du projet
+## Fonctions présentes
 
-Le dépôt démarre avec un premier socle technique : thème bloc compatible avec l'éditeur de site, plugin métier, type de contenu « Offre » et premier bloc dynamique de catalogue WooCommerce. Les fonctions de gestion commerciale, l'éditeur simplifié et les tableaux de bord restent à construire.
+- Tableau de bord commerçant avec accès rapide aux fonctions courantes.
+- Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
+- Liens simplifiés vers la gestion des produits WooCommerce, des offres et des médias.
+- Formulaire de configuration du nom, de l'activité et des coordonnées du commerce.
+- Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
+- Type de contenu **Offres** et bloc Gutenberg dynamique de produits mis en avant.
+- Thème bloc compatible avec l'éditeur de site et modèles Gutenberg.
 
-## Développement
+## Permissions
 
-Les modifications doivent préserver la compatibilité avec Gutenberg et les API WordPress. Toute nouvelle fonctionnalité doit être ajoutée au plugin lorsqu'elle concerne les données ou la logique métier, et au thème lorsqu'elle concerne uniquement la présentation.
+Le rôle commerçant peut gérer les pages dont il est l'auteur, téléverser des médias, gérer ses offres et, si WooCommerce est activé, ses produits. Il ne reçoit pas les capacités d'administration globale. Les permissions natives WordPress restent appliquées lors de l'ouverture de l'éditeur et des actions de suppression.
+
+Un administrateur conserve l'accès complet. La configuration des coordonnées du commerce est accessible au rôle commerçant et à l'administrateur.
+
+## Limites actuelles
+
+- Les produits reposent sur WooCommerce ; le plugin ne remplace pas un système complet de stock.
+- Les offres sont actuellement un type de contenu éditorial. Les champs de prix, quantité, disponibilité et suivi des pertes restent à implémenter.
+- Les modèles par métier sont des compositions de blocs à insérer, pas des sites complets préconfigurés.
+- Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
+- Le fonctionnement doit encore être validé dans une installation WordPress réelle avec WooCommerce et différents rôles.
+
+## Tests
+
+Le workflow GitHub Actions `PHP lint` vérifie la syntaxe des fichiers PHP à chaque push et pull request. Cette vérification ne remplace pas les tests d'intégration dans WordPress.
