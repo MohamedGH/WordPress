@@ -20,7 +20,7 @@ jobs:
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Vérifier la syntaxe PHP
         shell: bash
@@ -64,7 +64,7 @@ jobs:
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Installer wp-env
         run: npm install --no-save @wordpress/env@^10.39.0
