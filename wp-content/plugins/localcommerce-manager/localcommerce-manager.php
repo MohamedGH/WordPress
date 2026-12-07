@@ -32,3 +32,24 @@ function localcommerce_manager_init() {
 	LocalCommerce_Manager::instance()->init();
 }
 add_action( 'plugins_loaded', 'localcommerce_manager_init' );
+
+/**
+ * Active les types de contenu avant de rafraîchir les permaliens.
+ *
+ * @return void
+ */
+function localcommerce_manager_activate() {
+	LocalCommerce_Manager::instance()->register_content_types();
+	flush_rewrite_rules();
+}
+register_activation_hook( __FILE__, 'localcommerce_manager_activate' );
+
+/**
+ * Nettoie les règles de réécriture à la désactivation.
+ *
+ * @return void
+ */
+function localcommerce_manager_deactivate() {
+	flush_rewrite_rules();
+}
+register_deactivation_hook( __FILE__, 'localcommerce_manager_deactivate' );
