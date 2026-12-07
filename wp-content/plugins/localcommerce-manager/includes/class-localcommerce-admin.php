@@ -1383,6 +1383,9 @@ final class LocalCommerce_Admin {
 			<?php if ( isset( $_GET['deleted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La demande a été envoyée dans la corbeille.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le statut de la demande a été mis à jour.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
 
 			<div class="lc-table-wrap">
 				<table class="widefat striped lc-inquiries-table">
