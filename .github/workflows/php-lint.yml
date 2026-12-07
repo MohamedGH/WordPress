@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: wordpress-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Vérifier PHP, JavaScript et JSON
