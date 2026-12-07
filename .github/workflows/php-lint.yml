@@ -6,7 +6,7 @@ on:
 
 jobs:
   lint:
-    name: Vérifier la syntaxe PHP
+    name: Vérifier PHP, JavaScript et JSON
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le dépôt
@@ -17,7 +17,12 @@ jobs:
         with:
           php-version: '8.2'
 
-      - name: Vérifier les fichiers PHP
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Vérifier la syntaxe PHP
         shell: bash
         run: |
           set -euo pipefail
@@ -28,4 +33,22 @@ jobs:
           fi
           for file in "${files[@]}"; do
             php -l "$file"
+          done
+
+      - name: Vérifier la syntaxe JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find wp-content -type f -name '*.js' -print0)
+          for file in "${files[@]}"; do
+            node --check "$file"
+          done
+
+      - name: Vérifier les fichiers JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find wp-content -type f -name '*.json' -print0)
+          for file in "${files[@]}"; do
+            node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$file"
           done
