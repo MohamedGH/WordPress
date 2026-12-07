@@ -70,6 +70,7 @@ final class LocalCommerce_Admin {
 		add_action( 'admin_post_lc_run_setup', array( $this, 'run_setup' ) );
 		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
 		add_filter( 'login_redirect', array( $this, 'merchant_login_redirect' ), 10, 3 );
+		add_action( 'transition_post_status', array( $this, 'set_generated_homepage' ), 10, 3 );
 	}
 
 
@@ -1037,6 +1038,9 @@ final class LocalCommerce_Admin {
 			}
 
 			update_post_meta( $page_id, '_lc_created_by_localcommerce', '1' );
+			if ( 'accueil' === $slug ) {
+				update_post_meta( $page_id, '_lc_localcommerce_homepage', '1' );
+			}
 			++$created;
 		}
 
@@ -1053,6 +1057,39 @@ final class LocalCommerce_Admin {
 			)
 		);
 		exit;
+	}
+
+
+	/**
+	 * Définit une page d'accueil générée comme page statique si le site n'en a pas déjà.
+	 *
+	 * @param string  $new_status Nouveau statut.
+	 * @param string  $old_status Ancien statut.
+	 * @param WP_Post $post       Page concernée.
+	 * @return void
+	 */
+	public function set_generated_homepage( $new_status, $old_status, $post ) {
+		if ( ! ( $post instanceof WP_Post ) || 'page' !== $post->post_type ) {
+			return;
+		}
+
+		if ( 'publish' !== $new_status || 'publish' === $old_status ) {
+			return;
+		}
+
+		if ( '1' !== get_post_meta( $post->ID, '_lc_localcommerce_homepage', true ) ) {
+			return;
+		}
+
+		$current_front_page = absint( get_option( 'page_on_front' ) );
+		$show_on_front      = get_option( 'show_on_front', 'posts' );
+
+		if ( 'page' === $show_on_front && $current_front_page > 0 ) {
+			return;
+		}
+
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $post->ID );
 	}
 
 	/**
