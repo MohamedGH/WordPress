@@ -1,4 +1,4 @@
-name: PHP lint
+name: WordPress checks
 
 on:
   push:
@@ -48,7 +48,90 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -d '' files < <(find wp-content -type f -name '*.json' -print0)
+          mapfile -d '' files < <(find . -path './.git' -prune -o -path './node_modules' -prune -o -type f -name '*.json' -print0)
           for file in "${files[@]}"; do
             node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$file"
           done
+
+  wordpress-smoke:
+    name: Tester plugin et thème dans WordPress
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Installer wp-env
+        run: npm install --no-save @wordpress/env@^10.39.0
+
+      - name: Démarrer WordPress
+        run: npx wp-env start
+
+      - name: Activer le plugin et le thème
+        run: |
+          npx wp-env run cli wp plugin is-active localcommerce-manager || npx wp-env run cli wp plugin activate localcommerce-manager
+          npx wp-env run cli wp theme activate localcommerce-theme
+
+      - name: Vérifier les types de contenu, blocs, modèles et permissions
+        run: |
+          npx wp-env run cli wp eval '
+          $required_types = array("lc_offer", "lc_loss");
+          foreach ($required_types as $type) {
+            if (!post_type_exists($type)) {
+              fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
+              exit(1);
+            }
+          }
+
+          $blocks = WP_Block_Type_Registry::get_instance();
+          $required_blocks = array(
+            "localcommerce/featured-products",
+            "localcommerce/business-info",
+            "localcommerce/offers-grid"
+          );
+          foreach ($required_blocks as $block) {
+            if (!$blocks->is_registered($block)) {
+              fwrite(STDERR, "Bloc Gutenberg manquant: " . $block . PHP_EOL);
+              exit(1);
+            }
+          }
+
+          $patterns = WP_Block_Patterns_Registry::get_instance();
+          $required_patterns = array(
+            "localcommerce-theme/boucherie-home",
+            "localcommerce-theme/boulangerie-home",
+            "localcommerce-theme/fleuriste-home",
+            "localcommerce-theme/epicerie-home",
+            "localcommerce-theme/mode-home",
+            "localcommerce-theme/decoration-home"
+          );
+          foreach ($required_patterns as $pattern) {
+            if (!$patterns->is_registered($pattern)) {
+              fwrite(STDERR, "Modèle Gutenberg manquant: " . $pattern . PHP_EOL);
+              exit(1);
+            }
+          }
+
+          $merchant = get_role("lc_merchant");
+          if (!$merchant || !$merchant->has_cap("manage_localcommerce")) {
+            fwrite(STDERR, "Le rôle Commerçant n’a pas été installé." . PHP_EOL);
+            exit(1);
+          }
+
+          $offer_meta = get_registered_meta_keys("post", "lc_offer");
+          if (!isset($offer_meta["_lc_offer_kind"]) || !isset($offer_meta["_lc_price_offer"])) {
+            fwrite(STDERR, "Les métadonnées des offres ne sont pas enregistrées." . PHP_EOL);
+            exit(1);
+          }
+
+          echo "LocalCommerce WordPress smoke test: OK" . PHP_EOL;
+          '
+
+      - name: Arrêter WordPress
+        if: always()
+        run: npx wp-env stop
