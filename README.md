@@ -53,6 +53,7 @@ Pour une installation manuelle :
 ## Fonctions présentes
 
 - Tableau de bord commerçant avec accès rapide aux fonctions courantes et compteur de déclarations de pertes.
+- Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
