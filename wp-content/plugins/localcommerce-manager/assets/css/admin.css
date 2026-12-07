@@ -256,3 +256,72 @@
 .lc-loss-history .description {
 	margin-top: 12px;
 }
+
+
+.lc-loss-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin: 16px 0;
+	padding: 14px 18px;
+	border: 1px solid #e2e8e4;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.lc-loss-filter label {
+	font-weight: 600;
+}
+
+.lc-loss-filter select {
+	min-width: 190px;
+}
+
+.lc-loss-breakdowns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	margin: 20px 0 28px;
+}
+
+.lc-loss-breakdowns .lc-card {
+	margin: 0;
+}
+
+.lc-loss-breakdown-list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.lc-loss-breakdown-list li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid #edf0ed;
+}
+
+.lc-loss-breakdown-list li:last-child {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.lc-loss-breakdown-list span {
+	color: #59665f;
+}
+
+.lc-loss-breakdown-list strong {
+	white-space: nowrap;
+	color: #1e3e32;
+}
+
+@media (max-width: 782px) {
+	.lc-loss-breakdowns {
+		grid-template-columns: 1fr;
+	}
+}
