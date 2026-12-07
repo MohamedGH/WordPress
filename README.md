@@ -59,7 +59,8 @@ wp-content/
 - Rôle **Commerçant** avec des capacités limitées : pas d'accès à la gestion des extensions, thèmes, utilisateurs ou réglages WordPress.
 - Type de contenu **Offres** avec champs Gutenberg structurés : nature de l'offre, prix initial, prix proposé, quantité et période de disponibilité.
 - Bloc Gutenberg dynamique **Offres du commerce**, filtrable par promotions commerciales ou offres anti-gaspillage et limité aux offres publiées, disponibles et dans leur période.
-- Blocs dynamiques **Produits du commerce** et **Informations du commerce**.
+- Blocs dynamiques **Produits du commerce**, **Offres du commerce** et **Informations du commerce**.
+- Attributs complémentaires WooCommerce adaptés à l’activité (provenance, morceau, farine, allergènes, variété, matière, taille, etc.), éditables dans Gutenberg et affichés sur la fiche produit publique.
 - Thème bloc compatible avec l'éditeur de site et modèles Gutenberg.
 
 ## Permissions
