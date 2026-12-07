@@ -44,7 +44,10 @@ final class LocalCommerce_Manager {
 		add_action( 'init', array( $this, 'register_editor_assets' ), 5 );
 		add_action( 'init', array( $this, 'register_blocks' ) );
 		add_action( 'init', array( $this, 'register_offer_meta' ), 20 );
+		add_action( 'init', array( $this, 'register_product_meta' ), 30 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_offer_editor_assets' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_product_editor_assets' ) );
+		add_action( 'woocommerce_single_product_summary', array( $this, 'render_product_attributes' ), 25 );
 	}
 
 	/**
@@ -164,6 +167,7 @@ final class LocalCommerce_Manager {
 			'localcommerce-business-info-editor'     => 'blocks/business-info/index.js',
 			'localcommerce-offer-details-editor'     => 'blocks/offer-details/index.js',
 			'localcommerce-offers-grid-editor'         => 'blocks/offers-grid/index.js',
+			'localcommerce-product-attributes-editor'   => 'blocks/product-attributes/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -291,6 +295,139 @@ final class LocalCommerce_Manager {
 				)
 			);
 		}
+	}
+
+
+	/**
+	 * Déclare les champs métiers associés aux produits WooCommerce.
+	 *
+	 * @return void
+	 */
+	public function register_product_meta() {
+		if ( ! post_type_exists( 'product' ) ) {
+			return;
+		}
+
+		add_post_type_support( 'product', 'custom-fields' );
+
+		$product_fields = array(
+			'_lc_attr_origin'      => __( 'Origine / provenance', 'localcommerce-manager' ),
+			'_lc_attr_piece'       => __( 'Morceau / pièce', 'localcommerce-manager' ),
+			'_lc_attr_race'        => __( 'Race', 'localcommerce-manager' ),
+			'_lc_attr_maturation'  => __( 'Maturation', 'localcommerce-manager' ),
+			'_lc_attr_flour'       => __( 'Farine / céréales', 'localcommerce-manager' ),
+			'_lc_attr_allergens'   => __( 'Allergènes', 'localcommerce-manager' ),
+			'_lc_attr_weight'      => __( 'Poids / format', 'localcommerce-manager' ),
+			'_lc_attr_ingredients' => __( 'Ingrédients / composition', 'localcommerce-manager' ),
+			'_lc_attr_variety'     => __( 'Variété', 'localcommerce-manager' ),
+			'_lc_attr_colors'      => __( 'Couleurs', 'localcommerce-manager' ),
+			'_lc_attr_season'      => __( 'Saison', 'localcommerce-manager' ),
+			'_lc_attr_brand'       => __( 'Marque', 'localcommerce-manager' ),
+			'_lc_attr_material'    => __( 'Matière / matériau', 'localcommerce-manager' ),
+			'_lc_attr_size'        => __( 'Taille / dimensions', 'localcommerce-manager' ),
+			'_lc_attr_volume'      => __( 'Contenance', 'localcommerce-manager' ),
+		);
+
+		$can_edit_product = function ( $allowed, $meta_key, $post_id ) {
+			return current_user_can( 'edit_post', $post_id );
+		};
+
+		foreach ( $product_fields as $meta_key => $label ) {
+			register_post_meta(
+				'product',
+				$meta_key,
+				array(
+					'type'              => 'string',
+					'single'            => true,
+					'default'           => '',
+					'show_in_rest'      => true,
+					'sanitize_callback' => 'sanitize_text_field',
+					'auth_callback'     => $can_edit_product,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Charge le panneau de champs métier dans l'éditeur d'un produit.
+	 *
+	 * @return void
+	 */
+	public function enqueue_product_editor_assets() {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( ! $screen || 'product' !== $screen->post_type ) {
+			return;
+		}
+
+		$profile  = get_option( 'localcommerce_business_profile', array() );
+		$activity = isset( $profile['activity'] ) ? sanitize_key( $profile['activity'] ) : 'autre';
+
+		wp_localize_script(
+			'localcommerce-product-attributes-editor',
+			'LocalCommerceProductAttributes',
+			array(
+				'activity' => $activity,
+			)
+		);
+		wp_enqueue_script( 'localcommerce-product-attributes-editor' );
+	}
+
+	/**
+	 * Affiche les attributs métier sur la fiche produit publique.
+	 *
+	 * @return void
+	 */
+	public function render_product_attributes() {
+		$product_id = get_the_ID();
+		if ( ! $product_id || 'product' !== get_post_type( $product_id ) ) {
+			return;
+		}
+
+		$fields = array(
+			'_lc_attr_origin'      => __( 'Origine / provenance', 'localcommerce-manager' ),
+			'_lc_attr_piece'       => __( 'Morceau / pièce', 'localcommerce-manager' ),
+			'_lc_attr_race'        => __( 'Race', 'localcommerce-manager' ),
+			'_lc_attr_maturation'  => __( 'Maturation', 'localcommerce-manager' ),
+			'_lc_attr_flour'       => __( 'Farine / céréales', 'localcommerce-manager' ),
+			'_lc_attr_allergens'   => __( 'Allergènes', 'localcommerce-manager' ),
+			'_lc_attr_weight'      => __( 'Poids / format', 'localcommerce-manager' ),
+			'_lc_attr_ingredients' => __( 'Ingrédients / composition', 'localcommerce-manager' ),
+			'_lc_attr_variety'     => __( 'Variété', 'localcommerce-manager' ),
+			'_lc_attr_colors'      => __( 'Couleurs', 'localcommerce-manager' ),
+			'_lc_attr_season'      => __( 'Saison', 'localcommerce-manager' ),
+			'_lc_attr_brand'       => __( 'Marque', 'localcommerce-manager' ),
+			'_lc_attr_material'    => __( 'Matière / matériau', 'localcommerce-manager' ),
+			'_lc_attr_size'        => __( 'Taille / dimensions', 'localcommerce-manager' ),
+			'_lc_attr_volume'      => __( 'Contenance', 'localcommerce-manager' ),
+		);
+
+		$values = array();
+		foreach ( $fields as $meta_key => $label ) {
+			$value = get_post_meta( $product_id, $meta_key, true );
+			if ( is_string( $value ) && '' !== trim( $value ) ) {
+				$values[ $label ] = $value;
+			}
+		}
+
+		if ( empty( $values ) ) {
+			return;
+		}
+
+		echo '<section class="localcommerce-product-attributes">';
+		echo '<h2>' . esc_html__( 'Informations complémentaires', 'localcommerce-manager' ) . '</h2>';
+		echo '<dl>';
+		foreach ( $values as $label => $value ) {
+			echo '<div class="localcommerce-product-attributes__row">';
+			echo '<dt>' . esc_html( $label ) . '</dt>';
+			echo '<dd>' . esc_html( $value ) . '</dd>';
+			echo '</div>';
+		}
+		echo '</dl>';
+		echo '</section>';
 	}
 
 	/**
