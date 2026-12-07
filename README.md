@@ -56,6 +56,7 @@ Pour une installation manuelle :
 - Assistant de démarrage : enregistrement du profil et création des pages Accueil, Nos produits, Offres et bons plans et Contact en brouillon, sans écraser les pages existantes. La première page Accueil LocalCommerce publiée devient la page d’accueil statique si le site n’en possède pas déjà.
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise automatiquement les coordonnées enregistrées dans le profil.
+- Formulaire de contact Gutenberg : validation, champ anti-spam, stockage privé des demandes, notification par e-mail et espace de consultation/suppression.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
 - Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
@@ -83,6 +84,7 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le smoke test automatisé valide l’activation du plugin et du thème, les types de contenu, les blocs dynamiques, les modèles métier, les capacités et le rendu avec des données de test. Une recette manuelle du parcours commerçant en navigateur reste à effectuer.
+- Les demandes de contact contiennent des données personnelles : le commerçant doit les consulter uniquement pour répondre et les supprimer lorsqu’elles ne sont plus nécessaires. La politique de confidentialité doit décrire ce traitement.
 
 ## Tests
 
