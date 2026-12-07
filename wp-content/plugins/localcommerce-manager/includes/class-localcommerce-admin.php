@@ -1,0 +1,618 @@
+<?php
+/**
+ * Interface d'administration simplifiée LocalCommerce.
+ *
+ * @package LocalCommerce_Manager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Tableau de bord et écrans commerçant.
+ */
+final class LocalCommerce_Admin {
+
+	/**
+	 * Instance unique.
+	 *
+	 * @var LocalCommerce_Admin|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Métiers disponibles.
+	 *
+	 * @return array
+	 */
+	private function get_business_types() {
+		return array(
+			'boucherie'    => __( 'Boucherie / charcuterie', 'localcommerce-manager' ),
+			'boulangerie'  => __( 'Boulangerie / pâtisserie', 'localcommerce-manager' ),
+			'fleuriste'    => __( 'Fleuriste', 'localcommerce-manager' ),
+			'epicerie'     => __( 'Épicerie / alimentation', 'localcommerce-manager' ),
+			'mode'         => __( 'Mode / prêt-à-porter', 'localcommerce-manager' ),
+			'decoration'   => __( 'Décoration / maison', 'localcommerce-manager' ),
+			'beaute'       => __( 'Beauté / coiffure', 'localcommerce-manager' ),
+			'artisanat'    => __( 'Artisanat / création', 'localcommerce-manager' ),
+			'services'     => __( 'Services de proximité', 'localcommerce-manager' ),
+			'autre'        => __( 'Autre commerce', 'localcommerce-manager' ),
+		);
+	}
+
+	/**
+	 * Récupère l'instance.
+	 *
+	 * @return LocalCommerce_Admin
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+
+		return self::$instance;
+	}
+
+	/**
+	 * Enregistre les hooks d'administration.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		add_action( 'admin_menu', array( $this, 'register_menu' ), 9 );
+		add_action( 'admin_menu', array( $this, 'simplify_merchant_menu' ), 999 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_post_lc_save_business_profile', array( $this, 'save_business_profile' ) );
+		add_action( 'admin_bar_menu', array( $this, 'simplify_admin_bar' ), 999 );
+	}
+
+	/**
+	 * Enregistre le menu LocalCommerce.
+	 *
+	 * @return void
+	 */
+	public function register_menu() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			return;
+		}
+
+		add_menu_page(
+			__( 'Mon commerce', 'localcommerce-manager' ),
+			__( 'Mon commerce', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-manager',
+			array( $this, 'render_dashboard' ),
+			'dashicons-store',
+			3
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Tableau de bord', 'localcommerce-manager' ),
+			__( 'Tableau de bord', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-manager',
+			array( $this, 'render_dashboard' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Pages du site', 'localcommerce-manager' ),
+			__( 'Pages du site', 'localcommerce-manager' ),
+			'edit_pages',
+			'localcommerce-pages',
+			array( $this, 'render_pages' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Produits', 'localcommerce-manager' ),
+			__( 'Produits', 'localcommerce-manager' ),
+			'edit_products',
+			'localcommerce-products',
+			array( $this, 'render_products' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Offres et promotions', 'localcommerce-manager' ),
+			__( 'Offres et promotions', 'localcommerce-manager' ),
+			'edit_lc_offers',
+			'localcommerce-offers',
+			array( $this, 'render_offers' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Médias', 'localcommerce-manager' ),
+			__( 'Médias', 'localcommerce-manager' ),
+			'upload_files',
+			'localcommerce-media',
+			array( $this, 'render_media' )
+		);
+
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Informations du commerce', 'localcommerce-manager' ),
+			__( 'Mon établissement', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-profile',
+			array( $this, 'render_business_profile' )
+		);
+	}
+
+	/**
+	 * Retire les menus techniques au rôle commerçant.
+	 *
+	 * @return void
+	 */
+	public function simplify_merchant_menu() {
+		if ( ! current_user_can( 'manage_localcommerce' ) || current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$menus = array(
+			'index.php',
+			'edit.php',
+			'edit.php?post_type=page',
+			'upload.php',
+			'edit-comments.php',
+			'themes.php',
+			'plugins.php',
+			'users.php',
+			'tools.php',
+			'options-general.php',
+			'edit.php?post_type=lc_offer',
+			'edit.php?post_type=product',
+			'woocommerce',
+		);
+
+		foreach ( $menus as $menu ) {
+			remove_menu_page( $menu );
+		}
+	}
+
+	/**
+	 * Nettoie la barre d'administration pour les commerçants.
+	 *
+	 * @param WP_Admin_Bar $admin_bar Barre d'administration.
+	 * @return void
+	 */
+	public function simplify_admin_bar( $admin_bar ) {
+		if ( ! current_user_can( 'manage_localcommerce' ) || current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$admin_bar->remove_node( 'wp-logo' );
+		$admin_bar->remove_node( 'comments' );
+		$admin_bar->remove_node( 'new-content' );
+	}
+
+	/**
+	 * Charge les styles uniquement sur les écrans LocalCommerce.
+	 *
+	 * @param string $hook_suffix Identifiant de l'écran.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'localcommerce' ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'localcommerce-admin',
+			LOCALCOMMERCE_MANAGER_URL . 'assets/css/admin.css',
+			array(),
+			LOCALCOMMERCE_MANAGER_VERSION
+		);
+	}
+
+	/**
+	 * Affiche une carte d'action.
+	 *
+	 * @param string $title Titre.
+	 * @param string $description Description.
+	 * @param string $url URL.
+	 * @param string $label Libellé du lien.
+	 * @return void
+	 */
+	private function render_action_card( $title, $description, $url, $label ) {
+		?>
+		<section class="lc-card">
+			<h2><?php echo esc_html( $title ); ?></h2>
+			<p><?php echo esc_html( $description ); ?></p>
+			<a class="button button-primary" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Affiche le tableau de bord.
+	 *
+	 * @return void
+	 */
+	public function render_dashboard() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne disposez pas des droits nécessaires.', 'localcommerce-manager' ) );
+		}
+
+		$profile       = get_option( 'localcommerce_business_profile', array() );
+		$business_name = isset( $profile['name'] ) && $profile['name'] ? $profile['name'] : __( 'Votre commerce', 'localcommerce-manager' );
+		$page_counts   = wp_count_posts( 'page' );
+		$page_count    = isset( $page_counts->publish ) ? (int) $page_counts->publish : 0;
+		$offer_counts  = wp_count_posts( 'lc_offer' );
+		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
+		$product_count = 0;
+
+		if ( post_type_exists( 'product' ) ) {
+			$product_counts = wp_count_posts( 'product' );
+			$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
+		}
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'ESPACE COMMERÇANT', 'localcommerce-manager' ); ?></p>
+					<h1><?php echo esc_html( sprintf( __( 'Bienvenue chez %s', 'localcommerce-manager' ), $business_name ) ); ?></h1>
+					<p><?php esc_html_e( 'Gérez les contenus et les informations de votre boutique depuis un seul endroit.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<a class="button" href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Voir le site', 'localcommerce-manager' ); ?></a>
+			</header>
+
+			<div class="lc-stats">
+				<div class="lc-stat"><span><?php esc_html_e( 'Pages publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $page_count ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $product_count ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $offer_count ); ?></strong></div>
+			</div>
+
+			<div class="lc-card-grid">
+				<?php
+				$this->render_action_card(
+					__( 'Pages du site', 'localcommerce-manager' ),
+					__( 'Créez une page ou modifiez vos textes, images et sections avec l’éditeur visuel WordPress.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-pages' ),
+					__( 'Gérer les pages', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Catalogue produits', 'localcommerce-manager' ),
+					__( 'Ajoutez vos produits, photos, descriptions et catégories.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-products' ),
+					__( 'Gérer les produits', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Offres et promotions', 'localcommerce-manager' ),
+					__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-offers' ),
+					__( 'Gérer les offres', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Photos et documents', 'localcommerce-manager' ),
+					__( 'Ajoutez et organisez les images utilisées sur votre site.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-media' ),
+					__( 'Gérer les médias', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Informations du commerce', 'localcommerce-manager' ),
+					__( 'Renseignez le nom, le métier et les coordonnées de votre établissement.', 'localcommerce-manager' ),
+					admin_url( 'admin.php?page=localcommerce-profile' ),
+					__( 'Modifier les informations', 'localcommerce-manager' )
+				);
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Affiche la liste des pages du commerçant.
+	 *
+	 * @return void
+	 */
+	public function render_pages() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas gérer les pages.', 'localcommerce-manager' ) );
+		}
+
+		$query_args = array(
+			'post_type'      => 'page',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+			'posts_per_page' => 100,
+			'orderby'        => 'modified',
+			'order'          => 'DESC',
+			'no_found_rows'  => true,
+		);
+
+		if ( ! current_user_can( 'edit_others_pages' ) ) {
+			$query_args['author'] = get_current_user_id();
+		}
+
+		$pages = new WP_Query( $query_args );
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'CONTENU DU SITE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Pages du site', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Modifiez vos pages dans Gutenberg ou créez une nouvelle page à partir de zéro ou d’un modèle.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Créer une page', 'localcommerce-manager' ); ?></a>
+			</header>
+
+			<div class="lc-table-wrap">
+				<table class="widefat striped lc-pages-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Titre', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'État', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Dernière modification', 'localcommerce-manager' ); ?></th>
+							<th><?php esc_html_e( 'Actions', 'localcommerce-manager' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php if ( $pages->have_posts() ) : ?>
+							<?php foreach ( $pages->posts as $page ) : ?>
+								<tr>
+									<td><strong><?php echo esc_html( get_the_title( $page ) ? get_the_title( $page ) : __( '(Sans titre)', 'localcommerce-manager' ) ); ?></strong></td>
+									<td><?php echo esc_html( get_post_status_object( $page->post_status )->label ); ?></td>
+									<td><?php echo esc_html( get_the_modified_date( get_option( 'date_format' ), $page ) ); ?></td>
+									<td class="lc-row-actions">
+										<?php if ( current_user_can( 'edit_post', $page->ID ) ) : ?>
+											<a href="<?php echo esc_url( get_edit_post_link( $page->ID, '' ) ); ?>"><?php esc_html_e( 'Modifier', 'localcommerce-manager' ); ?></a>
+										<?php endif; ?>
+										<?php if ( 'publish' === $page->post_status ) : ?>
+											<a href="<?php echo esc_url( get_permalink( $page ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Voir', 'localcommerce-manager' ); ?></a>
+										<?php endif; ?>
+										<?php if ( current_user_can( 'delete_post', $page->ID ) ) : ?>
+											<a class="lc-delete-link" href="<?php echo esc_url( get_delete_post_link( $page->ID ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette page dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Mettre à la corbeille', 'localcommerce-manager' ); ?></a>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						<?php else : ?>
+							<tr><td colspan="4"><?php esc_html_e( 'Aucune page pour le moment. Créez votre première page.', 'localcommerce-manager' ); ?></td></tr>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php wp_reset_postdata(); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Affiche les liens vers la gestion WooCommerce.
+	 *
+	 * @return void
+	 */
+	public function render_products() {
+		if ( ! current_user_can( 'edit_products' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas gérer les produits.', 'localcommerce-manager' ) );
+		}
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'CATALOGUE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Produits', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Gérez les produits et les catégories de votre commerce.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+			<?php if ( class_exists( 'WooCommerce' ) ) : ?>
+				<div class="lc-card-grid">
+					<?php
+					$this->render_action_card(
+						__( 'Tous les produits', 'localcommerce-manager' ),
+						__( 'Consultez et modifiez votre catalogue WooCommerce.', 'localcommerce-manager' ),
+						admin_url( 'edit.php?post_type=product' ),
+						__( 'Ouvrir le catalogue', 'localcommerce-manager' )
+					);
+					$this->render_action_card(
+						__( 'Ajouter un produit', 'localcommerce-manager' ),
+						__( 'Ajoutez un produit avec son nom, sa description, ses photos et ses catégories.', 'localcommerce-manager' ),
+						admin_url( 'post-new.php?post_type=product' ),
+						__( 'Ajouter un produit', 'localcommerce-manager' )
+					);
+					?>
+				</div>
+			<?php else : ?>
+				<div class="notice notice-info inline"><p><?php esc_html_e( 'WooCommerce n’est pas installé. Le catalogue produits sera disponible après son installation et son activation par l’administrateur.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Affiche les liens de gestion des offres.
+	 *
+	 * @return void
+	 */
+	public function render_offers() {
+		if ( ! current_user_can( 'edit_lc_offers' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas gérer les offres.', 'localcommerce-manager' ) );
+		}
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'PROMOTIONS ET ANTI-GASPILLAGE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Offres', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Publiez des offres temporaires et informez vos clients des disponibilités.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+			<div class="lc-card-grid">
+				<?php
+				$this->render_action_card(
+					__( 'Toutes les offres', 'localcommerce-manager' ),
+					__( 'Consultez les offres déjà créées et modifiez leur contenu.', 'localcommerce-manager' ),
+					admin_url( 'edit.php?post_type=lc_offer' ),
+					__( 'Voir les offres', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Créer une offre', 'localcommerce-manager' ),
+					__( 'Créez une promotion commerciale ou une offre anti-gaspillage.', 'localcommerce-manager' ),
+					admin_url( 'post-new.php?post_type=lc_offer' ),
+					__( 'Créer une offre', 'localcommerce-manager' )
+				);
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Affiche les accès à la médiathèque.
+	 *
+	 * @return void
+	 */
+	public function render_media() {
+		if ( ! current_user_can( 'upload_files' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas gérer les médias.', 'localcommerce-manager' ) );
+		}
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'IMAGES ET DOCUMENTS', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Médiathèque', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Ajoutez les photos de votre boutique et de vos produits. Vous pourrez ensuite les sélectionner dans l’éditeur de pages.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+			<div class="lc-card-grid">
+				<?php
+				$this->render_action_card(
+					__( 'Bibliothèque de médias', 'localcommerce-manager' ),
+					__( 'Parcourez, recherchez et organisez les fichiers déjà envoyés.', 'localcommerce-manager' ),
+					admin_url( 'upload.php' ),
+					__( 'Ouvrir la médiathèque', 'localcommerce-manager' )
+				);
+				$this->render_action_card(
+					__( 'Ajouter des médias', 'localcommerce-manager' ),
+					__( 'Téléversez de nouvelles images ou des documents.', 'localcommerce-manager' ),
+					admin_url( 'media-new.php' ),
+					__( 'Ajouter des fichiers', 'localcommerce-manager' )
+				);
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Enregistre les informations publiques du commerce.
+	 *
+	 * @return void
+	 */
+	public function save_business_profile() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), 403 );
+		}
+
+		check_admin_referer( 'lc_save_business_profile', 'lc_business_nonce' );
+
+		$submitted = isset( $_POST['business'] ) && is_array( $_POST['business'] ) ? wp_unslash( $_POST['business'] ) : array();
+		$profile   = array(
+			'name'     => isset( $submitted['name'] ) ? sanitize_text_field( $submitted['name'] ) : '',
+			'activity' => isset( $submitted['activity'] ) && array_key_exists( $submitted['activity'], $this->get_business_types() ) ? sanitize_key( $submitted['activity'] ) : 'autre',
+			'phone'    => isset( $submitted['phone'] ) ? sanitize_text_field( $submitted['phone'] ) : '',
+			'email'    => isset( $submitted['email'] ) ? sanitize_email( $submitted['email'] ) : '',
+			'address'  => isset( $submitted['address'] ) ? sanitize_textarea_field( $submitted['address'] ) : '',
+			'whatsapp' => isset( $submitted['whatsapp'] ) ? sanitize_text_field( $submitted['whatsapp'] ) : '',
+			'hours'    => isset( $submitted['hours'] ) ? sanitize_textarea_field( $submitted['hours'] ) : '',
+		);
+
+		update_option( 'localcommerce_business_profile', $profile, false );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => 'localcommerce-profile',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Affiche les informations de l'établissement.
+	 *
+	 * @return void
+	 */
+	public function render_business_profile() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas modifier ces informations.', 'localcommerce-manager' ) );
+		}
+
+		$profile = wp_parse_args(
+			get_option( 'localcommerce_business_profile', array() ),
+			array(
+				'name'     => '',
+				'activity' => 'autre',
+				'phone'    => '',
+				'email'    => '',
+				'address'  => '',
+				'whatsapp' => '',
+				'hours'    => '',
+			)
+		);
+		?>
+		<div class="wrap lc-admin">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'IDENTITÉ ET COORDONNÉES', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Mon établissement', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Ces informations pourront être réutilisées dans les blocs du site et les modèles de pages.', 'localcommerce-manager' ); ?></p>
+				</div>
+			</header>
+
+			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Les informations du commerce ont été enregistrées.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+
+			<form class="lc-form-card" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="lc_save_business_profile">
+				<?php wp_nonce_field( 'lc_save_business_profile', 'lc_business_nonce' ); ?>
+
+				<div class="lc-form-grid">
+					<p>
+						<label for="lc-business-name"><?php esc_html_e( 'Nom du commerce', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-name" name="business[name]" type="text" value="<?php echo esc_attr( $profile['name'] ); ?>" required>
+					</p>
+					<p>
+						<label for="lc-business-activity"><?php esc_html_e( 'Activité', 'localcommerce-manager' ); ?></label>
+						<select id="lc-business-activity" name="business[activity]">
+							<?php foreach ( $this->get_business_types() as $key => $label ) : ?>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $profile['activity'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<p>
+						<label for="lc-business-phone"><?php esc_html_e( 'Téléphone', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-phone" name="business[phone]" type="tel" value="<?php echo esc_attr( $profile['phone'] ); ?>">
+					</p>
+					<p>
+						<label for="lc-business-email"><?php esc_html_e( 'Adresse e-mail', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-email" name="business[email]" type="email" value="<?php echo esc_attr( $profile['email'] ); ?>">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-business-address"><?php esc_html_e( 'Adresse', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" rows="2" id="lc-business-address" name="business[address]"><?php echo esc_textarea( $profile['address'] ); ?></textarea>
+					</p>
+					<p>
+						<label for="lc-business-whatsapp"><?php esc_html_e( 'WhatsApp (numéro international)', 'localcommerce-manager' ); ?></label>
+						<input class="regular-text" id="lc-business-whatsapp" name="business[whatsapp]" type="tel" value="<?php echo esc_attr( $profile['whatsapp'] ); ?>" placeholder="+33600000000">
+					</p>
+					<p class="lc-form-wide">
+						<label for="lc-business-hours"><?php esc_html_e( 'Horaires d’ouverture', 'localcommerce-manager' ); ?></label>
+						<textarea class="large-text" rows="4" id="lc-business-hours" name="business[hours]"><?php echo esc_textarea( $profile['hours'] ); ?></textarea>
+					</p>
+				</div>
+
+				<?php submit_button( __( 'Enregistrer les informations', 'localcommerce-manager' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+}
