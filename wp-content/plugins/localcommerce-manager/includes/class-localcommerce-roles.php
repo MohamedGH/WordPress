@@ -19,7 +19,7 @@ final class LocalCommerce_Roles {
 	 *
 	 * @var string
 	 */
-	const VERSION = '1.2.0';
+	const VERSION = '1.3.0';
 
 	/**
 	 * Installe ou met à jour les rôles.
@@ -31,6 +31,9 @@ final class LocalCommerce_Roles {
 			'read'                         => true,
 			'upload_files'                 => true,
 			'manage_localcommerce'         => true,
+			'edit_lc_loss'                 => true,
+			'read_lc_loss'                 => true,
+			'delete_lc_loss'               => true,
 			'edit_lc_losses'               => true,
 			'edit_others_lc_losses'        => true,
 			'publish_lc_losses'            => true,
