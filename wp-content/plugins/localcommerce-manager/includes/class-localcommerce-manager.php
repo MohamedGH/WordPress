@@ -200,6 +200,37 @@ final class LocalCommerce_Manager {
 		);
 
 		register_post_type(
+			'lc_inquiry',
+			array(
+				'labels' => array(
+					'name'          => __( 'Demandes clients', 'localcommerce-manager' ),
+					'singular_name' => __( 'Demande client', 'localcommerce-manager' ),
+				),
+				'public'          => false,
+				'show_ui'         => false,
+				'show_in_menu'    => false,
+				'show_in_rest'    => false,
+				'supports'        => array( 'title', 'editor', 'author' ),
+				'capability_type' => array( 'lc_inquiry', 'lc_inquiries' ),
+				'map_meta_cap'    => true,
+				'capabilities'    => array(
+					'edit_post'              => 'edit_lc_inquiry',
+					'read_post'              => 'read_lc_inquiry',
+					'delete_post'            => 'delete_lc_inquiry',
+					'edit_posts'             => 'edit_lc_inquiries',
+					'edit_others_posts'      => 'edit_others_lc_inquiries',
+					'publish_posts'          => 'publish_lc_inquiries',
+					'read_private_posts'     => 'read_private_lc_inquiries',
+					'delete_posts'           => 'delete_lc_inquiries',
+					'delete_private_posts'   => 'delete_private_lc_inquiries',
+					'delete_published_posts' => 'delete_published_lc_inquiries',
+					'delete_others_posts'    => 'delete_others_lc_inquiries',
+					'create_posts'           => 'edit_lc_inquiries',
+				),
+			)
+		);
+
+		register_post_type(
 			'lc_loss',
 			array(
 				'labels' => array(
@@ -243,6 +274,7 @@ final class LocalCommerce_Manager {
 			'localcommerce-offer-details-editor'     => 'blocks/offer-details/index.js',
 			'localcommerce-offers-grid-editor'         => 'blocks/offers-grid/index.js',
 			'localcommerce-product-attributes-editor'   => 'blocks/product-attributes/index.js',
+			'localcommerce-contact-form-editor'          => 'blocks/contact-form/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -299,6 +331,17 @@ final class LocalCommerce_Manager {
 				$offers_grid_path,
 				array(
 					'editor_script' => 'localcommerce-offers-grid-editor',
+				)
+			);
+		}
+
+		$contact_form_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/contact-form';
+
+		if ( function_exists( 'register_block_type' ) && file_exists( $contact_form_path . '/block.json' ) ) {
+			register_block_type(
+				$contact_form_path,
+				array(
+					'editor_script' => 'localcommerce-contact-form-editor',
 				)
 			);
 		}
