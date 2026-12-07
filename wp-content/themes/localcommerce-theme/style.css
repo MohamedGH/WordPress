@@ -12,3 +12,41 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: localcommerce-theme
 Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-style
 */
+
+
+/* LocalCommerce dynamic business information block. */
+.localcommerce-business-info {
+	padding: 1.25rem;
+	border: 1px solid #e2e8e4;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.localcommerce-business-info__title {
+	margin-top: 0;
+	margin-bottom: 1rem;
+	font-size: 1.25rem;
+}
+
+.localcommerce-business-info__list {
+	display: grid;
+	gap: .75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.localcommerce-business-info__item {
+	display: grid;
+	gap: .2rem;
+}
+
+.localcommerce-business-info__label {
+	color: #59665f;
+	font-size: .82rem;
+	font-weight: 650;
+}
+
+.localcommerce-business-info__item a {
+	overflow-wrap: anywhere;
+}
