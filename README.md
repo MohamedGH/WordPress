@@ -61,7 +61,8 @@ Pour une installation manuelle :
 - Intégration aux outils de confidentialité WordPress : export des demandes et de leur historique, puis effacement définitif des demandes associées à une adresse e-mail lorsqu’une demande d’effacement est validée.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
-- Fiches et archive publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
+- Fiches et archives publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
+- Fiches et archive publiques dédiées aux offres : prix initial et prix proposé, nature de l’offre, disponibilité, quantité et période de validité affichées depuis les métadonnées.
 - WooCommerce reste une intégration facultative pour les commerces qui souhaitent ensuite vendre en ligne.
 - Profil établissement avec description courte, coordonnées, horaires, WhatsApp, Facebook, Instagram, TikTok et fiche Google Business Profile.
 - Référencement local de base : méta-description, Open Graph/Twitter et données structurées Schema.org `LocalBusiness`, générés depuis le profil. Les plugins SEO spécialisés prennent la main pour éviter les doublons.

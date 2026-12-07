@@ -160,8 +160,10 @@ jobs:
 
           $single_template = get_theme_file_path("templates/single-lc_product.html");
           $archive_template = get_theme_file_path("templates/archive-lc_product.html");
-          if (!file_exists($single_template) || !file_exists($archive_template)) {
-            fwrite(STDERR, "Les modèles single/archive du catalogue ne sont pas présents." . PHP_EOL);
+          $single_offer_template = get_theme_file_path("templates/single-lc_offer.html");
+          $archive_offer_template = get_theme_file_path("templates/archive-lc_offer.html");
+          if (!file_exists($single_template) || !file_exists($archive_template) || !file_exists($single_offer_template) || !file_exists($archive_offer_template)) {
+            fwrite(STDERR, "Les modèles single/archive du catalogue ou des offres ne sont pas présents." . PHP_EOL);
             exit(1);
           }
 
@@ -282,6 +284,25 @@ jobs:
           update_post_meta($test_offer_id, "_lc_price_original", 6.00);
           update_post_meta($test_offer_id, "_lc_price_offer", 4.00);
           update_post_meta($test_offer_id, "_lc_quantity_available", 2);
+          update_post_meta($test_offer_id, "_lc_available_from", current_datetime()->modify("-1 day")->format("Y-m-d\\TH:i"));
+          update_post_meta($test_offer_id, "_lc_available_until", current_datetime()->modify("+1 day")->format("Y-m-d\\TH:i"));
+
+          $offer_details_method = new ReflectionMethod("LocalCommerce_Manager", "get_offer_details_markup");
+          $offer_details_method->setAccessible(true);
+          $offer_details = $offer_details_method->invoke(LocalCommerce_Manager::instance(), $test_offer_id);
+          if (strpos($offer_details, "Promotion commerciale") === false || strpos($offer_details, "Offre disponible") === false || strpos($offer_details, "4") === false) {
+            fwrite(STDERR, "Le détail d'une offre disponible ne présente pas ses informations commerciales." . PHP_EOL);
+            exit(1);
+          }
+
+          update_post_meta($test_offer_id, "_lc_available_until", current_datetime()->modify("-1 day")->format("Y-m-d\\TH:i"));
+          $expired_offer_details = $offer_details_method->invoke(LocalCommerce_Manager::instance(), $test_offer_id);
+          if (strpos($expired_offer_details, "Offre indisponible ou terminée") === false) {
+            fwrite(STDERR, "Une offre expirée n'est pas signalée comme indisponible." . PHP_EOL);
+            exit(1);
+          }
+
+          update_post_meta($test_offer_id, "_lc_available_until", current_datetime()->modify("+1 day")->format("Y-m-d\\TH:i"));
           $offers_html = do_blocks("<!-- wp:localcommerce/offers-grid {\"limit\":6,\"offerKind\":\"all\"} /-->");
           if (strpos($offers_html, "LocalCommerce Smoke Offer") === false) {
             fwrite(STDERR, "Le bloc Offres ne présente pas l’offre de test." . PHP_EOL);

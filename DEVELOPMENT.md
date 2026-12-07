@@ -37,6 +37,10 @@ wp-env run cli wp user create gerant gerant@example.test --role=lc_merchant --us
 
 Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ». L’assistant de démarrage se trouve dans ce menu et crée quatre pages brouillon. Après vérification et publication de la page Accueil, elle devient automatiquement la page d’accueil si aucune page d’accueil statique n’était déjà configurée.
 
+## Pages publiques des offres
+
+Le thème fournit une page d’archive `/offres/` qui utilise le bloc dynamique pour ne présenter que les offres publiées, dans leur période de validité et avec une quantité positive. Chaque offre possède aussi une fiche dédiée qui affiche sa nature, les prix, la quantité et les dates enregistrées. Une offre arrivée à échéance ou épuisée reste consultable par son lien direct, mais son état est indiqué comme indisponible.
+
 ## WooCommerce
 
 Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fiches publiques et les attributs métier fonctionnent sans WooCommerce.

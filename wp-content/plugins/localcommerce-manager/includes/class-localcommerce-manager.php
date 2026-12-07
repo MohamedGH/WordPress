@@ -49,6 +49,7 @@ final class LocalCommerce_Manager {
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_product_editor_assets' ) );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'render_product_attributes' ), 25 );
 		add_filter( 'the_content', array( $this, 'append_local_product_attributes' ), 20 );
+		add_filter( 'the_content', array( $this, 'append_offer_details' ), 25 );
 	}
 
 	/**
@@ -604,6 +605,100 @@ final class LocalCommerce_Manager {
 		}
 
 		$markup .= '</dl></section>';
+
+		return $markup;
+	}
+
+
+	/**
+	 * Ajoute les informations commerciales à la fiche publique d'une offre.
+	 *
+	 * @param string $content Contenu initial.
+	 * @return string
+	 */
+	public function append_offer_details( $content ) {
+		if ( ! is_singular( 'lc_offer' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+
+		return $content . $this->get_offer_details_markup( get_the_ID() );
+	}
+
+	/**
+	 * Construit les informations d'une offre et son état de disponibilité.
+	 *
+	 * @param int $offer_id Identifiant de l'offre.
+	 * @return string
+	 */
+	private function get_offer_details_markup( $offer_id ) {
+		$kind            = get_post_meta( $offer_id, '_lc_offer_kind', true );
+		$kind            = in_array( $kind, array( 'commercial', 'anti_waste' ), true ) ? $kind : 'commercial';
+		$original_price  = max( 0, (float) get_post_meta( $offer_id, '_lc_price_original', true ) );
+		$offer_price     = max( 0, (float) get_post_meta( $offer_id, '_lc_price_offer', true ) );
+		$quantity        = absint( get_post_meta( $offer_id, '_lc_quantity_available', true ) );
+		$available_from  = get_post_meta( $offer_id, '_lc_available_from', true );
+		$available_until = get_post_meta( $offer_id, '_lc_available_until', true );
+		$now             = current_datetime()->format( 'Y-m-d\TH:i' );
+
+		$is_available = 0 < $quantity
+			&& ( ! is_string( $available_from ) || '' === $available_from || $available_from <= $now )
+			&& ( ! is_string( $available_until ) || '' === $available_until || $available_until >= $now );
+
+		$kind_label = 'anti_waste' === $kind
+			? __( 'Offre anti-gaspillage', 'localcommerce-manager' )
+			: __( 'Promotion commerciale', 'localcommerce-manager' );
+		$status_label = $is_available
+			? __( 'Offre disponible', 'localcommerce-manager' )
+			: __( 'Offre indisponible ou terminée', 'localcommerce-manager' );
+		$status_class = $is_available ? 'is-available' : 'is-unavailable';
+
+		$markup  = '<section class="localcommerce-offer-details" aria-label="' . esc_attr__( 'Détails de l’offre', 'localcommerce-manager' ) . '">';
+		$markup .= '<p class="localcommerce-offer-details__kind">' . esc_html( $kind_label ) . '</p>';
+		$markup .= '<p class="localcommerce-offer-details__status ' . esc_attr( $status_class ) . '"><strong>' . esc_html( $status_label ) . '</strong></p>';
+		$markup .= '<div class="localcommerce-offer-details__prices">';
+
+		if ( $original_price > 0 && $original_price > $offer_price ) {
+			$markup .= '<del>' . esc_html( number_format_i18n( $original_price, 2 ) ) . ' €</del>';
+		}
+
+		$markup .= '<strong>' . esc_html( number_format_i18n( $offer_price, 2 ) ) . ' €</strong>';
+		$markup .= '</div>';
+
+		if ( $is_available ) {
+			$markup .= '<p class="localcommerce-offer-details__quantity">';
+			$markup .= esc_html(
+				sprintf(
+					_n( '%s exemplaire disponible', '%s exemplaires disponibles', $quantity, 'localcommerce-manager' ),
+					number_format_i18n( $quantity )
+				)
+			);
+			$markup .= '</p>';
+		} else {
+			$markup .= '<p class="localcommerce-offer-details__quantity">' . esc_html__( 'La quantité disponible est épuisée ou la période de validité est terminée.', 'localcommerce-manager' ) . '</p>';
+		}
+
+		$date_fields = array(
+			'_lc_available_from'  => __( 'Début de disponibilité', 'localcommerce-manager' ),
+			'_lc_available_until' => __( 'Fin de disponibilité', 'localcommerce-manager' ),
+		);
+
+		foreach ( $date_fields as $meta_key => $label ) {
+			$raw_date = get_post_meta( $offer_id, $meta_key, true );
+			if ( ! is_string( $raw_date ) || '' === $raw_date ) {
+				continue;
+			}
+
+			$date   = DateTimeImmutable::createFromFormat( '!Y-m-d\TH:i', $raw_date, wp_timezone() );
+			$errors = DateTimeImmutable::getLastErrors();
+			if ( ! $date || ( is_array( $errors ) && ( $errors['warning_count'] > 0 || $errors['error_count'] > 0 ) ) ) {
+				continue;
+			}
+
+			$markup .= '<p class="localcommerce-offer-details__date"><span>' . esc_html( $label ) . ' :</span> ';
+			$markup .= '<time datetime="' . esc_attr( $date->format( DATE_ATOM ) ) . '">' . esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $date->getTimestamp() ) ) . '</time></p>';
+		}
+
+		$markup .= '</section>';
 
 		return $markup;
 	}
