@@ -39,7 +39,7 @@
 
 .lc-stats {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 16px;
 	margin: 20px 0;
 }
@@ -237,4 +237,22 @@
 	.lc-pattern-grid {
 		grid-template-columns: 1fr;
 	}
+}
+
+
+.lc-loss-form-card {
+	margin: 20px 0 28px;
+}
+
+.lc-loss-form-card h2,
+.lc-loss-history h2 {
+	margin-top: 0;
+}
+
+.lc-loss-history {
+	margin-top: 28px;
+}
+
+.lc-loss-history .description {
+	margin-top: 12px;
 }
