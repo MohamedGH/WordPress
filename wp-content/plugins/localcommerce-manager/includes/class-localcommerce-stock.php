@@ -852,25 +852,3 @@ final class LocalCommerce_Stock {
 		<?php
 	}
 }
-
-
-/* Stock page layout and alert history. */
-.lc-stock-page-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	margin: 12px 0 18px;
-}
-
-.lc-stock-page-header h1 {
-	margin: 0;
-}
-
-.lc-stock-summary__number {
-	margin: 8px 0 0;
-	font-size: 1.8rem;
-	font-weight: 700;
-	line-height: 1.2;
-}
