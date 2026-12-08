@@ -359,6 +359,20 @@ jobs:
             fwrite(STDERR, "Le statut des demandes clients n'est pas conservé." . PHP_EOL);
             exit(1);
           }
+          $notification_method = new ReflectionMethod("LocalCommerce_Admin", "send_reservation_status_notification");
+          $notification_method->setAccessible(true);
+          $mail_interceptor = function($pre, $atts) {
+            return true;
+          };
+          add_filter("pre_wp_mail", $mail_interceptor, 10, 2);
+          $notification_result = $notification_method->invoke(LocalCommerce_Admin::instance(), $test_inquiry_id, "confirmed");
+          $duplicate_notification_result = $notification_method->invoke(LocalCommerce_Admin::instance(), $test_inquiry_id, "confirmed");
+          remove_filter("pre_wp_mail", $mail_interceptor, 10);
+          if ("sent" !== $notification_result || "already_sent" !== $duplicate_notification_result || "sent" !== get_post_meta($test_inquiry_id, "_lc_reservation_notification_status", true) || "confirmed" !== get_post_meta($test_inquiry_id, "_lc_reservation_notification_for_status", true)) {
+            fwrite(STDERR, "L’e-mail de confirmation de réservation n’est pas envoyé de manière idempotente." . PHP_EOL);
+            exit(1);
+          }
+
           update_post_meta($test_inquiry_id, "_lc_inquiry_follow_up", "2026-12-08");
           update_post_meta($test_inquiry_id, "_lc_inquiry_notes", array(
             array(

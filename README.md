@@ -57,6 +57,7 @@ Pour une installation manuelle :
 - Bibliothèque de six modèles métier permettant de créer de vraies pages brouillon directement depuis l'espace commerçant.
 - Bloc Gutenberg dynamique « Informations du commerce » qui réutilise les coordonnées, la description et les liens sociaux renseignés dans le profil.
 - Formulaire de contact Gutenberg : validation des champs, champ anti-spam, stockage privé, notification par e-mail et suivi des statuts (nouvelle, en cours, traitée).
+- Traitement des demandes de réservation : statuts en attente, en cours, confirmée ou refusée ; e-mail de réponse au client lors de la confirmation ou du refus, avec anti-duplication.
 - Mini-CRM des demandes : notes internes horodatées, auteur de chaque note et date de prochaine relance, avec signalement des relances en retard ou prévues aujourd’hui.
 - Intégration aux outils de confidentialité WordPress : export des demandes et de leur historique, puis effacement définitif des demandes associées à une adresse e-mail lorsqu’une demande d’effacement est validée.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.

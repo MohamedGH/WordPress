@@ -126,6 +126,8 @@ final class LocalCommerce_Privacy {
 		$status_labels = array(
 			'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
 			'in_progress' => __( 'En cours', 'localcommerce-manager' ),
+			'confirmed'   => __( 'Confirmée', 'localcommerce-manager' ),
+			'declined'    => __( 'Refusée', 'localcommerce-manager' ),
 			'closed'      => __( 'Traitée', 'localcommerce-manager' ),
 		);
 

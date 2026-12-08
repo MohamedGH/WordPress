@@ -69,6 +69,10 @@ Ce stock est volontairement indépendant du catalogue public : il n’est pas af
 
 Le journal des pertes calcule les indicateurs sur l’ensemble des déclarations de la période sélectionnée, sans limite arbitraire de 500 lignes. Le bouton **Exporter les pertes CSV** reprend le filtre de période actif (toute la période, mois courant, mois précédent ou année en cours). Le fichier inclut le motif, la quantité, le coût unitaire et total, les recettes récupérées et un lien interne vers la déclaration. L’accès à l’export nécessite la capacité `manage_localcommerce`.
 
+## Confirmer ou refuser une réservation
+
+Dans **Mon commerce > Demandes clients**, les demandes de réservation disposent des statuts **Nouvelle**, **En cours**, **Confirmée**, **Refusée** et **Terminée**. La sélection de **Confirmée** ou **Refusée** déclenche un e-mail récapitulatif au client si son adresse est valide. Le système mémorise le résultat d’envoi et ne renvoie pas une notification déjà envoyée pour le même statut. Si l’adresse manque ou si `wp_mail` échoue, l’état reste enregistré et une notice avertit le commerçant. La confirmation reste une décision manuelle : vérifie la disponibilité réelle avant de la sélectionner.
+
 ## Suivi client et confidentialité
 
 Chaque demande peut recevoir des notes internes horodatées et une date de prochaine relance dans **Mon commerce > Demandes clients**. Les relances en retard et celles prévues le jour même sont signalées ; aucun e-mail ou SMS automatique n’est envoyé.

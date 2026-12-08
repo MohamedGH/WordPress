@@ -1918,7 +1918,9 @@ final class LocalCommerce_Admin {
 			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
 		}
 
-		$inquiry_id = isset( $_POST['inquiry_id'] ) ? absint( $_POST['inquiry_id'] ) : 0;
+		$inquiry_id = isset( $_POST['inquiry_id'] ) && is_scalar( $_POST['inquiry_id'] )
+			? absint( $_POST['inquiry_id'] )
+			: 0;
 		check_admin_referer( 'lc_update_inquiry_status_' . $inquiry_id );
 
 		$inquiry = get_post( $inquiry_id );
@@ -1929,18 +1931,29 @@ final class LocalCommerce_Admin {
 		$status = isset( $_POST['inquiry_status'] ) && is_string( $_POST['inquiry_status'] )
 			? sanitize_key( wp_unslash( $_POST['inquiry_status'] ) )
 			: 'new';
-		$allowed_statuses = array( 'new', 'in_progress', 'closed' );
+		$allowed_statuses = array( 'new', 'in_progress', 'confirmed', 'declined', 'closed' );
 		if ( ! in_array( $status, $allowed_statuses, true ) ) {
+			$status = 'new';
+		}
+
+		$is_reservation = 'reservation' === get_post_meta( $inquiry_id, '_lc_inquiry_type', true );
+		if ( ! $is_reservation && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
 			$status = 'new';
 		}
 
 		update_post_meta( $inquiry_id, '_lc_inquiry_status', $status );
 
+		$notification = 'not_applicable';
+		if ( $is_reservation && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
+			$notification = $this->send_reservation_status_notification( $inquiry_id, $status );
+		}
+
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'    => 'localcommerce-inquiries',
-					'updated' => '1',
+					'page'         => 'localcommerce-inquiries',
+					'updated'      => '1',
+					'notification' => $notification,
 				),
 				admin_url( 'admin.php' )
 			)
@@ -1948,6 +1961,111 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
+
+	/**
+	 * Informe le client de la confirmation ou du refus de sa demande de réservation.
+	 *
+	 * @param int    $inquiry_id Identifiant de la demande.
+	 * @param string $status     confirmed ou declined.
+	 * @return string sent, already_sent, missing_email, failed ou not_applicable.
+	 */
+	private function send_reservation_status_notification( $inquiry_id, $status ) {
+		$inquiry = get_post( $inquiry_id );
+
+		if (
+			! $inquiry
+			|| 'lc_inquiry' !== $inquiry->post_type
+			|| 'reservation' !== get_post_meta( $inquiry_id, '_lc_inquiry_type', true )
+			|| ! in_array( $status, array( 'confirmed', 'declined' ), true )
+		) {
+			return 'not_applicable';
+		}
+
+		$previous_notification = get_post_meta( $inquiry_id, '_lc_reservation_notification_status', true );
+		$previous_for_status   = get_post_meta( $inquiry_id, '_lc_reservation_notification_for_status', true );
+
+		// Une confirmation déjà envoyée ne doit jamais être envoyée deux fois.
+		if ( 'sent' === $previous_notification && $status === $previous_for_status ) {
+			return 'already_sent';
+		}
+
+		$email = strtolower( sanitize_email( (string) get_post_meta( $inquiry_id, '_lc_inquiry_email', true ) ) );
+		if ( ! is_email( $email ) ) {
+			update_post_meta( $inquiry_id, '_lc_reservation_notification_status', 'missing_email' );
+			update_post_meta( $inquiry_id, '_lc_reservation_notification_for_status', $status );
+			return 'missing_email';
+		}
+
+		$profile = get_option( 'localcommerce_business_profile', array() );
+		$profile = is_array( $profile ) ? $profile : array();
+		$shop_name = isset( $profile['name'] ) && is_string( $profile['name'] ) && '' !== trim( $profile['name'] )
+			? sanitize_text_field( $profile['name'] )
+			: sanitize_text_field( get_bloginfo( 'name' ) );
+
+		$customer_name = sanitize_text_field( (string) get_post_meta( $inquiry_id, '_lc_inquiry_name', true ) );
+		$product_name  = sanitize_text_field( (string) get_post_meta( $inquiry_id, '_lc_reservation_product_name', true ) );
+		$quantity      = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
+		$date_raw      = get_post_meta( $inquiry_id, '_lc_reservation_date', true );
+		$time_raw      = get_post_meta( $inquiry_id, '_lc_reservation_time', true );
+		$date_label    = is_string( $date_raw ) && preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date_raw )
+			? date_i18n( get_option( 'date_format' ), strtotime( $date_raw ) )
+			: __( 'Non précisée', 'localcommerce-manager' );
+		$time_label    = is_string( $time_raw ) && preg_match( '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $time_raw )
+			? $time_raw
+			: __( 'Non précisée', 'localcommerce-manager' );
+
+		if ( 'confirmed' === $status ) {
+			$subject = sprintf(
+				/* translators: %s: business name. */
+				__( 'Votre demande est confirmée — %s', 'localcommerce-manager' ),
+				$shop_name
+			);
+			$opening = __( 'Bonne nouvelle : le commerce a confirmé votre demande de réservation ou de retrait.', 'localcommerce-manager' );
+		} else {
+			$subject = sprintf(
+				/* translators: %s: business name. */
+				__( 'Mise à jour de votre demande — %s', 'localcommerce-manager' ),
+				$shop_name
+			);
+			$opening = __( 'Le commerce ne peut malheureusement pas donner suite à votre demande de réservation ou de retrait.', 'localcommerce-manager' );
+		}
+
+		$body = implode(
+			"\n",
+			array(
+				sprintf(
+					/* translators: %s: customer name. */
+					__( 'Bonjour %s,', 'localcommerce-manager' ),
+					$customer_name ? $customer_name : __( 'Madame, Monsieur', 'localcommerce-manager' )
+				),
+				'',
+				$opening,
+				'',
+				__( 'Récapitulatif de votre demande :', 'localcommerce-manager' ),
+				__( 'Produit :', 'localcommerce-manager' ) . ' ' . ( $product_name ? $product_name : __( 'Demande libre', 'localcommerce-manager' ) ),
+				__( 'Quantité :', 'localcommerce-manager' ) . ' ' . number_format_i18n( $quantity ),
+				__( 'Date souhaitée :', 'localcommerce-manager' ) . ' ' . $date_label,
+				__( 'Heure souhaitée :', 'localcommerce-manager' ) . ' ' . $time_label,
+				'',
+				sprintf(
+					/* translators: %s: business name. */
+					__( 'Cordialement, %s', 'localcommerce-manager' ),
+					$shop_name
+				),
+			)
+		);
+
+		$sent = wp_mail( $email, $subject, $body );
+		update_post_meta( $inquiry_id, '_lc_reservation_notification_status', $sent ? 'sent' : 'failed' );
+		update_post_meta( $inquiry_id, '_lc_reservation_notification_for_status', $status );
+
+		if ( $sent ) {
+			update_post_meta( $inquiry_id, '_lc_reservation_notification_sent_at', current_time( 'mysql' ) );
+			return 'sent';
+		}
+
+		return 'failed';
+	}
 
 	/**
 	 * Ajoute une note interne et programme (ou efface) une date de relance.
@@ -2088,6 +2206,18 @@ final class LocalCommerce_Admin {
 			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le statut de la demande a été mis à jour.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
+			<?php
+			$notification_notice = isset( $_GET['notification'] ) && is_string( $_GET['notification'] )
+				? sanitize_key( wp_unslash( $_GET['notification'] ) )
+				: '';
+			?>
+			<?php if ( 'sent' === $notification_notice ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le message de confirmation ou de refus a été envoyé au client.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'missing_email' === $notification_notice ) : ?>
+				<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'Le statut a été enregistré, mais aucune adresse e-mail valide n’est associée au client.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'failed' === $notification_notice ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le statut a été enregistré, mais WordPress n’a pas pu envoyer l’e-mail. Vérifiez la configuration de messagerie.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( isset( $_GET['activity_updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['activity_updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le suivi de la demande a été enregistré.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -2123,11 +2253,19 @@ final class LocalCommerce_Admin {
 				$notes      = is_array( $notes ) ? $notes : array();
 				$follow_up  = get_post_meta( $inquiry->ID, '_lc_inquiry_follow_up', true );
 				$follow_up  = is_string( $follow_up ) && preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $follow_up ) ? $follow_up : '';
-								$status_labels = array(
-									'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
-									'in_progress' => __( 'En cours', 'localcommerce-manager' ),
-									'closed'      => __( 'Traitée', 'localcommerce-manager' ),
-								);
+								$status_labels = 'reservation' === $request_type
+									? array(
+										'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
+										'in_progress' => __( 'En cours', 'localcommerce-manager' ),
+										'confirmed'   => __( 'Confirmée', 'localcommerce-manager' ),
+										'declined'    => __( 'Refusée', 'localcommerce-manager' ),
+										'closed'      => __( 'Terminée', 'localcommerce-manager' ),
+									)
+									: array(
+										'new'         => __( 'Nouvelle', 'localcommerce-manager' ),
+										'in_progress' => __( 'En cours', 'localcommerce-manager' ),
+										'closed'      => __( 'Traitée', 'localcommerce-manager' ),
+									);
 								$delete_url = wp_nonce_url(
 									add_query_arg(
 										array(
