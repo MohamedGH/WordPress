@@ -547,7 +547,7 @@ jobs:
           $sale_row_method = new ReflectionMethod("LocalCommerce_Sales", "sale_export_row");
           $sale_row_method->setAccessible(true);
           $sale_row = $sale_row_method->invoke($sales_manager, get_post($sale_result["sale_id"]));
-          if (!isset($sale_row[2], $sale_row[3], $sale_row[4], $sale_row[5]) || "LocalCommerce Smoke Product" !== $sale_row[2] || "2" !== $sale_row[3] || "3.50" !== $sale_row[4] || "7.00" !== $sale_row[5]) {
+          if (!isset($sale_row[2], $sale_row[3], $sale_row[4], $sale_row[5]) || "LocalCommerce Smoke Product" !== $sale_row[2] || 2 !== (int) $sale_row[3] || "3.50" !== $sale_row[4] || "7.00" !== $sale_row[5]) {
             fwrite(STDERR, "L'export des ventes ne conserve pas le produit, la quantité et les montants." . PHP_EOL);
             exit(1);
           }
