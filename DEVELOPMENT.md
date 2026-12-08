@@ -63,7 +63,7 @@ Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon com
 
 Dans **Mon commerce > Stock**, active le suivi produit par produit en saisissant un stock initial. Tu peux ensuite enregistrer une réception, une sortie, un inventaire correctif ou une modification de seuil. Chaque action crée un mouvement privé avec l’auteur, la date, le stock avant/après et un commentaire. Les sorties supérieures au stock disponible sont refusées. **Exporter les mouvements CSV** télécharge l’historique complet. Les anciens produits restent non suivis tant que leur stock initial n’a pas été renseigné.
 
-Ce stock est volontairement indépendant du catalogue public : il n’est pas affiché aux visiteurs et n’est pas décrémenté automatiquement par les réservations, les ventes ou WooCommerce.
+Ce stock est volontairement indépendant du catalogue public : il n’est pas affiché aux visiteurs. Lorsqu’une perte est déclarée, tu peux la lier à un produit du catalogue : si le suivi de ce produit est activé et que la quantité suffit, le mouvement de perte diminue automatiquement le stock. Si le stock est non suivi ou insuffisant, la perte reste enregistrée et l’écran indique que le stock n’a pas été modifié. Annuler une déclaration liée réintègre la quantité par un mouvement inverse ; la déclaration initiale reste dans l’historique avec son statut annulé. Les réservations, ventes et commandes WooCommerce ne décrémentent pas automatiquement le stock.
 
 ## Suivi et export des pertes
 

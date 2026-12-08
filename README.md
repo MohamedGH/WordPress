@@ -90,11 +90,11 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 
 ## Limites actuelles
 
-- Le stock LocalCommerce est un suivi interne manuel. Il n'est pas décrémenté automatiquement par les demandes de réservation, les ventes, une caisse ou WooCommerce ; aucune quantité n'est publiée au visiteur. Pour gérer des commandes, un panier et des paiements, WooCommerce reste une intégration facultative qui doit être configurée séparément.
+- Le stock LocalCommerce est un suivi interne. Une perte liée à un produit suivi retire automatiquement sa quantité et une annulation de cette perte réintègre le stock avec un mouvement inverse. Les ventes, demandes de réservation, caisses et commandes WooCommerce ne décrémentent pas automatiquement ce stock ; aucune quantité n'est publiée au visiteur. Pour gérer des commandes, un panier et des paiements, WooCommerce reste une intégration facultative qui doit être configurée séparément.
 - Les quantités des offres sont indépendantes du stock interne des produits : elles servent à afficher la disponibilité de l’offre, mais ne synchronisent pas le stock du catalogue.
-- Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable.
+- Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable. Une perte peut être liée à un produit du catalogue : si son stock est suivi et suffisant, la quantité est retirée automatiquement et le mouvement est historisé. Une déclaration annulée est conservée pour l’audit ; le mouvement de stock est compensé.
 - Export CSV des déclarations de pertes avec date, produit, motif, quantités, coût unitaire, coût total et recettes récupérées. Les filtres de période de l’écran sont également appliqués à l’export.
-- Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.
+- Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit ; les déclarations annulées restent dans l’historique mais sont exclues des indicateurs et des exports.
 - Les modèles par métier sont des compositions de blocs insérées dans une nouvelle page brouillon, pas des sites complets préconfigurés.
 - Les statistiques affichées sont des compteurs simples, pas un outil de comptabilité ni de gestion commerciale.
 - Le smoke test automatisé valide l’activation du plugin et du thème, les types de contenu, les blocs dynamiques, les modèles métier, les capacités et le rendu avec des données de test. Une recette manuelle du parcours commerçant en navigateur reste à effectuer.

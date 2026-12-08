@@ -592,6 +592,10 @@ final class LocalCommerce_Admin {
 			return array();
 		}
 
+		if ( 'losses' === $type && 'cancelled' === get_post_meta( $post->ID, '_lc_loss_status', true ) ) {
+			return array();
+		}
+
 		$base = array(
 			absint( $post->ID ),
 			$post->post_title,
@@ -2430,7 +2434,8 @@ final class LocalCommerce_Admin {
 		check_admin_referer( 'lc_save_loss' );
 
 		$submitted = isset( $_POST['loss'] ) && is_array( $_POST['loss'] ) ? wp_unslash( $_POST['loss'] ) : array();
-		$product   = isset( $submitted['product'] ) ? sanitize_text_field( $submitted['product'] ) : '';
+		$product   = isset( $submitted['product'] ) && is_string( $submitted['product'] ) ? sanitize_text_field( $submitted['product'] ) : '';
+		$product_id = isset( $submitted['product_id'] ) && is_scalar( $submitted['product_id'] ) ? absint( $submitted['product_id'] ) : 0;
 		$quantity  = isset( $submitted['quantity'] ) ? absint( $submitted['quantity'] ) : 0;
 		$unit_cost_raw = isset( $submitted['unit_cost'] ) ? $submitted['unit_cost'] : null;
 		$reason        = isset( $submitted['reason'] ) ? sanitize_key( $submitted['reason'] ) : 'other';
@@ -2444,8 +2449,17 @@ final class LocalCommerce_Admin {
 		$unit_cost = (float) $unit_cost_raw;
 		$recovered = (float) $recovered_raw;
 
+		if ( $product_id ) {
+			$linked_product = get_post( $product_id );
+			if ( ! $linked_product || 'lc_product' !== $linked_product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
+				wp_die( esc_html__( 'Le produit sélectionné est introuvable ou ne peut pas être modifié.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+			}
+
+			$product = get_the_title( $linked_product );
+		}
+
 		if ( '' === $product || 0 >= $quantity || 0 > $unit_cost || 0 > $recovered ) {
-			wp_die( esc_html__( 'Veuillez renseigner un produit, une quantité positive et des montants valides.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+			wp_die( esc_html__( 'Veuillez sélectionner un produit du catalogue ou saisir un libellé, une quantité positive et des montants valides.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
 		}
 
 		if ( ! array_key_exists( $reason, $this->get_loss_reasons() ) ) {
@@ -2477,12 +2491,40 @@ final class LocalCommerce_Admin {
 		update_post_meta( $post_id, '_lc_loss_reason', $reason );
 		update_post_meta( $post_id, '_lc_loss_date', $loss_date );
 		update_post_meta( $post_id, '_lc_loss_recovered_amount', round( $recovered, 2 ) );
+		update_post_meta( $post_id, '_lc_loss_status', 'active' );
+		update_post_meta( $post_id, '_lc_loss_product_id', $product_id );
+
+		$stock_sync_status = $product_id ? 'untracked' : 'unlinked';
+		if ( $product_id ) {
+			$threshold    = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+			$stock_result = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$product_id,
+				'loss',
+				(string) $quantity,
+				(string) $threshold,
+				sprintf(
+					/* translators: %d: loss record ID. */
+					__( 'Perte déclarée #%d', 'localcommerce-manager' ),
+					$post_id
+				)
+			);
+
+			if ( is_wp_error( $stock_result ) ) {
+				$stock_error = $stock_result->get_error_code();
+				$stock_sync_status = 'stock_shortage' === $stock_error ? 'insufficient' : ( 'stock_not_tracked' === $stock_error ? 'untracked' : 'failed' );
+			} else {
+				$stock_sync_status = 'deducted';
+				update_post_meta( $post_id, '_lc_loss_stock_movement_id', absint( $stock_result['movement_id'] ) );
+			}
+		}
+		update_post_meta( $post_id, '_lc_loss_stock_status', $stock_sync_status );
 
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'  => 'localcommerce-losses',
-					'saved' => '1',
+					'page'       => 'localcommerce-losses',
+					'saved'      => '1',
+					'stock_sync' => $stock_sync_status,
 				),
 				admin_url( 'admin.php' )
 			)
@@ -2508,13 +2550,52 @@ final class LocalCommerce_Admin {
 			wp_die( esc_html__( 'Déclaration de perte introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
 		}
 
-		wp_trash_post( $loss_id );
+		if ( 'cancelled' === get_post_meta( $loss_id, '_lc_loss_status', true ) ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancelled' => '1' ), admin_url( 'admin.php' ) ) );
+			exit;
+		}
+
+		$stock_status = get_post_meta( $loss_id, '_lc_loss_stock_status', true );
+		if ( 'deducted' === $stock_status ) {
+			$product_id  = absint( get_post_meta( $loss_id, '_lc_loss_product_id', true ) );
+			$movement_id = absint( get_post_meta( $loss_id, '_lc_loss_stock_movement_id', true ) );
+			$movement    = get_post( $movement_id );
+
+			if ( ! $product_id || ! $movement || 'lc_stock_movement' !== $movement->post_type || 'loss' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true ) ) {
+				wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancel_failed' => '1' ), admin_url( 'admin.php' ) ) );
+				exit;
+			}
+
+			$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+			$reversal  = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$product_id,
+				'loss_reversal',
+				(string) absint( get_post_meta( $loss_id, '_lc_loss_quantity', true ) ),
+				(string) $threshold,
+				sprintf(
+					/* translators: %d: loss record ID. */
+					__( 'Annulation de la perte #%d', 'localcommerce-manager' ),
+					$loss_id
+				)
+			);
+
+			if ( is_wp_error( $reversal ) ) {
+				wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancel_failed' => '1' ), admin_url( 'admin.php' ) ) );
+				exit;
+			}
+
+			update_post_meta( $loss_id, '_lc_loss_stock_reversal_movement_id', absint( $reversal['movement_id'] ) );
+		}
+
+		update_post_meta( $loss_id, '_lc_loss_status', 'cancelled' );
+		update_post_meta( $loss_id, '_lc_loss_cancelled_at', current_time( 'mysql' ) );
+		update_post_meta( $loss_id, '_lc_loss_cancelled_by', get_current_user_id() );
 
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'    => 'localcommerce-losses',
-					'deleted' => '1',
+					'page'      => 'localcommerce-losses',
+					'cancelled' => '1',
 				),
 				admin_url( 'admin.php' )
 			)
@@ -2577,14 +2658,32 @@ final class LocalCommerce_Admin {
 		}
 
 		$records = get_posts( $query_args );
+		$catalog_products = get_posts(
+			array(
+				'post_type'              => 'lc_product',
+				'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page'         => -1,
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
+				'perm'                   => 'editable',
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+			)
+		);
 
 		$total_loss      = 0;
 		$total_recovered = 0;
 		$total_quantity  = 0;
+		$active_loss_count = 0;
 		$reason_totals   = array_fill_keys( array_keys( $this->get_loss_reasons() ), 0 );
 		$product_totals  = array();
 
 		foreach ( $records as $record ) {
+			if ( 'cancelled' === get_post_meta( $record->ID, '_lc_loss_status', true ) ) {
+				continue;
+			}
+
+			++$active_loss_count;
 			$product          = get_post_meta( $record->ID, '_lc_loss_product', true );
 			$quantity         = absint( get_post_meta( $record->ID, '_lc_loss_quantity', true ) );
 			$unit_cost        = (float) get_post_meta( $record->ID, '_lc_loss_unit_cost', true );
@@ -2648,16 +2747,29 @@ final class LocalCommerce_Admin {
 
 			<?php if ( isset( $_GET['saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['saved'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration de perte a été enregistrée.', 'localcommerce-manager' ); ?></p></div>
+				<?php $stock_sync_status = isset( $_GET['stock_sync'] ) && is_string( $_GET['stock_sync'] ) ? sanitize_key( wp_unslash( $_GET['stock_sync'] ) ) : 'unlinked'; ?>
+				<?php if ( 'deducted' === $stock_sync_status ) : ?>
+					<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le stock du produit lié a été diminué et le mouvement de perte figure dans l’historique.', 'localcommerce-manager' ); ?></p></div>
+				<?php elseif ( 'insufficient' === $stock_sync_status ) : ?>
+					<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'La perte est enregistrée, mais le stock disponible était insuffisant : aucune quantité n’a été retirée. Vérifiez votre inventaire.', 'localcommerce-manager' ); ?></p></div>
+				<?php elseif ( 'untracked' === $stock_sync_status ) : ?>
+					<div class="notice notice-info is-dismissible"><p><?php esc_html_e( 'La perte est enregistrée, mais le suivi du stock n’est pas activé pour ce produit.', 'localcommerce-manager' ); ?></p></div>
+				<?php elseif ( 'failed' === $stock_sync_status ) : ?>
+					<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'La perte est enregistrée, mais le mouvement de stock n’a pas pu être appliqué.', 'localcommerce-manager' ); ?></p></div>
+				<?php endif; ?>
 			<?php endif; ?>
-			<?php if ( isset( $_GET['deleted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration a été envoyée dans la corbeille.', 'localcommerce-manager' ); ?></p></div>
+			<?php if ( isset( $_GET['cancelled'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['cancelled'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'La déclaration a été annulée et conservée dans l’historique. Le stock a été réintégré lorsqu’une déduction automatique avait été faite.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( isset( $_GET['cancel_failed'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['cancel_failed'] ) ) ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Impossible d’annuler cette déclaration : la réintégration du stock n’a pas pu être enregistrée. Corrigez le stock ou vérifiez le produit, puis réessayez.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 
 			<div class="lc-stats">
 				<div class="lc-stat"><span><?php esc_html_e( 'Valeur des pertes au coût d’achat', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_loss, 2 ) ); ?> €</strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Quantité perdue', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_quantity ) ); ?></strong></div>
 				<div class="lc-stat"><span><?php esc_html_e( 'Recettes récupérées déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $total_recovered, 2 ) ); ?> €</strong></div>
-				<div class="lc-stat"><span><?php esc_html_e( 'Déclarations analysées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( count( $records ) ) ); ?></strong></div>
+				<div class="lc-stat"><span><?php esc_html_e( 'Déclarations analysées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $active_loss_count ) ); ?></strong></div>
 			</div>
 
 			<div class="lc-loss-breakdowns">
@@ -2691,8 +2803,18 @@ final class LocalCommerce_Admin {
 					<?php wp_nonce_field( 'lc_save_loss' ); ?>
 					<div class="lc-form-grid">
 						<p>
-							<label for="lc-loss-product"><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></label>
-							<input class="regular-text" id="lc-loss-product" name="loss[product]" type="text" required>
+							<label for="lc-loss-product-id"><?php esc_html_e( 'Lier à un produit du catalogue (facultatif)', 'localcommerce-manager' ); ?></label>
+							<select class="regular-text" id="lc-loss-product-id" name="loss[product_id]">
+								<option value=""><?php esc_html_e( 'Ne pas lier à un produit', 'localcommerce-manager' ); ?></option>
+								<?php foreach ( $catalog_products as $catalog_product ) : ?>
+									<option value="<?php echo esc_attr( (string) $catalog_product->ID ); ?>"><?php echo esc_html( get_the_title( $catalog_product ) ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<span class="description"><?php esc_html_e( 'Si son stock est suivi, la quantité perdue sera automatiquement retirée.', 'localcommerce-manager' ); ?></span>
+						</p>
+						<p>
+							<label for="lc-loss-product"><?php esc_html_e( 'Autre produit ou libellé libre', 'localcommerce-manager' ); ?></label>
+							<input class="regular-text" id="lc-loss-product" name="loss[product]" type="text" placeholder="<?php echo esc_attr__( 'À utiliser si le produit n’est pas dans le catalogue', 'localcommerce-manager' ); ?>">
 						</p>
 						<p>
 							<label for="lc-loss-date"><?php esc_html_e( 'Date de la perte', 'localcommerce-manager' ); ?></label>
@@ -2735,6 +2857,8 @@ final class LocalCommerce_Admin {
 								<th><?php esc_html_e( 'Quantité', 'localcommerce-manager' ); ?></th>
 								<th><?php esc_html_e( 'Valeur de la perte', 'localcommerce-manager' ); ?></th>
 								<th><?php esc_html_e( 'Recettes récupérées', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'Suivi du stock', 'localcommerce-manager' ); ?></th>
+								<th><?php esc_html_e( 'État', 'localcommerce-manager' ); ?></th>
 								<th><?php esc_html_e( 'Action', 'localcommerce-manager' ); ?></th>
 							</tr>
 						</thead>
@@ -2749,6 +2873,15 @@ final class LocalCommerce_Admin {
 									$reason          = get_post_meta( $record->ID, '_lc_loss_reason', true );
 									$loss_date       = get_post_meta( $record->ID, '_lc_loss_date', true );
 									$reason_labels   = $this->get_loss_reasons();
+									$loss_status     = get_post_meta( $record->ID, '_lc_loss_status', true );
+									$stock_status    = get_post_meta( $record->ID, '_lc_loss_stock_status', true );
+									$stock_status_labels = array(
+									'deducted'     => __( 'Déduit automatiquement', 'localcommerce-manager' ),
+									'insufficient' => __( 'Stock insuffisant', 'localcommerce-manager' ),
+									'untracked'    => __( 'Stock non suivi', 'localcommerce-manager' ),
+									'unlinked'     => __( 'Non lié au catalogue', 'localcommerce-manager' ),
+									'failed'       => __( 'Retrait non effectué', 'localcommerce-manager' ),
+									);
 									$delete_url      = wp_nonce_url(
 										add_query_arg(
 											array(
@@ -2767,15 +2900,24 @@ final class LocalCommerce_Admin {
 										<td><?php echo esc_html( number_format_i18n( $quantity ) ); ?></td>
 										<td><?php echo esc_html( number_format_i18n( $quantity * $unit_cost, 2 ) ); ?> €</td>
 										<td><?php echo esc_html( number_format_i18n( $recovered, 2 ) ); ?> €</td>
-										<td><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette déclaration dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
+										<td><?php echo esc_html( isset( $stock_status_labels[ $stock_status ] ) ? $stock_status_labels[ $stock_status ] : $stock_status_labels['unlinked'] ); ?></td>
+										<td><?php echo 'cancelled' === $loss_status ? esc_html__( 'Annulée', 'localcommerce-manager' ) : esc_html__( 'Active', 'localcommerce-manager' ); ?></td>
+										<td>
+										<?php if ( 'cancelled' !== $loss_status ) : ?>
+										<a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Annuler cette déclaration ? Le stock sera réintégré si cette perte avait été automatiquement déduite.', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Annuler', 'localcommerce-manager' ); ?></a>
+										<?php else : ?>
+										—
+										<?php endif; ?>
+										</td>
 									</tr>
 								<?php endforeach; ?>
 							<?php else : ?>
-								<tr><td colspan="7"><?php esc_html_e( 'Aucune perte enregistrée. Ajoutez une première déclaration ci-dessus.', 'localcommerce-manager' ); ?></td></tr>
+								<tr><td colspan="9"><?php esc_html_e( 'Aucune perte enregistrée. Ajoutez une première déclaration ci-dessus.', 'localcommerce-manager' ); ?></td></tr>
 							<?php endif; ?>
 						</tbody>
 					</table>
 				</div>
+				<p class="description"><?php esc_html_e( 'Les déclarations annulées restent visibles pour conserver une trace, mais ne sont pas incluses dans les indicateurs ni dans les exports. Une annulation réintègre le stock lorsqu’une déduction automatique avait été enregistrée.', 'localcommerce-manager' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Les montants présentés sont des déclarations internes calculées à partir des informations saisies. Ils ne remplacent pas une comptabilité ni un inventaire physique.', 'localcommerce-manager' ); ?></p>
 			</section>
 		</div>

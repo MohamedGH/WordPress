@@ -207,11 +207,13 @@ final class LocalCommerce_Stock {
 		}
 
 		$type_labels = array(
-			'opening'    => __( 'Stock initial', 'localcommerce-manager' ),
-			'stock_in'   => __( 'Entrée de stock', 'localcommerce-manager' ),
-			'stock_out'  => __( 'Sortie de stock', 'localcommerce-manager' ),
-			'adjustment' => __( 'Ajustement de stock', 'localcommerce-manager' ),
-			'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
+			'opening'       => __( 'Stock initial', 'localcommerce-manager' ),
+			'stock_in'      => __( 'Entrée de stock', 'localcommerce-manager' ),
+			'stock_out'     => __( 'Sortie de stock', 'localcommerce-manager' ),
+			'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
+			'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+			'adjustment'    => __( 'Ajustement de stock', 'localcommerce-manager' ),
+			'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 		);
 
 		$movement_id = wp_insert_post(
@@ -276,7 +278,7 @@ final class LocalCommerce_Stock {
 	 * Cette méthode ne redirige pas : elle peut être testée indépendamment du formulaire.
 	 *
 	 * @param int    $product_id Identifiant du produit.
-	 * @param string $mode       enable, stock_in, stock_out, adjustment ou threshold.
+	 * @param string $mode       enable, stock_in, stock_out, loss, loss_reversal, adjustment ou threshold.
 	 * @param mixed  $quantity_raw Quantité brute ou nouveau stock.
 	 * @param mixed  $threshold_raw Seuil d'alerte.
 	 * @param string $reason Motif du mouvement.
@@ -349,6 +351,32 @@ final class LocalCommerce_Stock {
 					$delta             = -$quantity;
 					$movement_quantity = $quantity;
 					$movement_type     = 'stock_out';
+					break;
+
+				case 'loss':
+					if ( 0 >= $quantity ) {
+						return new WP_Error( 'stock_invalid_quantity', __( 'Une perte doit être supérieure à zéro.', 'localcommerce-manager' ) );
+					}
+					if ( $quantity > $before ) {
+						return new WP_Error( 'stock_shortage', __( 'La perte déclarée dépasse le stock disponible.', 'localcommerce-manager' ) );
+					}
+					$after             = $before - $quantity;
+					$delta             = -$quantity;
+					$movement_quantity = $quantity;
+					$movement_type     = 'loss';
+					break;
+
+				case 'loss_reversal':
+					if ( 0 >= $quantity ) {
+						return new WP_Error( 'stock_invalid_quantity', __( 'La quantité réintégrée doit être supérieure à zéro.', 'localcommerce-manager' ) );
+					}
+					$after = $before + $quantity;
+					if ( 1000000 < $after ) {
+						return new WP_Error( 'stock_overflow', __( 'Le stock ne peut pas dépasser 1 000 000 unités.', 'localcommerce-manager' ) );
+					}
+					$delta             = $quantity;
+					$movement_quantity = $quantity;
+					$movement_type     = 'loss_reversal';
 					break;
 
 				case 'adjustment':
@@ -506,11 +534,13 @@ final class LocalCommerce_Stock {
 		$product    = get_post( $product_id );
 		$type       = get_post_meta( $movement->ID, '_lc_stock_movement_type', true );
 		$types      = array(
-			'opening'    => __( 'Stock initial', 'localcommerce-manager' ),
-			'stock_in'   => __( 'Entrée', 'localcommerce-manager' ),
-			'stock_out'  => __( 'Sortie', 'localcommerce-manager' ),
-			'adjustment' => __( 'Ajustement', 'localcommerce-manager' ),
-			'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
+			'opening'       => __( 'Stock initial', 'localcommerce-manager' ),
+			'stock_in'      => __( 'Entrée', 'localcommerce-manager' ),
+			'stock_out'     => __( 'Sortie', 'localcommerce-manager' ),
+			'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
+			'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+			'adjustment'    => __( 'Ajustement', 'localcommerce-manager' ),
+			'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 		);
 		$author_id = absint( get_post_meta( $movement->ID, '_lc_stock_movement_author', true ) );
 		$author    = $author_id ? get_userdata( $author_id ) : false;
@@ -820,11 +850,13 @@ final class LocalCommerce_Stock {
 						$product    = get_post( $product_id );
 						$type       = get_post_meta( $movement->ID, '_lc_stock_movement_type', true );
 						$types      = array(
-							'opening'    => __( 'Stock initial', 'localcommerce-manager' ),
-							'stock_in'   => __( 'Entrée', 'localcommerce-manager' ),
-							'stock_out'  => __( 'Sortie', 'localcommerce-manager' ),
-							'adjustment' => __( 'Ajustement', 'localcommerce-manager' ),
-							'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
+							'opening'       => __( 'Stock initial', 'localcommerce-manager' ),
+							'stock_in'      => __( 'Entrée', 'localcommerce-manager' ),
+							'stock_out'     => __( 'Sortie', 'localcommerce-manager' ),
+							'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
+							'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+							'adjustment'    => __( 'Ajustement', 'localcommerce-manager' ),
+							'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 						);
 						$delta      = (int) get_post_meta( $movement->ID, '_lc_stock_movement_delta', true );
 						$before     = absint( get_post_meta( $movement->ID, '_lc_stock_movement_before', true ) );
