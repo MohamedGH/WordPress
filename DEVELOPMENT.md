@@ -63,7 +63,17 @@ Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon com
 
 Dans **Mon commerce > Stock**, active le suivi produit par produit en saisissant un stock initial. Tu peux ensuite enregistrer une réception, une sortie, un inventaire correctif ou une modification de seuil. Chaque action crée un mouvement privé avec l’auteur, la date, le stock avant/après et un commentaire. Les sorties supérieures au stock disponible sont refusées. **Exporter les mouvements CSV** télécharge l’historique complet. Les anciens produits restent non suivis tant que leur stock initial n’a pas été renseigné.
 
-Ce stock est volontairement indépendant du catalogue public : il n’est pas affiché aux visiteurs. Lorsqu’une perte est déclarée, tu peux la lier à un produit du catalogue : si le suivi de ce produit est activé et que la quantité suffit, le mouvement de perte diminue automatiquement le stock. Si le stock est non suivi ou insuffisant, la perte reste enregistrée et l’écran indique que le stock n’a pas été modifié. Annuler une déclaration liée réintègre la quantité par un mouvement inverse ; la déclaration initiale reste dans l’historique avec son statut annulé. Les réservations, ventes et commandes WooCommerce ne décrémentent pas automatiquement le stock.
+Ce stock est volontairement indépendant du catalogue public : il n’est pas affiché aux visiteurs. Lorsqu’une perte est déclarée, tu peux la lier à un produit du catalogue : si le suivi de ce produit est activé et que la quantité suffit, le mouvement de perte diminue automatiquement le stock. Si le stock est non suivi ou insuffisant, la perte reste enregistrée et l’écran indique que le stock n’a pas été modifié. Annuler une déclaration liée réintègre la quantité par un mouvement inverse ; la déclaration initiale reste dans l’historique avec son statut annulé. Les ventes manuelles et les réservations confirmées sont synchronisées avec le stock. Les commandes WooCommerce restent indépendantes.
+
+## Enregistrer les ventes
+
+Dans **Mon commerce > Ventes**, sélectionne un produit, la quantité, le prix unitaire réellement encaissé, la date et le mode de règlement déclaré. Le journal calcule le chiffre d’affaires déclaré par période et propose un export CSV. Si le stock du produit est suivi, la vente crée un mouvement de sortie. Si le stock est insuffisant, la vente est conservée mais aucun mouvement n’est appliqué et un avertissement est affiché. Annuler une vente réintègre le stock si la sortie avait été appliquée ; la vente annulée reste dans l’historique mais est exclue des indicateurs et exports.
+
+Ce journal est une saisie manuelle : il ne traite pas le paiement, n’émet pas de ticket, ne gère pas les remboursements et ne remplace pas un logiciel de caisse ou une comptabilité.
+
+## Réservations et stock
+
+Une demande publique n’engage aucune quantité tant que le commerçant ne l’a pas confirmée. Au passage au statut **Confirmée**, LocalCommerce retire une seule fois la quantité du produit lié si son stock est suivi. Si la quantité est insuffisante, la confirmation est bloquée. Refuser ensuite une réservation confirmée réintègre le stock par un mouvement inverse. Les demandes sans produit lié ou dont le stock n’est pas suivi peuvent toujours être confirmées, mais aucun mouvement n’est appliqué. Le statut **Terminée** conserve la sortie de stock.
 
 ## Suivi et export des pertes
 
