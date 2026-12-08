@@ -290,6 +290,116 @@ final class LocalCommerce_Stock {
 	 */
 	public function apply_stock_operation( $product_id, $mode, $quantity_raw, $threshold_raw, $reason = '' ) {
 		$product_id = absint( $product_id );
+		$product = get_post( $product_id );
+
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
+			return new WP_Error( 'stock_forbidden', __( 'Vous ne pouvez pas modifier le stock de ce produit.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_product_stock_lock( $product_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'stock_busy', __( 'Une autre opération modifie actuellement le stock de ce produit. Réessayez dans quelques instants.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			return $this->apply_stock_operation_locked( $product_id, $mode, $quantity_raw, $threshold_raw, $reason );
+		} finally {
+			$this->release_product_stock_lock( $lock );
+		}
+	}
+
+	/**
+	 * Acquiert un verrou atomique pour toutes les opérations d'un produit.
+	 *
+	 * add_option() s'appuie sur l'unicité de option_name dans wp_options. Un
+	 * verrou périmé est supprimé par comparaison de sa valeur exacte afin de
+	 * ne jamais effacer le verrou qu'une autre requête vient de renouveler.
+	 *
+	 * @param int $product_id Identifiant du produit.
+	 * @return array|false
+	 */
+	private function acquire_product_stock_lock( $product_id ) {
+		global $wpdb;
+
+		$option_name = '_lc_stock_operation_lock_' . absint( $product_id );
+		$lock_value  = time() . '|' . wp_generate_uuid4();
+
+		if ( add_option( $option_name, $lock_value, '', false ) ) {
+			return array(
+				'option_name' => $option_name,
+				'lock_value'  => $lock_value,
+			);
+		}
+
+		$existing_value = get_option( $option_name, false );
+		if ( is_string( $existing_value ) ) {
+			$parts      = explode( '|', $existing_value, 2 );
+			$created_at = isset( $parts[0] ) && ctype_digit( $parts[0] ) ? (int) $parts[0] : 0;
+
+			if ( 0 >= $created_at || time() - $created_at >= 180 ) {
+				$deleted = $wpdb->delete(
+					$wpdb->options,
+					array(
+						'option_name'  => $option_name,
+						'option_value' => $existing_value,
+					),
+					array( '%s', '%s' )
+				);
+
+				if ( 1 === (int) $deleted ) {
+					wp_cache_delete( $option_name, 'options' );
+					if ( add_option( $option_name, $lock_value, '', false ) ) {
+						return array(
+							'option_name' => $option_name,
+							'lock_value'  => $lock_value,
+						);
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Libère uniquement le verrou détenu par cette requête.
+	 *
+	 * @param array $lock Verrou acquis.
+	 * @return void
+	 */
+	private function release_product_stock_lock( $lock ) {
+		global $wpdb;
+
+		if ( empty( $lock['option_name'] ) || empty( $lock['lock_value'] ) ) {
+			return;
+		}
+
+		$deleted = $wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $lock['option_name'],
+				'option_value' => $lock['lock_value'],
+			),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 === (int) $deleted ) {
+			wp_cache_delete( $lock['option_name'], 'options' );
+		}
+	}
+
+	/**
+	 * Exécute une opération après acquisition du verrou produit.
+	 *
+	 * @param int    $product_id Identifiant du produit.
+	 * @param string $mode       Type d'opération.
+	 * @param mixed  $quantity_raw Quantité brute.
+	 * @param mixed  $threshold_raw Seuil d'alerte.
+	 * @param string $reason Motif.
+	 * @return array|WP_Error
+	 */
+	private function apply_stock_operation_locked( $product_id, $mode, $quantity_raw, $threshold_raw, $reason = '' ) {
+		$product_id = absint( $product_id );
 		$product    = get_post( $product_id );
 
 		if ( ! current_user_can( 'manage_localcommerce' ) || ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
