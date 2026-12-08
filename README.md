@@ -38,6 +38,12 @@ wp-content/
 - PHP 8.1 ou supérieur.
 - WooCommerce facultatif uniquement pour les fonctions de boutique en ligne (panier, commandes, paiement). Le catalogue de présentation LocalCommerce est natif et ne nécessite pas WooCommerce.
 
+## Installation et distribution
+
+Le workflow **Packages d’installation** construit trois archives à chaque push sur `main` : le plugin installable, le thème installable et un paquet complet contenant les deux sous `wp-content/`. Les archives sont publiées comme artefacts GitHub Actions. Un tag Git `v*` déclenche en plus une Release GitHub avec ces trois archives.
+
+Pour installer les archives séparément depuis l’administration WordPress : **Extensions > Ajouter une extension > Téléverser une extension** pour le ZIP du plugin, puis **Apparence > Thèmes > Ajouter un thème > Téléverser un thème** pour le ZIP du thème. Le paquet complet est destiné à une installation par copie des répertoires `wp-content/`.
+
 ## Installation locale
 
 Le dépôt contient un fichier `.wp-env.json` pour démarrer un WordPress prêt à tester avec le plugin et le thème montés automatiquement. Voir [DEVELOPMENT.md](DEVELOPMENT.md) pour les commandes.

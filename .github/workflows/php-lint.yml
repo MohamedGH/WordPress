@@ -57,6 +57,12 @@ jobs:
             node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$file"
           done
 
+      - name: Vérifier la syntaxe des workflows GitHub Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").each { |file| YAML.parse_file(file); puts "YAML valide: #{file}" }'
+
   wordpress-smoke:
     name: Tester plugin et thème dans WordPress
     runs-on: ubuntu-latest
