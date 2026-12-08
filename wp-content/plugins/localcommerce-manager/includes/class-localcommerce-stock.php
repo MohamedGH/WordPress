@@ -44,6 +44,7 @@ final class LocalCommerce_Stock {
 		add_action( 'init', array( $this, 'register_product_meta' ), 20 );
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 40 );
 		add_action( 'admin_post_lc_update_stock', array( $this, 'handle_stock_update' ) );
+		add_action( 'admin_post_lc_export_stock_movements_csv', array( $this, 'export_stock_movements_csv' ) );
 	}
 
 	/**
@@ -133,14 +134,13 @@ final class LocalCommerce_Stock {
 	 * @return void
 	 */
 	public function register_admin_menu() {
-		add_menu_page(
+		add_submenu_page(
+			'localcommerce-manager',
 			__( 'Stock et mouvements', 'localcommerce-manager' ),
 			__( 'Stock', 'localcommerce-manager' ),
 			'manage_localcommerce',
 			'localcommerce-stock',
-			array( $this, 'render_admin_page' ),
-			'dashicons-archive',
-			57
+			array( $this, 'render_admin_page' )
 		);
 	}
 
@@ -200,7 +200,7 @@ final class LocalCommerce_Stock {
 	 * @param string $reason Motif.
 	 * @return int|false
 	 */
-	private function create_stock_movement( $product_id, $type, $quantity, $delta, $before, $after, $reason ) {
+	private function create_stock_movement( $product_id, $type, $quantity, $delta, $before, $after, $reason, $threshold_before = 0, $threshold_after = 0 ) {
 		$product = get_post( $product_id );
 		if ( ! $product || 'lc_product' !== $product->post_type ) {
 			return false;
@@ -211,6 +211,7 @@ final class LocalCommerce_Stock {
 			'stock_in'   => __( 'Entrée de stock', 'localcommerce-manager' ),
 			'stock_out'  => __( 'Sortie de stock', 'localcommerce-manager' ),
 			'adjustment' => __( 'Ajustement de stock', 'localcommerce-manager' ),
+			'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
 		);
 
 		$movement_id = wp_insert_post(
@@ -238,6 +239,8 @@ final class LocalCommerce_Stock {
 		update_post_meta( $movement_id, '_lc_stock_movement_delta', (int) $delta );
 		update_post_meta( $movement_id, '_lc_stock_movement_before', absint( $before ) );
 		update_post_meta( $movement_id, '_lc_stock_movement_after', absint( $after ) );
+		update_post_meta( $movement_id, '_lc_stock_movement_threshold_before', absint( $threshold_before ) );
+		update_post_meta( $movement_id, '_lc_stock_movement_threshold_after', absint( $threshold_after ) );
 		update_post_meta( $movement_id, '_lc_stock_movement_reason', sanitize_textarea_field( $reason ) );
 		update_post_meta( $movement_id, '_lc_stock_movement_date', current_time( 'mysql' ) );
 		update_post_meta( $movement_id, '_lc_stock_movement_author', get_current_user_id() );
@@ -264,6 +267,148 @@ final class LocalCommerce_Stock {
 
 		$number = (int) $value;
 		return $number <= $max ? $number : false;
+	}
+
+
+	/**
+	 * Applique une opération de stock et enregistre son historique.
+	 *
+	 * Cette méthode ne redirige pas : elle peut être testée indépendamment du formulaire.
+	 *
+	 * @param int    $product_id Identifiant du produit.
+	 * @param string $mode       enable, stock_in, stock_out, adjustment ou threshold.
+	 * @param mixed  $quantity_raw Quantité brute ou nouveau stock.
+	 * @param mixed  $threshold_raw Seuil d'alerte.
+	 * @param string $reason Motif du mouvement.
+	 * @return array|WP_Error
+	 */
+	public function apply_stock_operation( $product_id, $mode, $quantity_raw, $threshold_raw, $reason = '' ) {
+		$product_id = absint( $product_id );
+		$product    = get_post( $product_id );
+
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
+			return new WP_Error( 'stock_forbidden', __( 'Vous ne pouvez pas modifier le stock de ce produit.', 'localcommerce-manager' ) );
+		}
+
+		$mode      = sanitize_key( $mode );
+		$threshold = $this->parse_non_negative_integer( $threshold_raw, 100000 );
+
+		if ( false === $threshold ) {
+			return new WP_Error( 'stock_invalid_threshold', __( 'Le seuil d’alerte est invalide.', 'localcommerce-manager' ) );
+		}
+
+		$tracked         = (bool) get_post_meta( $product_id, '_lc_stock_tracked', true );
+		$before          = absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) );
+		$threshold_before = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+		$after           = $before;
+		$delta           = 0;
+		$movement_type   = '';
+		$movement_quantity = 0;
+
+		if ( 'threshold' !== $mode ) {
+			$quantity = $this->parse_non_negative_integer( $quantity_raw );
+			if ( false === $quantity ) {
+				return new WP_Error( 'stock_invalid_quantity', __( 'La quantité indiquée est invalide.', 'localcommerce-manager' ) );
+			}
+		} else {
+			$quantity = 0;
+		}
+
+		if ( ! $tracked ) {
+			if ( 'enable' !== $mode ) {
+				return new WP_Error( 'stock_not_tracked', __( 'Activez le suivi avant d’enregistrer un mouvement.', 'localcommerce-manager' ) );
+			}
+
+			$after            = $quantity;
+			$delta            = $after;
+			$movement_quantity = $after;
+			$movement_type    = 'opening';
+		} else {
+			switch ( $mode ) {
+				case 'stock_in':
+					if ( 0 >= $quantity ) {
+						return new WP_Error( 'stock_invalid_quantity', __( 'Une entrée doit être supérieure à zéro.', 'localcommerce-manager' ) );
+					}
+					$after = $before + $quantity;
+					if ( 1000000 < $after ) {
+						return new WP_Error( 'stock_overflow', __( 'Le stock ne peut pas dépasser 1 000 000 unités.', 'localcommerce-manager' ) );
+					}
+					$delta             = $quantity;
+					$movement_quantity = $quantity;
+					$movement_type     = 'stock_in';
+					break;
+
+				case 'stock_out':
+					if ( 0 >= $quantity ) {
+						return new WP_Error( 'stock_invalid_quantity', __( 'Une sortie doit être supérieure à zéro.', 'localcommerce-manager' ) );
+					}
+					if ( $quantity > $before ) {
+						return new WP_Error( 'stock_shortage', __( 'La sortie demandée dépasse le stock disponible.', 'localcommerce-manager' ) );
+					}
+					$after             = $before - $quantity;
+					$delta             = -$quantity;
+					$movement_quantity = $quantity;
+					$movement_type     = 'stock_out';
+					break;
+
+				case 'adjustment':
+					$after             = $quantity;
+					$delta             = $after - $before;
+					$movement_quantity = abs( $delta );
+					$movement_type     = 'adjustment';
+					break;
+
+				case 'threshold':
+					$movement_type = 'threshold';
+					$reason = '' === trim( $reason )
+						? sprintf(
+							/* translators: 1: old threshold, 2: new threshold. */
+							__( 'Seuil d’alerte modifié : %1$s → %2$s.', 'localcommerce-manager' ),
+							number_format_i18n( $threshold_before ),
+							number_format_i18n( $threshold )
+						)
+						: $reason;
+					break;
+
+				default:
+					return new WP_Error( 'stock_invalid_operation', __( 'Type de mouvement inconnu.', 'localcommerce-manager' ) );
+			}
+		}
+
+		$reason = is_string( $reason ) ? sanitize_textarea_field( $reason ) : '';
+		$reason = function_exists( 'mb_substr' ) ? mb_substr( $reason, 0, 500 ) : substr( $reason, 0, 500 );
+
+		$movement_id = $this->create_stock_movement(
+			$product_id,
+			$movement_type,
+			$movement_quantity,
+			$delta,
+			$before,
+			$after,
+			$reason,
+			$threshold_before,
+			$threshold
+		);
+
+		if ( false === $movement_id ) {
+			return new WP_Error( 'stock_movement_failed', __( 'Le mouvement n’a pas pu être enregistré.', 'localcommerce-manager' ) );
+		}
+
+		if ( 'threshold' !== $mode ) {
+			update_post_meta( $product_id, '_lc_stock_tracked', true );
+			update_post_meta( $product_id, '_lc_stock_quantity', $after );
+		}
+
+		update_post_meta( $product_id, '_lc_stock_alert_threshold', $threshold );
+		update_post_meta( $product_id, '_lc_stock_updated_at', current_time( 'mysql' ) );
+
+		return array(
+			'movement_id' => absint( $movement_id ),
+			'quantity'    => absint( $after ),
+			'threshold'   => absint( $threshold ),
+			'type'        => $movement_type,
+			'delta'       => (int) $delta,
+		);
 	}
 
 	/**
@@ -298,11 +443,6 @@ final class LocalCommerce_Stock {
 			: 0;
 		check_admin_referer( 'lc_update_stock_' . $product_id );
 
-		$product = get_post( $product_id );
-		if ( ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
-			wp_die( esc_html__( 'Produit introuvable ou non autorisé.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
-		}
-
 		$mode = isset( $_POST['stock_mode'] ) && is_string( $_POST['stock_mode'] )
 			? sanitize_key( wp_unslash( $_POST['stock_mode'] ) )
 			: '';
@@ -315,81 +455,160 @@ final class LocalCommerce_Stock {
 		$reason = isset( $_POST['reason'] ) && is_string( $_POST['reason'] )
 			? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) )
 			: '';
-		$reason = function_exists( 'mb_substr' ) ? mb_substr( $reason, 0, 500 ) : substr( $reason, 0, 500 );
 
-		$quantity  = $this->parse_non_negative_integer( $quantity_raw );
-		$threshold = $this->parse_non_negative_integer( $threshold_raw, 100000 );
+		$result = $this->apply_stock_operation( $product_id, $mode, $quantity_raw, $threshold_raw, $reason );
 
-		if ( false === $threshold ) {
-			$this->redirect_stock_page( 'invalid' );
+		if ( is_wp_error( $result ) ) {
+			$status = in_array(
+				$result->get_error_code(),
+				array( 'stock_invalid_threshold', 'stock_invalid_quantity', 'stock_not_tracked', 'stock_overflow', 'stock_shortage', 'stock_invalid_operation' ),
+				true
+			) ? 'invalid' : 'error';
+			$this->redirect_stock_page( $status );
 		}
-
-		$tracked = (bool) get_post_meta( $product_id, '_lc_stock_tracked', true );
-		$before  = absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) );
-		$after   = $before;
-		$delta   = 0;
-		$movement_type = '';
-
-		if ( ! $tracked ) {
-			if ( 'enable' !== $mode || false === $quantity ) {
-				$this->redirect_stock_page( 'invalid' );
-			}
-
-			$after        = $quantity;
-			$delta        = $after;
-			$movement_type = 'opening';
-		} else {
-			if ( false === $quantity ) {
-				$this->redirect_stock_page( 'invalid' );
-			}
-
-			switch ( $mode ) {
-				case 'stock_in':
-					if ( 0 >= $quantity ) {
-						$this->redirect_stock_page( 'invalid' );
-					}
-					$after         = $before + $quantity;
-					$delta         = $quantity;
-					$movement_type = 'stock_in';
-					break;
-
-				case 'stock_out':
-					if ( 0 >= $quantity || $quantity > $before ) {
-						$this->redirect_stock_page( 'invalid' );
-					}
-					$after         = $before - $quantity;
-					$delta         = -$quantity;
-					$movement_type = 'stock_out';
-					break;
-
-				case 'adjustment':
-					$after         = $quantity;
-					$delta         = $after - $before;
-					$movement_type = 'adjustment';
-					break;
-
-				case 'threshold':
-					update_post_meta( $product_id, '_lc_stock_alert_threshold', $threshold );
-					update_post_meta( $product_id, '_lc_stock_updated_at', current_time( 'mysql' ) );
-					$this->redirect_stock_page( 'updated' );
-					break;
-
-				default:
-					$this->redirect_stock_page( 'invalid' );
-			}
-		}
-
-		$movement_id = $this->create_stock_movement( $product_id, $movement_type, abs( $delta ), $delta, $before, $after, $reason );
-		if ( false === $movement_id ) {
-			$this->redirect_stock_page( 'error' );
-		}
-
-		update_post_meta( $product_id, '_lc_stock_tracked', true );
-		update_post_meta( $product_id, '_lc_stock_quantity', $after );
-		update_post_meta( $product_id, '_lc_stock_alert_threshold', $threshold );
-		update_post_meta( $product_id, '_lc_stock_updated_at', current_time( 'mysql' ) );
 
 		$this->redirect_stock_page( 'updated' );
+	}
+
+
+
+	/**
+	 * Neutralise les cellules pouvant être interprétées comme des formules.
+	 *
+	 * @param mixed $value Valeur brute.
+	 * @return string
+	 */
+	private function sanitize_stock_csv_cell( $value ) {
+		if ( ! is_scalar( $value ) && null !== $value ) {
+			return '';
+		}
+
+		$value = (string) $value;
+		if ( preg_match( '/^[\x00-\x20]*[=+\-@]/u', $value ) ) {
+			$value = "'" . $value;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Construit une ligne CSV pour un mouvement de stock.
+	 *
+	 * @param WP_Post $movement Mouvement privé.
+	 * @return array
+	 */
+	private function get_stock_export_row( $movement ) {
+		if ( ! $movement instanceof WP_Post || 'lc_stock_movement' !== $movement->post_type ) {
+			return array();
+		}
+
+		$product_id = absint( get_post_meta( $movement->ID, '_lc_stock_movement_product_id', true ) );
+		$product    = get_post( $product_id );
+		$type       = get_post_meta( $movement->ID, '_lc_stock_movement_type', true );
+		$types      = array(
+			'opening'    => __( 'Stock initial', 'localcommerce-manager' ),
+			'stock_in'   => __( 'Entrée', 'localcommerce-manager' ),
+			'stock_out'  => __( 'Sortie', 'localcommerce-manager' ),
+			'adjustment' => __( 'Ajustement', 'localcommerce-manager' ),
+			'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
+		);
+		$author_id = absint( get_post_meta( $movement->ID, '_lc_stock_movement_author', true ) );
+		$author    = $author_id ? get_userdata( $author_id ) : false;
+		$date      = get_post_meta( $movement->ID, '_lc_stock_movement_date', true );
+
+		$row = array(
+			absint( $movement->ID ),
+			is_string( $date ) && '' !== $date ? $date : $movement->post_date,
+			$product ? get_the_title( $product ) : __( 'Produit supprimé', 'localcommerce-manager' ),
+			isset( $types[ $type ] ) ? $types[ $type ] : $type,
+			absint( get_post_meta( $movement->ID, '_lc_stock_movement_quantity', true ) ),
+			(int) get_post_meta( $movement->ID, '_lc_stock_movement_delta', true ),
+			absint( get_post_meta( $movement->ID, '_lc_stock_movement_before', true ) ),
+			absint( get_post_meta( $movement->ID, '_lc_stock_movement_after', true ) ),
+			absint( get_post_meta( $movement->ID, '_lc_stock_movement_threshold_before', true ) ),
+			absint( get_post_meta( $movement->ID, '_lc_stock_movement_threshold_after', true ) ),
+			get_post_meta( $movement->ID, '_lc_stock_movement_reason', true ),
+			$author ? $author->display_name : '',
+		);
+
+		return array_map( array( $this, 'sanitize_stock_csv_cell' ), $row );
+	}
+
+	/**
+	 * Exporte l'historique complet des mouvements au format CSV UTF-8.
+	 *
+	 * @return void
+	 */
+	public function export_stock_movements_csv() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas exporter les mouvements de stock.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'lc_export_stock_movements' );
+
+		if ( headers_sent() ) {
+			wp_die( esc_html__( 'Le téléchargement CSV ne peut pas commencer car des données ont déjà été envoyées.', 'localcommerce-manager' ) );
+		}
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="localcommerce-mouvements-stock-' . current_datetime()->format( 'Y-m-d-His' ) . '.csv"' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		$output = fopen( 'php://output', 'w' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Impossible de générer le fichier CSV.', 'localcommerce-manager' ) );
+		}
+
+		fwrite( $output, "\xEF\xBB\xBF" );
+		fputcsv(
+			$output,
+			array(
+				'ID',
+				'Date',
+				'Produit',
+				'Mouvement',
+				'Quantité',
+				'Variation',
+				'Stock avant',
+				'Stock après',
+				'Seuil avant',
+				'Seuil après',
+				'Motif',
+				'Auteur',
+			),
+			';',
+			'"',
+			''
+		);
+
+		$offset = 0;
+		do {
+			$movements = get_posts(
+				array(
+					'post_type'              => 'lc_stock_movement',
+					'post_status'            => 'private',
+					'posts_per_page'         => 200,
+					'offset'                 => $offset,
+					'orderby'                => 'ID',
+					'order'                  => 'ASC',
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => false,
+				)
+			);
+
+			foreach ( $movements as $movement ) {
+				$row = $this->get_stock_export_row( $movement );
+				if ( $row ) {
+					fputcsv( $output, $row, ';', '"', '' );
+				}
+			}
+
+			$offset += count( $movements );
+		} while ( 200 === count( $movements ) );
+
+		fclose( $output );
+		exit;
 	}
 
 	/**
@@ -440,7 +659,16 @@ final class LocalCommerce_Stock {
 
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Stock et mouvements', 'localcommerce-manager' ); ?></h1>
+			<div class="lc-stock-page-header">
+				<h1><?php esc_html_e( 'Stock et mouvements', 'localcommerce-manager' ); ?></h1>
+				<?php
+				$stock_export_url = wp_nonce_url(
+					admin_url( 'admin-post.php?action=lc_export_stock_movements_csv' ),
+					'lc_export_stock_movements'
+				);
+				?>
+				<a class="button" href="<?php echo esc_url( $stock_export_url ); ?>"><?php esc_html_e( 'Exporter les mouvements CSV', 'localcommerce-manager' ); ?></a>
+			</div>
 
 			<?php if ( isset( $_GET['stock_status'] ) && 'updated' === sanitize_key( wp_unslash( $_GET['stock_status'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le stock a été mis à jour et le mouvement enregistré.', 'localcommerce-manager' ); ?></p></div>
@@ -577,13 +805,14 @@ final class LocalCommerce_Stock {
 						<th><?php esc_html_e( 'Mouvement', 'localcommerce-manager' ); ?></th>
 						<th><?php esc_html_e( 'Variation', 'localcommerce-manager' ); ?></th>
 						<th><?php esc_html_e( 'Avant → après', 'localcommerce-manager' ); ?></th>
+						<th><?php esc_html_e( 'Seuil', 'localcommerce-manager' ); ?></th>
 						<th><?php esc_html_e( 'Auteur', 'localcommerce-manager' ); ?></th>
 						<th><?php esc_html_e( 'Commentaire', 'localcommerce-manager' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if ( ! $movements ) : ?>
-						<tr><td colspan="7"><?php esc_html_e( 'Aucun mouvement enregistré.', 'localcommerce-manager' ); ?></td></tr>
+						<tr><td colspan="8"><?php esc_html_e( 'Aucun mouvement enregistré.', 'localcommerce-manager' ); ?></td></tr>
 					<?php endif; ?>
 					<?php foreach ( $movements as $movement ) : ?>
 						<?php
@@ -595,10 +824,13 @@ final class LocalCommerce_Stock {
 							'stock_in'   => __( 'Entrée', 'localcommerce-manager' ),
 							'stock_out'  => __( 'Sortie', 'localcommerce-manager' ),
 							'adjustment' => __( 'Ajustement', 'localcommerce-manager' ),
+							'threshold'  => __( 'Modification du seuil', 'localcommerce-manager' ),
 						);
 						$delta      = (int) get_post_meta( $movement->ID, '_lc_stock_movement_delta', true );
 						$before     = absint( get_post_meta( $movement->ID, '_lc_stock_movement_before', true ) );
 						$after      = absint( get_post_meta( $movement->ID, '_lc_stock_movement_after', true ) );
+						$threshold_before = absint( get_post_meta( $movement->ID, '_lc_stock_movement_threshold_before', true ) );
+						$threshold_after = absint( get_post_meta( $movement->ID, '_lc_stock_movement_threshold_after', true ) );
 						$author_id  = absint( get_post_meta( $movement->ID, '_lc_stock_movement_author', true ) );
 						$author     = $author_id ? get_userdata( $author_id ) : false;
 						$date       = get_post_meta( $movement->ID, '_lc_stock_movement_date', true );
@@ -609,6 +841,7 @@ final class LocalCommerce_Stock {
 							<td><?php echo esc_html( isset( $types[ $type ] ) ? $types[ $type ] : $type ); ?></td>
 							<td><?php echo esc_html( 0 < $delta ? '+' . number_format_i18n( $delta ) : number_format_i18n( $delta ) ); ?></td>
 							<td><?php echo esc_html( number_format_i18n( $before ) . ' → ' . number_format_i18n( $after ) ); ?></td>
+							<td><?php echo 'threshold' === $type ? esc_html( number_format_i18n( $threshold_before ) . ' → ' . number_format_i18n( $threshold_after ) ) : '—'; ?></td>
 							<td><?php echo $author ? esc_html( $author->display_name ) : '—'; ?></td>
 							<td><?php echo esc_html( (string) get_post_meta( $movement->ID, '_lc_stock_movement_reason', true ) ); ?></td>
 						</tr>
@@ -618,4 +851,26 @@ final class LocalCommerce_Stock {
 		</div>
 		<?php
 	}
+}
+
+
+/* Stock page layout and alert history. */
+.lc-stock-page-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 12px 0 18px;
+}
+
+.lc-stock-page-header h1 {
+	margin: 0;
+}
+
+.lc-stock-summary__number {
+	margin: 8px 0 0;
+	font-size: 1.8rem;
+	font-weight: 700;
+	line-height: 1.2;
 }

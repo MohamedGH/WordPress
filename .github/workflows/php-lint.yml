@@ -129,7 +129,7 @@ jobs:
             fwrite(STDERR, "Le rôle Commerçant n’a pas été installé." . PHP_EOL);
             exit(1);
           }
-          if (!$merchant->has_cap("read_private_lc_inquiries") || !$merchant->has_cap("delete_lc_inquiry")) {
+          if (!$merchant->has_cap("read_private_lc_inquiries") || !$merchant->has_cap("delete_lc_inquiry") || !$merchant->has_cap("manage_localcommerce")) {
             fwrite(STDERR, "Les droits de consultation des demandes clients sont absents." . PHP_EOL);
             exit(1);
           }
@@ -141,8 +141,12 @@ jobs:
           }
 
           $stock_manager = LocalCommerce_Stock::instance();
-          if (!has_action("admin_post_lc_update_stock", array($stock_manager, "handle_stock_update"))) {
-            fwrite(STDERR, "Le gestionnaire des mouvements de stock n'est pas enregistré." . PHP_EOL);
+          if (!has_action("admin_post_lc_update_stock", array($stock_manager, "handle_stock_update")) || !has_action("admin_post_lc_export_stock_movements_csv", array($stock_manager, "export_stock_movements_csv"))) {
+            fwrite(STDERR, "Les actions de gestion ou d'export des mouvements de stock ne sont pas enregistrées." . PHP_EOL);
+            exit(1);
+          }
+          if (!$merchant->has_cap("read_private_lc_stock_movements")) {
+            fwrite(STDERR, "Le rôle Commerçant ne peut pas consulter l'historique privé du stock." . PHP_EOL);
             exit(1);
           }
           if ($stock_manager->get_stock_status(false, 0, 3) !== "untracked" || $stock_manager->get_stock_status(true, 0, 3) !== "out" || $stock_manager->get_stock_status(true, 2, 2) !== "low" || $stock_manager->get_stock_status(true, 5, 2) !== "ok") {
@@ -188,12 +192,63 @@ jobs:
             fwrite(STDERR, "Impossible de créer un produit de test: " . $test_product_id->get_error_message() . PHP_EOL);
             exit(1);
           }
+          wp_set_current_user(1);
           update_post_meta($test_product_id, "_lc_product_price", 4.90);
           update_post_meta($test_product_id, "_lc_attr_origin", "Production locale");
-          update_post_meta($test_product_id, "_lc_stock_tracked", true);
-          update_post_meta($test_product_id, "_lc_stock_quantity", 4);
-          update_post_meta($test_product_id, "_lc_stock_alert_threshold", 2);
           update_post_meta($test_product_id, "_lc_attr_piece", "=HYPERLINK(\"https://example.test\",\"test\")");
+
+          $opening = $stock_manager->apply_stock_operation($test_product_id, "enable", "3", "2", "Stock initial de test");
+          if (is_wp_error($opening) || 3 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "L'activation du suivi et le stock initial ont échoué." . PHP_EOL);
+            exit(1);
+          }
+          $stock_in = $stock_manager->apply_stock_operation($test_product_id, "stock_in", "2", "2", "Réception de test");
+          $stock_out = $stock_manager->apply_stock_operation($test_product_id, "stock_out", "1", "2", "Sortie de test");
+          $adjustment = $stock_manager->apply_stock_operation($test_product_id, "adjustment", "4", "2", "Inventaire physique de test");
+          $threshold = $stock_manager->apply_stock_operation($test_product_id, "threshold", null, "2", "Seuil de test");
+          if (is_wp_error($stock_in) || is_wp_error($stock_out) || is_wp_error($adjustment) || is_wp_error($threshold) || 4 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true) || 2 !== (int) get_post_meta($test_product_id, "_lc_stock_alert_threshold", true)) {
+            fwrite(STDERR, "Les entrées, sorties, ajustements ou seuils de stock ne sont pas correctement enregistrés." . PHP_EOL);
+            exit(1);
+          }
+          $rejected_stock_out = $stock_manager->apply_stock_operation($test_product_id, "stock_out", "5", "2", "Sortie excessive");
+          if (!is_wp_error($rejected_stock_out) || 4 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "Une sortie supérieure au stock a été acceptée ou a modifié la quantité." . PHP_EOL);
+            exit(1);
+          }
+          if ("ok" !== $stock_manager->get_stock_status(true, 4, 2)) {
+            fwrite(STDERR, "L'état de stock après les mouvements est incohérent." . PHP_EOL);
+            exit(1);
+          }
+
+          $stock_movement_ids = get_posts(array(
+            "post_type" => "lc_stock_movement",
+            "post_status" => "private",
+            "posts_per_page" => -1,
+            "fields" => "ids",
+            "meta_query" => array(array(
+              "key" => "_lc_stock_movement_product_id",
+              "value" => $test_product_id
+            ))
+          ));
+          if (5 !== count($stock_movement_ids)) {
+            fwrite(STDERR, "L'historique ne contient pas les cinq opérations de stock attendues." . PHP_EOL);
+            exit(1);
+          }
+          $stock_csv_row_method = new ReflectionMethod("LocalCommerce_Stock", "get_stock_export_row");
+          $stock_csv_row_method->setAccessible(true);
+          $stock_out_movement = null;
+          foreach ($stock_movement_ids as $movement_id) {
+            if ("stock_out" === get_post_meta($movement_id, "_lc_stock_movement_type", true)) {
+              $stock_out_movement = get_post($movement_id);
+              break;
+            }
+          }
+          $stock_csv_row = $stock_csv_row_method->invoke($stock_manager, $stock_out_movement);
+          $stock_csv_json = wp_json_encode($stock_csv_row);
+          if (!$stock_out_movement || strpos($stock_csv_json, "Sortie") === false || strpos($stock_csv_json, "LocalCommerce Smoke Product") === false || strpos($stock_csv_json, "Sortie de test") === false || strpos($stock_csv_json, "'-1") === false) {
+            fwrite(STDERR, "L'export des mouvements ne conserve pas le produit, le type ou la variation de stock." . PHP_EOL);
+            exit(1);
+          }
           $csv_admin = LocalCommerce_Admin::instance();
           if (!has_action("admin_post_lc_export_catalog_csv", array($csv_admin, "export_catalog_csv"))) {
             fwrite(STDERR, "L’export CSV du catalogue n’est pas enregistré." . PHP_EOL);

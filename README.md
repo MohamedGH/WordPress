@@ -61,6 +61,7 @@ Pour une installation manuelle :
 - Intégration aux outils de confidentialité WordPress : export des demandes et de leur historique, puis effacement définitif des demandes associées à une adresse e-mail lorsqu’une demande d’effacement est validée.
 - Gestion des pages via l'éditeur natif Gutenberg : création, modification, publication et mise à la corbeille selon les droits WordPress.
 - Catalogue produits natif : création, modification, catégories, photos, descriptions et prix facultatif, sans WooCommerce ni paiement.
+- Stock interne optionnel par produit : stock initial, entrées, sorties, ajustements, seuils d’alerte, états non suivi/stock bas/rupture, journal des mouvements et export CSV.
 - Exports CSV indépendants du catalogue et des offres, avec les attributs métier, prix, quantités, dates, catégories et liens publics. Les fichiers sont encodés en UTF-8 avec séparateur point-virgule et les cellules à risque de formule sont neutralisées.
 - Fiches et archives publiques dédiées aux produits, avec prix et attributs métier affichés automatiquement.
 - Fiches et archive publiques dédiées aux offres : prix initial et prix proposé, nature de l’offre, disponibilité, quantité et période de validité affichées depuis les métadonnées.
@@ -82,8 +83,8 @@ Un administrateur conserve l'accès complet. La configuration des coordonnées d
 
 ## Limites actuelles
 
-- Le catalogue natif est un catalogue de présentation, pas un système de stock, de caisse, de commandes ou de paiement. WooCommerce peut être ajouté séparément pour les besoins de vente en ligne.
-- Les offres disposent de champs structurés pour les prix, quantités et dates.
+- Le stock LocalCommerce est un suivi interne manuel. Il n'est pas décrémenté automatiquement par les demandes de réservation, les ventes, une caisse ou WooCommerce ; aucune quantité n'est publiée au visiteur. Pour gérer des commandes, un panier et des paiements, WooCommerce reste une intégration facultative qui doit être configurée séparément.
+- Les quantités des offres sont indépendantes du stock interne des produits : elles servent à afficher la disponibilité de l’offre, mais ne synchronisent pas le stock du catalogue.
 - Journal privé des pertes : produit, date, quantité, coût unitaire, motif et recettes récupérées déclarées ; calcul de la valeur au coût d’achat et historique consultable.
 - Export CSV des déclarations de pertes avec date, produit, motif, quantités, coût unitaire, coût total et recettes récupérées. Les filtres de période de l’écran sont également appliqués à l’export.
 - Filtrage des pertes par mois en cours, mois précédent ou année, avec ventilation par motif et par produit.

@@ -59,6 +59,12 @@ Dans **Mon commerce > Mon établissement**, renseigne une description courte et 
 
 Le bloc **Formulaire de contact** enregistre les messages dans le menu **Mon commerce > Demandes clients** et tente d'envoyer une notification à l'adresse e-mail définie dans le profil du commerce (ou à l'adresse administrateur en l'absence de celle-ci). Un champ piège simple filtre les robots basiques. Ce mécanisme ne remplace pas un service anti-spam avancé. Les demandes contiennent des données personnelles : configure une politique de confidentialité et supprime les messages qui ne sont plus nécessaires.
 
+## Gestion du stock interne
+
+Dans **Mon commerce > Stock**, active le suivi produit par produit en saisissant un stock initial. Tu peux ensuite enregistrer une réception, une sortie, un inventaire correctif ou une modification de seuil. Chaque action crée un mouvement privé avec l’auteur, la date, le stock avant/après et un commentaire. Les sorties supérieures au stock disponible sont refusées. **Exporter les mouvements CSV** télécharge l’historique complet. Les anciens produits restent non suivis tant que leur stock initial n’a pas été renseigné.
+
+Ce stock est volontairement indépendant du catalogue public : il n’est pas affiché aux visiteurs et n’est pas décrémenté automatiquement par les réservations, les ventes ou WooCommerce.
+
 ## Suivi et export des pertes
 
 Le journal des pertes calcule les indicateurs sur l’ensemble des déclarations de la période sélectionnée, sans limite arbitraire de 500 lignes. Le bouton **Exporter les pertes CSV** reprend le filtre de période actif (toute la période, mois courant, mois précédent ou année en cours). Le fichier inclut le motif, la quantité, le coût unitaire et total, les recettes récupérées et un lien interne vers la déclaration. L’accès à l’export nécessite la capacité `manage_localcommerce`.
