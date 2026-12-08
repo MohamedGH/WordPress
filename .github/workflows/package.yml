@@ -44,26 +44,29 @@ jobs:
 
           (
             cd dist
-            zip -qr "localcommerce-manager-\${{ steps.versions.outputs.plugin }}.zip" localcommerce-manager
-            zip -qr "localcommerce-theme-\${{ steps.versions.outputs.theme }}.zip" localcommerce-theme
+            zip -qr "localcommerce-manager-${{ steps.versions.outputs.plugin }}.zip" localcommerce-manager
+            zip -qr "localcommerce-theme-${{ steps.versions.outputs.theme }}.zip" localcommerce-theme
           )
           (
             cd dist/site-kit
-            zip -qr "../localcommerce-site-kit-\${{ steps.versions.outputs.plugin }}.zip" wp-content
+            zip -qr "../localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip" wp-content
           )
 
-          unzip -t "dist/localcommerce-manager-\${{ steps.versions.outputs.plugin }}.zip"
-          unzip -t "dist/localcommerce-theme-\${{ steps.versions.outputs.theme }}.zip"
-          unzip -t "dist/localcommerce-site-kit-\${{ steps.versions.outputs.plugin }}.zip"
+          unzip -t "dist/localcommerce-manager-${{ steps.versions.outputs.plugin }}.zip"
+          unzip -t "dist/localcommerce-theme-${{ steps.versions.outputs.theme }}.zip"
+          unzip -t "dist/localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip"
+          test -f "dist/localcommerce-manager-${{ steps.versions.outputs.plugin }}.zip"
+          test -f "dist/localcommerce-theme-${{ steps.versions.outputs.theme }}.zip"
+          test -f "dist/localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip"
 
       - name: Publier les archives comme artefacts
         uses: actions/upload-artifact@v4
         with:
-          name: localcommerce-installers-\${{ steps.versions.outputs.plugin }}
+          name: localcommerce-installers-${{ steps.versions.outputs.plugin }}
           path: |
-            dist/localcommerce-manager-\${{ steps.versions.outputs.plugin }}.zip
-            dist/localcommerce-theme-\${{ steps.versions.outputs.theme }}.zip
-            dist/localcommerce-site-kit-\${{ steps.versions.outputs.plugin }}.zip
+            dist/localcommerce-manager-${{ steps.versions.outputs.plugin }}.zip
+            dist/localcommerce-theme-${{ steps.versions.outputs.theme }}.zip
+            dist/localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -71,9 +74,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: LocalCommerce \${{ github.ref_name }}
+          name: LocalCommerce ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            dist/localcommerce-manager-\${{ steps.versions.outputs.plugin }}.zip
-            dist/localcommerce-theme-\${{ steps.versions.outputs.theme }}.zip
-            dist/localcommerce-site-kit-\${{ steps.versions.outputs.plugin }}.zip
+            dist/localcommerce-manager-${{ steps.versions.outputs.plugin }}.zip
+            dist/localcommerce-theme-${{ steps.versions.outputs.theme }}.zip
+            dist/localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip
