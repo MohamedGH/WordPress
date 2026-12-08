@@ -275,9 +275,8 @@ jobs:
           }
           $reversal_movement = get_post($stock_loss_reversal["movement_id"]);
           $reversal_row = $stock_csv_row_method->invoke($stock_manager, $reversal_movement);
-          $reversal_json = wp_json_encode($reversal_row);
-          if (strpos($reversal_json, "Annulation de perte") === false || strpos($reversal_json, "Annulation de perte de test") === false || strpos($reversal_json, "'+1") === false) {
-            fwrite(STDERR, "L'historique CSV ne conserve pas la trace de l'annulation d'une perte." . PHP_EOL);
+          if (!isset($reversal_row[3], $reversal_row[5], $reversal_row[10]) || "Annulation de perte" !== $reversal_row[3] || "Annulation de perte de test" !== $reversal_row[10] || "1" !== $reversal_row[5]) {
+            fwrite(STDERR, "L'historique CSV ne conserve pas la trace de l'annulation d'une perte: " . wp_json_encode($reversal_row) . PHP_EOL);
             exit(1);
           }
 
