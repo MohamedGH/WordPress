@@ -3,7 +3,7 @@
  * Plugin Name:       LocalCommerce Manager
  * Plugin URI:        https://github.com/MohamedGH/WordPress
  * Description:       Tableau de bord commerçant, contenus métier et blocs Gutenberg pour commerces indépendants.
- * Version:           0.20.0
+ * Version:           0.21.0
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            LocalCommerce
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.20.0' );
+define( 'LOCALCOMMERCE_MANAGER_VERSION', '0.21.0' );
 define( 'LOCALCOMMERCE_MANAGER_FILE', __FILE__ );
 define( 'LOCALCOMMERCE_MANAGER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LOCALCOMMERCE_MANAGER_URL', plugin_dir_url( __FILE__ ) );
@@ -26,6 +26,7 @@ require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-roles.ph
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-admin.php';
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-privacy.php';
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-stock.php';
+require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-sales.php';
 
 /**
  * Démarre les services du plugin.
@@ -41,6 +42,7 @@ function localcommerce_manager_init() {
 	LocalCommerce_Admin::instance()->init();
 	LocalCommerce_Privacy::instance()->init();
 	LocalCommerce_Stock::instance()->init();
+	LocalCommerce_Sales::instance()->init();
 }
 add_action( 'plugins_loaded', 'localcommerce_manager_init' );
 

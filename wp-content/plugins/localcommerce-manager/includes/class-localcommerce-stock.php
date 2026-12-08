@@ -212,6 +212,10 @@ final class LocalCommerce_Stock {
 			'stock_out'     => __( 'Sortie de stock', 'localcommerce-manager' ),
 			'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
 			'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+			'sale' => __( 'Vente enregistrée', 'localcommerce-manager' ),
+			'sale_reversal' => __( 'Annulation de vente', 'localcommerce-manager' ),
+			'reservation' => __( 'Réservation confirmée', 'localcommerce-manager' ),
+			'reservation_reversal' => __( 'Annulation de réservation', 'localcommerce-manager' ),
 			'adjustment'    => __( 'Ajustement de stock', 'localcommerce-manager' ),
 			'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 		);
@@ -354,19 +358,23 @@ final class LocalCommerce_Stock {
 					break;
 
 				case 'loss':
+				case 'sale':
+				case 'reservation':
 					if ( 0 >= $quantity ) {
-						return new WP_Error( 'stock_invalid_quantity', __( 'Une perte doit être supérieure à zéro.', 'localcommerce-manager' ) );
+						return new WP_Error( 'stock_invalid_quantity', __( 'La quantité doit être supérieure à zéro.', 'localcommerce-manager' ) );
 					}
 					if ( $quantity > $before ) {
-						return new WP_Error( 'stock_shortage', __( 'La perte déclarée dépasse le stock disponible.', 'localcommerce-manager' ) );
+						return new WP_Error( 'stock_shortage', __( 'La quantité demandée dépasse le stock disponible.', 'localcommerce-manager' ) );
 					}
 					$after             = $before - $quantity;
 					$delta             = -$quantity;
 					$movement_quantity = $quantity;
-					$movement_type     = 'loss';
+					$movement_type     = $mode;
 					break;
 
 				case 'loss_reversal':
+				case 'sale_reversal':
+				case 'reservation_reversal':
 					if ( 0 >= $quantity ) {
 						return new WP_Error( 'stock_invalid_quantity', __( 'La quantité réintégrée doit être supérieure à zéro.', 'localcommerce-manager' ) );
 					}
@@ -376,7 +384,7 @@ final class LocalCommerce_Stock {
 					}
 					$delta             = $quantity;
 					$movement_quantity = $quantity;
-					$movement_type     = 'loss_reversal';
+					$movement_type     = $mode;
 					break;
 
 				case 'adjustment':
@@ -539,6 +547,10 @@ final class LocalCommerce_Stock {
 			'stock_out'     => __( 'Sortie', 'localcommerce-manager' ),
 			'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
 			'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+			'sale' => __( 'Vente enregistrée', 'localcommerce-manager' ),
+			'sale_reversal' => __( 'Annulation de vente', 'localcommerce-manager' ),
+			'reservation' => __( 'Réservation confirmée', 'localcommerce-manager' ),
+			'reservation_reversal' => __( 'Annulation de réservation', 'localcommerce-manager' ),
 			'adjustment'    => __( 'Ajustement', 'localcommerce-manager' ),
 			'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 		);
@@ -855,6 +867,10 @@ final class LocalCommerce_Stock {
 							'stock_out'     => __( 'Sortie', 'localcommerce-manager' ),
 							'loss'          => __( 'Perte déclarée', 'localcommerce-manager' ),
 							'loss_reversal' => __( 'Annulation de perte', 'localcommerce-manager' ),
+							'sale' => __( 'Vente enregistrée', 'localcommerce-manager' ),
+							'sale_reversal' => __( 'Annulation de vente', 'localcommerce-manager' ),
+							'reservation' => __( 'Réservation confirmée', 'localcommerce-manager' ),
+							'reservation_reversal' => __( 'Annulation de réservation', 'localcommerce-manager' ),
 							'adjustment'    => __( 'Ajustement', 'localcommerce-manager' ),
 							'threshold'     => __( 'Modification du seuil', 'localcommerce-manager' ),
 						);

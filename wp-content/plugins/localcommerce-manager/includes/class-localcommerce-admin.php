@@ -1945,10 +1945,25 @@ final class LocalCommerce_Admin {
 			$status = 'new';
 		}
 
-		update_post_meta( $inquiry_id, '_lc_inquiry_status', $status );
+		$previous_status = get_post_meta( $inquiry_id, '_lc_inquiry_status', true );
+		$stock_sync      = 'not_applicable';
+		$stock_error     = false;
+		if ( $is_reservation && $status !== $previous_status && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
+			$stock_sync  = $this->synchronize_reservation_stock( $inquiry_id, $previous_status, $status );
+			$stock_error = in_array( $stock_sync, array( 'insufficient', 'failed', 'release_failed', 'busy' ), true );
+			if ( $stock_error ) {
+				$status = $previous_status;
+			}
+		}
+		if ( $is_reservation && 'confirmed' === $previous_status && in_array( $status, array( 'new', 'in_progress' ), true ) ) {
+			$status = 'confirmed';
+		}
+		if ( $status !== $previous_status ) {
+			update_post_meta( $inquiry_id, '_lc_inquiry_status', $status );
+		}
 
 		$notification = 'not_applicable';
-		if ( $is_reservation && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
+		if ( $is_reservation && ! $stock_error && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
 			$notification = $this->send_reservation_status_notification( $inquiry_id, $status );
 		}
 
@@ -1958,6 +1973,7 @@ final class LocalCommerce_Admin {
 					'page'         => 'localcommerce-inquiries',
 					'updated'      => '1',
 					'notification' => $notification,
+					'stock_sync'   => $stock_sync,
 				),
 				admin_url( 'admin.php' )
 			)
@@ -1965,6 +1981,104 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
+
+	/**
+	 * Synchronise le stock lors d'une confirmation ou d'un refus de réservation.
+	 * Le stock est débité une seule fois à la confirmation et réintégré sur refus.
+	 *
+	 * @param int    $inquiry_id Identifiant de la demande.
+	 * @param string $from_status Ancien statut.
+	 * @param string $to_status Nouveau statut.
+	 * @return string État de synchronisation.
+	 */
+	public function synchronize_reservation_stock( $inquiry_id, $from_status, $to_status ) {
+		$inquiry_id = absint( $inquiry_id );
+		$inquiry    = get_post( $inquiry_id );
+		if ( ! $inquiry || 'lc_inquiry' !== $inquiry->post_type || 'reservation' !== get_post_meta( $inquiry_id, '_lc_inquiry_type', true ) ) {
+			return 'not_applicable';
+		}
+		if ( 'confirmed' === $to_status && 'confirmed' !== $from_status ) {
+			if ( 'deducted' === get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true ) ) {
+				return 'already_deducted';
+			}
+		} elseif ( 'declined' !== $to_status || 'confirmed' !== $from_status ) {
+			return (string) get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true );
+		}
+
+		$lock_key = '_lc_reservation_stock_sync_lock';
+		$lock_at = absint( get_post_meta( $inquiry_id, $lock_key, true ) );
+		if ( $lock_at && time() - $lock_at < 120 ) {
+			return 'busy';
+		}
+		if ( $lock_at ) {
+			delete_post_meta( $inquiry_id, $lock_key );
+		}
+		if ( ! add_post_meta( $inquiry_id, $lock_key, time(), true ) ) {
+			return 'busy';
+		}
+
+		try {
+			$stock_status = get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true );
+			if ( 'confirmed' === $to_status ) {
+				$product_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
+				$product = $product_id ? get_post( $product_id ) : false;
+				$quantity = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
+				if ( ! $product || 'lc_product' !== $product->post_type ) {
+					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'unlinked' );
+					return 'unlinked';
+				}
+				if ( 0 >= $quantity ) {
+					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'failed' );
+					return 'failed';
+				}
+				$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+				$result = LocalCommerce_Stock::instance()->apply_stock_operation(
+					$product_id,
+					'reservation',
+					(string) $quantity,
+					(string) $threshold,
+					sprintf( __( 'Réservation confirmée #%d', 'localcommerce-manager' ), $inquiry_id )
+				);
+				if ( is_wp_error( $result ) ) {
+					$error = $result->get_error_code();
+					$stock_status = 'stock_not_tracked' === $error ? 'untracked' : ( 'stock_shortage' === $error ? 'insufficient' : 'failed' );
+					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', $stock_status );
+					return $stock_status;
+				}
+				update_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', absint( $result['movement_id'] ) );
+				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'deducted' );
+				return 'deducted';
+			}
+
+			if ( 'deducted' !== $stock_status ) {
+				return (string) $stock_status;
+			}
+			$product_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
+			$movement_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', true ) );
+			$movement = get_post( $movement_id );
+			if ( ! $product_id || ! $movement || 'lc_stock_movement' !== $movement->post_type || 'reservation' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true ) ) {
+				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
+				return 'release_failed';
+			}
+			$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+			$result = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$product_id,
+				'reservation_reversal',
+				(string) absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) ),
+				(string) $threshold,
+				sprintf( __( 'Annulation de la réservation #%d', 'localcommerce-manager' ), $inquiry_id )
+			);
+			if ( is_wp_error( $result ) ) {
+				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
+				return 'release_failed';
+			}
+			update_post_meta( $inquiry_id, '_lc_reservation_stock_reversal_movement_id', absint( $result['movement_id'] ) );
+			update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'released' );
+			return 'released';
+		} finally {
+			delete_post_meta( $inquiry_id, $lock_key );
+		}
+	}
 
 	/**
 	 * Informe le client de la confirmation ou du refus de sa demande de réservation.
@@ -2222,6 +2336,22 @@ final class LocalCommerce_Admin {
 			<?php elseif ( 'failed' === $notification_notice ) : ?>
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le statut a été enregistré, mais WordPress n’a pas pu envoyer l’e-mail. Vérifiez la configuration de messagerie.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
+			<?php $stock_notice = isset( $_GET['stock_sync'] ) && is_string( $_GET['stock_sync'] ) ? sanitize_key( wp_unslash( $_GET['stock_sync'] ) ) : ''; ?>
+			<?php if ( 'insufficient' === $stock_notice ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Réservation non confirmée : le stock disponible est insuffisant. Corrigez le stock ou la quantité demandée avant de réessayer.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'release_failed' === $stock_notice ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le refus n’a pas été enregistré : le stock réservé n’a pas pu être réintégré.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'failed' === $stock_notice || 'busy' === $stock_notice ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le statut n’a pas été modifié car la synchronisation du stock a échoué ou une autre opération est en cours.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'deducted' === $stock_notice ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Réservation confirmée : la quantité demandée a été retirée du stock et historisée.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'released' === $stock_notice ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Réservation refusée : la quantité précédemment réservée a été réintégrée au stock.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'untracked' === $stock_notice ) : ?>
+				<div class="notice notice-info is-dismissible"><p><?php esc_html_e( 'Le statut est enregistré, mais le stock de ce produit n’est pas suivi dans LocalCommerce.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'unlinked' === $stock_notice ) : ?>
+				<div class="notice notice-info is-dismissible"><p><?php esc_html_e( 'Le statut est enregistré sans mouvement de stock : cette demande n’est pas liée à un produit du catalogue.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( isset( $_GET['activity_updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['activity_updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le suivi de la demande a été enregistré.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -2247,12 +2377,21 @@ final class LocalCommerce_Admin {
 								$phone      = get_post_meta( $inquiry->ID, '_lc_inquiry_phone', true );
 								$subject    = get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true );
 								$status     = get_post_meta( $inquiry->ID, '_lc_inquiry_status', true );
-								$status     = in_array( $status, array( 'new', 'in_progress', 'closed' ), true ) ? $status : 'new';
+								$status     = in_array( $status, array( 'new', 'in_progress', 'confirmed', 'declined', 'closed' ), true ) ? $status : 'new';
 				$request_type = get_post_meta( $inquiry->ID, '_lc_inquiry_type', true );
 				$reservation_date = get_post_meta( $inquiry->ID, '_lc_reservation_date', true );
 				$reservation_time = get_post_meta( $inquiry->ID, '_lc_reservation_time', true );
 				$reservation_quantity = absint( get_post_meta( $inquiry->ID, '_lc_reservation_quantity', true ) );
 				$reservation_product = get_post_meta( $inquiry->ID, '_lc_reservation_product_name', true );
+				$reservation_stock_status = get_post_meta( $inquiry->ID, '_lc_reservation_stock_status', true );
+				$reservation_stock_labels = array(
+					'deducted' => __( 'Quantité retirée du stock', 'localcommerce-manager' ),
+					'released' => __( 'Stock réintégré après refus', 'localcommerce-manager' ),
+					'untracked' => __( 'Produit non suivi en stock', 'localcommerce-manager' ),
+					'unlinked' => __( 'Produit non lié au catalogue', 'localcommerce-manager' ),
+					'insufficient' => __( 'Stock insuffisant : confirmation bloquée', 'localcommerce-manager' ),
+					'failed' => __( 'Synchronisation du stock en échec', 'localcommerce-manager' ),
+				);
 				$notes      = get_post_meta( $inquiry->ID, '_lc_inquiry_notes', true );
 				$notes      = is_array( $notes ) ? $notes : array();
 				$follow_up  = get_post_meta( $inquiry->ID, '_lc_inquiry_follow_up', true );
@@ -2305,6 +2444,9 @@ final class LocalCommerce_Admin {
 													</p>
 												<?php endif; ?>
 												<p><?php esc_html_e( 'Quantité :', 'localcommerce-manager' ); ?> <?php echo esc_html( number_format_i18n( $reservation_quantity ) ); ?></p>
+												<?php if ( isset( $reservation_stock_labels[ $reservation_stock_status ] ) ) : ?>
+												<p class="description"><?php echo esc_html( $reservation_stock_labels[ $reservation_stock_status ] ); ?></p>
+												<?php endif; ?>
 											<?php endif; ?>
 											<?php echo esc_html( $subject ); ?></td>
 									<td>
