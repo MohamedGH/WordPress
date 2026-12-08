@@ -265,7 +265,7 @@ jobs:
           $stock_loss_row = $stock_csv_row_method->invoke($stock_manager, $stock_loss_movement);
           $stock_loss_json = wp_json_encode($stock_loss_row);
           if (strpos($stock_loss_json, "Perte déclarée") === false || strpos($stock_loss_json, "Perte de test") === false || strpos($stock_loss_json, "'-1") === false) {
-            fwrite(STDERR, "L'historique CSV n'identifie pas correctement une perte de stock." . PHP_EOL);
+            fwrite(STDERR, "L'historique CSV n'identifie pas correctement une perte de stock: " . $stock_loss_json . PHP_EOL);
             exit(1);
           }
 
