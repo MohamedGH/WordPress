@@ -49,6 +49,13 @@ L'import peut être relancé sans dupliquer les éléments déjà créés. Il ne
 
 Le bouton **Supprimer les contenus de démonstration** retire uniquement les pages, produits, offres et catégories marqués comme créés par cette bibliothèque. Les pages et données ajoutées manuellement sont conservées.
 
+### Présentation commerciale sans administration
+
+Depuis **Mon commerce > Démonstrations**, utilise **Lancer la présentation commerciale** ou ouvre directement `/presentation-localcommerce/`. Le sélecteur plein écran permet d'ouvrir l'une des six vitrines. Les pages sont affichées dans un cadre intégré qui conserve leur catalogue et leur mise en page, mais masque l'en-tête, le pied de page et la barre d'administration WordPress. Les données réelles des pages ne sont pas modifiées.
+
+La barre du présentateur permet de passer au métier précédent ou suivant, de choisir directement un métier, de revenir au sélecteur et d'activer le plein écran du navigateur. Raccourcis : **← / →** pour changer de démonstration, **1 à 6** pour sélectionner un métier et **Échap** pour quitter le plein écran ou revenir au sélecteur. La route de présentation et ses variantes intégrées sont signalées comme non indexables.
+
+
 ## WooCommerce
 
 Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fiches publiques et les attributs métier fonctionnent sans WooCommerce.
