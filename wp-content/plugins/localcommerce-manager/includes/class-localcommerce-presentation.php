@@ -413,7 +413,7 @@ final class LocalCommerce_Presentation {
 						</section>
 
 						<section class="lc-presentation__stage" data-presentation-stage <?php echo $selected ? '' : 'hidden'; ?> aria-label="<?php esc_attr_e( 'Vitrine métier présentée', 'localcommerce-manager' ); ?>">
-							<div class="lc-presentation__stage-loading" aria-hidden="true"><?php esc_html_e( 'Chargement de la vitrine…', 'localcommerce-manager' ); ?></div>
+							<div class="lc-presentation__stage-loading" data-presentation-loading aria-hidden="true"><?php esc_html_e( 'Chargement de la vitrine…', 'localcommerce-manager' ); ?></div>
 							<iframe class="lc-presentation__frame" data-presentation-frame title="<?php esc_attr_e( 'Démonstration LocalCommerce', 'localcommerce-manager' ); ?>" src="<?php echo $selected ? esc_url( $installed[ $selected ]['url'] ) : 'about:blank'; ?>" loading="eager" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 						</section>
 					</div>
@@ -430,6 +430,7 @@ final class LocalCommerce_Presentation {
 					const chooser = root.querySelector('[data-presentation-chooser]');
 					const stage = root.querySelector('[data-presentation-stage]');
 					const frame = root.querySelector('[data-presentation-frame]');
+					const loading = root.querySelector('[data-presentation-loading]');
 					const nav = root.querySelector('[data-presentation-nav]');
 					const previous = root.querySelector('[data-presentation-previous]');
 					const next = root.querySelector('[data-presentation-next]');
@@ -468,8 +469,13 @@ final class LocalCommerce_Presentation {
 						});
 					}
 
+					frame.addEventListener('load', () => {
+						loading.hidden = true;
+					});
+
 					function showChooser(updateUrl) {
 						activeIndex = -1;
+						loading.hidden = true;
 						stage.hidden = true;
 						chooser.hidden = false;
 						nav.hidden = true;
@@ -486,6 +492,7 @@ final class LocalCommerce_Presentation {
 						chooser.hidden = true;
 						stage.hidden = false;
 						nav.hidden = false;
+						loading.hidden = false;
 						frame.src = demo.url;
 						frame.title = 'Vitrine de démonstration — ' + demo.shop_name;
 						if (updateUrl) updateHistory(key);
