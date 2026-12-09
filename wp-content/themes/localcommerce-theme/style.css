@@ -6,7 +6,7 @@ Description: Thème bloc WordPress sobre et flexible pour les commerces indépen
 Requires at least: 6.6
 Tested up to: 6.7
 Requires PHP: 8.1
-Version: 0.4.0
+Version: 0.5.0
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: localcommerce-theme
@@ -373,6 +373,385 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 
 	.localcommerce-product-card:hover {
 		transform: none;
+	}
+}
+
+
+/* Catalogue controls and navigation. */
+.localcommerce-catalogue-toolbar {
+	display: grid;
+	grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(155px, .8fr)) auto;
+	align-items: end;
+	gap: .85rem;
+	margin: 0 0 1.5rem;
+	padding: 1.1rem;
+	border: 1px solid #e4ebe5;
+	border-radius: 18px;
+	background: linear-gradient(135deg, #f8faf8 0%, #f1f6f1 100%);
+}
+
+.localcommerce-catalogue-toolbar__field {
+	display: grid;
+	min-width: 0;
+	gap: .4rem;
+}
+
+.localcommerce-catalogue-toolbar__field label {
+	color: #44544a;
+	font-size: .79rem;
+	font-weight: 750;
+	letter-spacing: .025em;
+}
+
+.localcommerce-catalogue-toolbar__field input,
+.localcommerce-catalogue-toolbar__field select {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 46px;
+	padding: .7rem .85rem;
+	border: 1px solid #d5dfd7;
+	border-radius: 10px;
+	background: #fff;
+	color: #202820;
+	font: inherit;
+	font-size: .93rem;
+}
+
+.localcommerce-catalogue-toolbar__field input:focus,
+.localcommerce-catalogue-toolbar__field select:focus {
+	border-color: #245b4a;
+	outline: 3px solid rgba(36, 91, 74, .14);
+	outline-offset: 1px;
+}
+
+.localcommerce-catalogue-toolbar__actions {
+	display: flex;
+	align-items: center;
+	gap: .65rem;
+}
+
+.localcommerce-catalogue-toolbar__submit,
+.localcommerce-catalogue-toolbar__reset {
+	display: inline-flex;
+	min-height: 46px;
+	align-items: center;
+	justify-content: center;
+	padding: .7rem 1rem;
+	border-radius: 10px;
+	font: inherit;
+	font-size: .9rem;
+	font-weight: 750;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.localcommerce-catalogue-toolbar__submit {
+	border: 1px solid #245b4a;
+	background: #245b4a;
+	color: #fff;
+}
+
+.localcommerce-catalogue-toolbar__submit:hover {
+	transform: translateY(-1px);
+	border-color: #173f33;
+	background: #173f33;
+	color: #fff;
+}
+
+.localcommerce-catalogue-toolbar__reset {
+	border: 1px solid #d5dfd7;
+	background: #fff;
+	color: #43564a;
+}
+
+.localcommerce-catalogue-toolbar__reset:hover {
+	border-color: #9fb6a5;
+	background: #f7faf7;
+	color: #173f33;
+}
+
+.localcommerce-catalogue-toolbar__summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0 0 1rem;
+	color: #68756c;
+	font-size: .88rem;
+}
+
+.localcommerce-catalogue-toolbar__summary strong {
+	color: #263d30;
+	font-weight: 750;
+}
+
+.localcommerce-product-card__categories {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .35rem;
+	margin: -.1rem 0 .1rem;
+}
+
+.localcommerce-product-card__category {
+	display: inline-flex;
+	align-items: center;
+	padding: .25rem .55rem;
+	border: 1px solid #e2ebe3;
+	border-radius: 999px;
+	background: #f4f8f4;
+	color: #486451;
+	font-size: .7rem;
+	font-weight: 750;
+	line-height: 1.2;
+}
+
+.localcommerce-catalogue-pagination {
+	display: flex;
+	justify-content: center;
+	margin: 2rem 0 .5rem;
+}
+
+.localcommerce-catalogue-pagination .page-numbers {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: .45rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.localcommerce-catalogue-pagination .page-numbers a,
+.localcommerce-catalogue-pagination .page-numbers span {
+	display: grid;
+	min-width: 42px;
+	min-height: 42px;
+	place-items: center;
+	padding: .35rem .7rem;
+	border: 1px solid #e0e8e1;
+	border-radius: 10px;
+	background: #fff;
+	color: #315640;
+	font-size: .9rem;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+.localcommerce-catalogue-pagination .page-numbers a:hover,
+.localcommerce-catalogue-pagination .page-numbers .current {
+	border-color: #245b4a;
+	background: #245b4a;
+	color: #fff;
+}
+
+.localcommerce-catalogue-pagination .page-numbers .dots {
+	border-color: transparent;
+	background: transparent;
+	color: #77847a;
+}
+
+.localcommerce-catalogue-no-results {
+	display: grid;
+	justify-items: center;
+	gap: .55rem;
+	margin-top: 1rem;
+	padding: 2.5rem 1.5rem;
+	border: 1px dashed #cbd8ce;
+	border-radius: 18px;
+	background: #f8faf8;
+	text-align: center;
+}
+
+.localcommerce-catalogue-no-results[hidden] {
+	display: none;
+}
+
+.localcommerce-catalogue-no-results h3 {
+	margin: 0;
+	color: #263d30;
+	font-size: 1.1rem;
+}
+
+.localcommerce-catalogue-no-results p {
+	margin: 0;
+	color: #68756c;
+}
+
+.localcommerce-catalogue-toolbar__submit:focus-visible,
+.localcommerce-catalogue-toolbar__reset:focus-visible,
+.localcommerce-catalogue-pagination a:focus-visible {
+	outline: 3px solid #d9a441;
+	outline-offset: 3px;
+}
+
+
+/* Refined single product presentation. */
+.localcommerce-product-single {
+	max-width: 1040px;
+}
+
+.localcommerce-product-single__eyebrow {
+	margin: 0 0 .75rem;
+	color: #627568;
+	font-size: .82rem;
+	font-weight: 750;
+	letter-spacing: .09em;
+	text-transform: uppercase;
+}
+
+.localcommerce-product-single .wp-block-post-title {
+	max-width: 820px;
+	margin-bottom: 1.5rem;
+	color: #1d2d23;
+	font-size: clamp(2rem, 5vw, 3.6rem);
+	font-weight: 780;
+	letter-spacing: -.045em;
+	line-height: 1.08;
+}
+
+.localcommerce-product-single .wp-block-post-featured-image {
+	overflow: hidden;
+	margin: 0 0 2rem;
+	border-radius: 24px;
+	background: #f0f4f0;
+	box-shadow: 0 14px 40px rgba(27, 49, 37, .1);
+}
+
+.localcommerce-product-single .wp-block-post-featured-image img {
+	width: 100%;
+	max-height: 620px;
+	object-fit: cover;
+}
+
+.localcommerce-product-single .wp-block-post-content {
+	max-width: 780px;
+	margin-inline: auto;
+	font-size: 1.05rem;
+	line-height: 1.8;
+}
+
+.localcommerce-product-single .wp-block-post-terms {
+	margin-bottom: 1rem;
+	color: #607066;
+	font-size: .85rem;
+	font-weight: 650;
+}
+
+.localcommerce-product-attributes {
+	margin: 2.5rem auto;
+	padding: clamp(1.25rem, 3vw, 2rem);
+	border: 1px solid #e3ebe4;
+	border-radius: 18px;
+	background: linear-gradient(145deg, #fbfdfb 0%, #f3f7f3 100%);
+}
+
+.localcommerce-product-attributes h2 {
+	margin: 0 0 1.2rem;
+	color: #263d30;
+	font-size: 1.3rem;
+}
+
+.localcommerce-product-attributes dl {
+	gap: 0;
+}
+
+.localcommerce-product-attributes__row {
+	padding: .85rem 0;
+	border-color: #e4ebe5;
+}
+
+.localcommerce-product-detail-price {
+	max-width: 780px;
+	margin: 2rem auto;
+	padding: 1.1rem 1.3rem;
+	border: 1px solid #dce8dd;
+	border-radius: 14px;
+	background: #f1f7f1;
+	color: #245b4a;
+	font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.localcommerce-product-single__navigation {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: .8rem;
+	margin: 2.5rem auto 0;
+	padding-top: 1.5rem;
+	border-top: 1px solid #e6ece7;
+}
+
+.localcommerce-product-single__navigation a {
+	display: inline-flex;
+	min-height: 46px;
+	align-items: center;
+	justify-content: center;
+	padding: .75rem 1.1rem;
+	border-radius: 10px;
+	font-weight: 750;
+	text-decoration: none;
+}
+
+.localcommerce-product-single__back {
+	border: 1px solid #d9e3da;
+	background: #fff;
+	color: #245b4a;
+}
+
+.localcommerce-product-single__contact {
+	border: 1px solid #245b4a;
+	background: #245b4a;
+	color: #fff;
+}
+
+@media (max-width: 900px) {
+	.localcommerce-catalogue-toolbar {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 600px) {
+	.localcommerce-catalogue-toolbar {
+		grid-template-columns: minmax(0, 1fr);
+		padding: .9rem;
+		border-radius: 14px;
+	}
+
+	.localcommerce-catalogue-toolbar__actions {
+		display: grid;
+		grid-template-columns: 1fr auto;
+	}
+
+	.localcommerce-catalogue-toolbar__submit {
+		width: 100%;
+	}
+
+	.localcommerce-catalogue-toolbar__summary {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: .25rem;
+	}
+
+	.localcommerce-product-single .wp-block-post-featured-image {
+		border-radius: 16px;
+	}
+
+	.localcommerce-product-single__navigation {
+		flex-direction: column;
+	}
+
+	.localcommerce-product-single__navigation a {
+		width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.localcommerce-catalogue-toolbar__submit,
+	.localcommerce-catalogue-toolbar__reset {
+		transition: none;
 	}
 }
 
