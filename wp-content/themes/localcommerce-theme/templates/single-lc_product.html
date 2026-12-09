@@ -1,16 +1,31 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"},"style":{"spacing":{"padding":{"top":"48px","bottom":"64px"}}}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"localcommerce-product-single","layout":{"type":"constrained"},"style":{"spacing":{"padding":{"top":"48px","bottom":"72px"}}}} -->
+<main class="wp-block-group localcommerce-product-single">
+	<!-- wp:paragraph {"className":"localcommerce-product-single__eyebrow"} -->
+	<p class="localcommerce-product-single__eyebrow">À découvrir dans notre commerce</p>
+	<!-- /wp:paragraph -->
+	<!-- wp:post-terms {"term":"lc_product_category","separator":" · ","className":"localcommerce-product-single__terms"} /-->
 	<!-- wp:post-title {"level":1} /-->
-	<!-- wp:post-featured-image {"align":"wide","aspectRatio":"16/9","scale":"cover"} /-->
+	<!-- wp:post-featured-image {"align":"wide","aspectRatio":"16/9","scale":"cover","className":"localcommerce-product-single__featured"} /-->
 	<!-- wp:post-content {"layout":{"type":"constrained"}} /-->
-	<!-- wp:buttons -->
-	<div class="wp-block-buttons">
-		<!-- wp:button -->
-		<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="/contact/">Demander des informations</a></div>
-		<!-- /wp:button -->
+	<!-- wp:group {"className":"localcommerce-product-single__navigation","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+	<div class="wp-block-group localcommerce-product-single__navigation">
+		<!-- wp:buttons -->
+		<div class="wp-block-buttons">
+			<!-- wp:button {"className":"localcommerce-product-single__back"} -->
+			<div class="wp-block-button localcommerce-product-single__back"><a class="wp-block-button__link wp-element-button" href="/produits/">← Tous les produits</a></div>
+			<!-- /wp:button -->
+		</div>
+		<!-- /wp:buttons -->
+		<!-- wp:buttons -->
+		<div class="wp-block-buttons">
+			<!-- wp:button {"className":"localcommerce-product-single__contact"} -->
+			<div class="wp-block-button localcommerce-product-single__contact"><a class="wp-block-button__link wp-element-button" href="/contact/">Demander des informations</a></div>
+			<!-- /wp:button -->
+		</div>
+		<!-- /wp:buttons -->
 	</div>
-	<!-- /wp:buttons -->
+	<!-- /wp:group -->
 </main>
 <!-- /wp:group -->
 <!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
