@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $limit       = isset( $attributes['limit'] ) ? absint( $attributes['limit'] ) : 12;
-$limit       = max( 4, min( 48, $limit ) );
+$limit       = max( 1, min( 48, $limit ) );
 $columns     = isset( $attributes['columns'] ) ? absint( $attributes['columns'] ) : 3;
 $columns     = max( 2, min( 4, $columns ) );
 $show_search = ! isset( $attributes['showSearch'] ) || (bool) $attributes['showSearch'];
