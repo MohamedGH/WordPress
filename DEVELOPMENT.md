@@ -41,6 +41,14 @@ Connecte-toi ensuite avec ce compte pour tester l'espace « Mon commerce ». L�
 
 Le thème fournit une page d’archive `/offres/` qui utilise le bloc dynamique pour ne présenter que les offres publiées, dans leur période de validité et avec une quantité positive. Chaque offre possède aussi une fiche dédiée qui affiche sa nature, les prix, la quantité et les dates enregistrées. Une offre arrivée à échéance ou épuisée reste consultable par son lien direct, mais son état est indiqué comme indisponible.
 
+## Démonstrations par métier
+
+Dans **Mon commerce > Démonstrations**, installe les six vitrines d'exemple : boucherie, boulangerie, fleuriste, épicerie, mode et décoration. La bibliothèque crée six pages d'accueil publiées, 24 produits, six offres et leurs catégories métier. Les prix et unités (kg, pièce, etc.) ainsi que les attributs (origine, farine, variété, matière, taille…) sont adaptés à chaque activité. Chaque page n'affiche que les produits et les offres de sa démonstration.
+
+L'import peut être relancé sans dupliquer les éléments déjà créés. Il ne modifie pas le profil **Mon établissement** et ne remplace aucun contenu manuel. Les pages, produits et offres d'exemple sont publics après import : réserve cette fonction à un site local, de test ou de démonstration. Les photos sont des visuels illustratifs chargés depuis Unsplash ; remplace-les par tes propres médias avant publication commerciale.
+
+Le bouton **Supprimer les contenus de démonstration** retire uniquement les pages, produits, offres et catégories marqués comme créés par cette bibliothèque. Les pages et données ajoutées manuellement sont conservées.
+
 ## WooCommerce
 
 Le catalogue produits LocalCommerce, ses catégories, le bloc produits, les fiches publiques et les attributs métier fonctionnent sans WooCommerce.
