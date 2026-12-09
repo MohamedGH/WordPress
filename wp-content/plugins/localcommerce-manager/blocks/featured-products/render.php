@@ -104,6 +104,9 @@ if ( is_wp_error( $categories ) ) {
 
 $has_filters = '' !== $search_term || 0 < $category_id || 'newest' !== $order;
 $wrapper_style = '--lc-product-columns:' . $columns . ';';
+$search_input_id = wp_unique_id( 'lc-catalog-search-' );
+$category_input_id = wp_unique_id( 'lc-catalog-category-' );
+$order_input_id = wp_unique_id( 'lc-catalog-order-' );
 
 ?>
 <div <?php echo get_block_wrapper_attributes( array( 'class' => 'localcommerce-featured-products', 'style' => $wrapper_style ) ); ?>>
@@ -111,9 +114,9 @@ $wrapper_style = '--lc-product-columns:' . $columns . ';';
 		<form class="localcommerce-catalogue-toolbar" method="get" action="<?php echo esc_url( $archive_url ); ?>">
 			<?php if ( $show_search ) : ?>
 				<div class="localcommerce-catalogue-toolbar__field localcommerce-catalogue-toolbar__field--search">
-					<label for="<?php echo esc_attr( wp_unique_id( 'lc-catalog-search-' ) ); ?>"><?php esc_html_e( 'Rechercher un produit', 'localcommerce-manager' ); ?></label>
+					<label for="<?php echo esc_attr( $search_input_id ); ?>"><?php esc_html_e( 'Rechercher un produit', 'localcommerce-manager' ); ?></label>
 					<input
-						id="<?php echo esc_attr( wp_unique_id( 'lc-catalog-search-input-' ) ); ?>"
+						id="<?php echo esc_attr( $search_input_id ); ?>"
 						type="search"
 						name="lc_catalog_search"
 						value="<?php echo esc_attr( $search_term ); ?>"
@@ -125,8 +128,8 @@ $wrapper_style = '--lc-product-columns:' . $columns . ';';
 
 			<?php if ( $show_cats && ! empty( $categories ) ) : ?>
 				<div class="localcommerce-catalogue-toolbar__field">
-					<label for="<?php echo esc_attr( wp_unique_id( 'lc-catalog-category-label-' ) ); ?>"><?php esc_html_e( 'Catégorie', 'localcommerce-manager' ); ?></label>
-					<select name="lc_catalog_category" id="<?php echo esc_attr( wp_unique_id( 'lc-catalog-category-' ) ); ?>">
+					<label for="<?php echo esc_attr( $category_input_id ); ?>"><?php esc_html_e( 'Catégorie', 'localcommerce-manager' ); ?></label>
+					<select name="lc_catalog_category" id="<?php echo esc_attr( $category_input_id ); ?>">
 						<option value="0"><?php esc_html_e( 'Toutes les catégories', 'localcommerce-manager' ); ?></option>
 						<?php foreach ( $categories as $category ) : ?>
 							<option value="<?php echo esc_attr( $category->term_id ); ?>" <?php selected( $category_id, (int) $category->term_id ); ?>>
@@ -139,8 +142,8 @@ $wrapper_style = '--lc-product-columns:' . $columns . ';';
 
 			<?php if ( $show_sort ) : ?>
 				<div class="localcommerce-catalogue-toolbar__field">
-					<label for="<?php echo esc_attr( wp_unique_id( 'lc-catalog-order-label-' ) ); ?>"><?php esc_html_e( 'Trier par', 'localcommerce-manager' ); ?></label>
-					<select name="lc_catalog_order" id="<?php echo esc_attr( wp_unique_id( 'lc-catalog-order-' ) ); ?>">
+					<label for="<?php echo esc_attr( $order_input_id ); ?>"><?php esc_html_e( 'Trier par', 'localcommerce-manager' ); ?></label>
+					<select name="lc_catalog_order" id="<?php echo esc_attr( $order_input_id ); ?>">
 						<option value="newest" <?php selected( $order, 'newest' ); ?>><?php esc_html_e( 'Plus récents', 'localcommerce-manager' ); ?></option>
 						<option value="oldest" <?php selected( $order, 'oldest' ); ?>><?php esc_html_e( 'Plus anciens', 'localcommerce-manager' ); ?></option>
 						<option value="name_asc" <?php selected( $order, 'name_asc' ); ?>><?php esc_html_e( 'Nom : A à Z', 'localcommerce-manager' ); ?></option>
