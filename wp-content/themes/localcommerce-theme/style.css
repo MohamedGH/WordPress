@@ -177,9 +177,21 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 
 .localcommerce-featured-products__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+	grid-template-columns: repeat(var(--lc-product-columns, 3), minmax(0, 1fr));
 	align-items: stretch;
 	gap: clamp(1rem, 2.2vw, 1.5rem);
+}
+
+@media (max-width: 900px) {
+	.localcommerce-featured-products__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 600px) {
+	.localcommerce-featured-products__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .localcommerce-product-card {
