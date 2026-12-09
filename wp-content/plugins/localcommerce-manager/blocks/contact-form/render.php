@@ -47,13 +47,15 @@ $context_subject        = $context_product
 		<div class="localcommerce-contact-form__product-context" role="status">
 			<span class="localcommerce-contact-form__product-context-label"><?php esc_html_e( 'Votre demande concerne', 'localcommerce-manager' ); ?></span>
 			<strong><?php echo esc_html( $context_product_title ); ?></strong>
-			<input type="hidden" name="lc_inquiry[product_id]" value="<?php echo esc_attr( $context_product_id ); ?>">
 		</div>
 	<?php endif; ?>
 
 	<form class="localcommerce-contact-form__form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<input type="hidden" name="action" value="lc_submit_inquiry">
 		<?php wp_nonce_field( 'lc_submit_inquiry', 'lc_inquiry_nonce' ); ?>
+		<?php if ( $context_product ) : ?>
+			<input type="hidden" name="lc_inquiry[product_id]" value="<?php echo esc_attr( $context_product_id ); ?>">
+		<?php endif; ?>
 
 		<div class="localcommerce-contact-form__field">
 			<label for="<?php echo esc_attr( $form_id . '-name' ); ?>"><?php esc_html_e( 'Votre nom', 'localcommerce-manager' ); ?></label>
