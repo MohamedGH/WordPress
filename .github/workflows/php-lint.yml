@@ -851,7 +851,7 @@ jobs:
             exit(1);
           }
           $presentation_source = file_get_contents(WP_PLUGIN_DIR . "/localcommerce-manager/includes/class-localcommerce-presentation.php");
-          foreach (array("requestFullscreen", "ArrowRight", "ArrowLeft", "show_admin_bar( false )", "lc-presentation-embed", "X-Robots-Tag: noindex, nofollow") as $presentation_feature) {
+          foreach (array("requestFullscreen", "ArrowRight", "ArrowLeft", "show_admin_bar( false )", "lc-presentation-embed", "X-Robots-Tag: noindex, nofollow", "data-presentation-comparison", "data-presentation-card", "data-presentation-compare-select", "function enterComparison", "URLSearchParams", "lc_compare", "slice(0, 3)", "Comparer plusieurs métiers") as $presentation_feature) {
             if (strpos($presentation_source, $presentation_feature) === false) {
               fwrite(STDERR, "Fonction de présentation manquante : " . $presentation_feature . PHP_EOL);
               exit(1);
