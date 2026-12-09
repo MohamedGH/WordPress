@@ -6,7 +6,7 @@ Description: Thème bloc WordPress sobre et flexible pour les commerces indépen
 Requires at least: 6.6
 Tested up to: 6.7
 Requires PHP: 8.1
-Version: 0.5.0
+Version: 0.6.0
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: localcommerce-theme
@@ -917,3 +917,66 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 	color: #59665f;
 	font-size: .92rem;
 }
+
+
+/* Product archive editorial introduction. */
+.localcommerce-product-archive__intro {
+	max-width: 780px;
+	margin: 0 auto clamp(2rem, 5vw, 3.5rem);
+	text-align: center;
+}
+
+.localcommerce-product-archive__eyebrow {
+	margin: 0 0 .7rem;
+	color: #718174;
+	font-size: .78rem;
+	font-weight: 800;
+	letter-spacing: .12em;
+	text-transform: uppercase;
+}
+
+.localcommerce-product-archive__intro .wp-block-query-title,
+.localcommerce-product-archive__title {
+	margin: 0;
+	color: #1d2d23;
+	font-size: clamp(2.2rem, 5vw, 3.9rem);
+	font-weight: 800;
+	letter-spacing: -.05em;
+	line-height: 1.05;
+}
+
+.localcommerce-product-archive__description {
+	max-width: 640px;
+	margin: 1rem auto 0;
+	color: #657369;
+	font-size: clamp(.98rem, 1.4vw, 1.1rem);
+	line-height: 1.7;
+}
+
+.localcommerce-product-single__terms a {
+	display: inline-flex;
+	padding: .3rem .65rem;
+	border: 1px solid #e0e9e1;
+	border-radius: 999px;
+	background: #f3f8f3;
+	color: #315b43;
+	font-size: .82rem;
+	font-weight: 750;
+	text-decoration: none;
+}
+
+.localcommerce-product-single__terms a:hover {
+	border-color: #b6cbbb;
+	background: #eaf3eb;
+}
+
+@media (max-width: 600px) {
+	.localcommerce-product-archive__intro {
+		text-align: left;
+	}
+
+	.localcommerce-product-archive__description {
+		margin-inline: 0;
+	}
+}
+
