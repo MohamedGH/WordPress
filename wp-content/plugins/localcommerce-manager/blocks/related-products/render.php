@@ -78,6 +78,8 @@ if ( ! $related_products->have_posts() ) {
 					<div class="localcommerce-related-card__image">
 						<?php if ( has_post_thumbnail( $related_id ) ) : ?>
 							<?php echo get_the_post_thumbnail( $related_id, 'medium_large', array( 'loading' => 'lazy', 'decoding' => 'async' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress generates escaped image markup. ?>
+						<?php elseif ( wp_http_validate_url( get_post_meta( $related_id, '_lc_demo_image', true ) ) && 'https' === wp_parse_url( get_post_meta( $related_id, '_lc_demo_image', true ), PHP_URL_SCHEME ) ) : ?>
+							<img src="<?php echo esc_url( get_post_meta( $related_id, '_lc_demo_image', true ) ); ?>" alt="<?php echo esc_attr( get_post_meta( $related_id, '_lc_demo_image_alt', true ) ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
 						<?php else : ?>
 							<span class="localcommerce-related-card__placeholder" aria-hidden="true">✦</span>
 						<?php endif; ?>
