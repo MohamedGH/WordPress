@@ -43,6 +43,21 @@ foreach ( $image_ids as $image_id ) {
 	);
 }
 
+$demo_image = get_post_meta( $product_id, '_lc_demo_image', true );
+if (
+	empty( $images )
+	&& is_string( $demo_image )
+	&& wp_http_validate_url( $demo_image )
+	&& 'https' === wp_parse_url( $demo_image, PHP_URL_SCHEME )
+) {
+	$images[] = array(
+		'id'      => 0,
+		'url'     => esc_url_raw( $demo_image ),
+		'alt'     => sanitize_text_field( get_post_meta( $product_id, '_lc_demo_image_alt', true ) ),
+		'caption' => __( 'Photo illustrative de démonstration', 'localcommerce-manager' ),
+	);
+}
+
 $gallery_label = sprintf(
 	/* translators: %s: product name. */
 	__( 'Photos de %s', 'localcommerce-manager' ),
@@ -73,19 +88,23 @@ wp_enqueue_script( 'localcommerce-product-gallery-viewer' );
 					data-lc-gallery-image
 					aria-label="<?php echo esc_attr( sprintf( __( 'Agrandir la photo %1$d sur %2$d', 'localcommerce-manager' ), $index + 1, count( $images ) ) ); ?>"
 				>
-					<?php
-					echo wp_get_attachment_image(
-						$image['id'],
-						0 === $index ? 'large' : 'medium_large',
-						false,
-						array(
-							'class'    => 'localcommerce-product-gallery__image',
-							'alt'      => $image['alt'],
-							'loading'  => 0 === $index ? 'eager' : 'lazy',
-							'decoding' => 'async',
-						)
-					); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress generates escaped attachment image markup.
-					?>
+					<?php if ( $image['id'] ) : ?>
+						<?php
+						echo wp_get_attachment_image(
+							$image['id'],
+							0 === $index ? 'large' : 'medium_large',
+							false,
+							array(
+								'class'    => 'localcommerce-product-gallery__image',
+								'alt'      => $image['alt'],
+								'loading'  => 0 === $index ? 'eager' : 'lazy',
+								'decoding' => 'async',
+							)
+						); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress generates escaped attachment image markup.
+						?>
+					<?php else : ?>
+						<img class="localcommerce-product-gallery__image" src="<?php echo esc_url( $image['url'] ); ?>" alt="<?php echo esc_attr( $image['alt'] ); ?>" loading="<?php echo 0 === $index ? 'eager' : 'lazy'; ?>" decoding="async" referrerpolicy="no-referrer">
+					<?php endif; ?>
 					<span class="localcommerce-product-gallery__zoom" aria-hidden="true">⌕</span>
 				</a>
 				<?php if ( '' !== $image['caption'] ) : ?>
