@@ -2395,6 +2395,8 @@ final class LocalCommerce_Admin {
 				$reservation_quantity = absint( get_post_meta( $inquiry->ID, '_lc_reservation_quantity', true ) );
 				$reservation_product = get_post_meta( $inquiry->ID, '_lc_reservation_product_name', true );
 				$reservation_stock_status = get_post_meta( $inquiry->ID, '_lc_reservation_stock_status', true );
+				$inquiry_product_id = absint( get_post_meta( $inquiry->ID, '_lc_inquiry_product_id', true ) );
+				$inquiry_product_name = get_post_meta( $inquiry->ID, '_lc_inquiry_product_name', true );
 				$reservation_stock_labels = array(
 					'deducted' => __( 'Quantité retirée du stock', 'localcommerce-manager' ),
 					'released' => __( 'Stock réintégré après refus', 'localcommerce-manager' ),
@@ -2458,6 +2460,16 @@ final class LocalCommerce_Admin {
 												<?php if ( isset( $reservation_stock_labels[ $reservation_stock_status ] ) ) : ?>
 												<p class="description"><?php echo esc_html( $reservation_stock_labels[ $reservation_stock_status ] ); ?></p>
 												<?php endif; ?>
+											<?php endif; ?>
+											<?php if ( is_string( $inquiry_product_name ) && '' !== $inquiry_product_name ) : ?>
+												<p>
+													<strong><?php esc_html_e( 'Produit concerné :', 'localcommerce-manager' ); ?></strong>
+													<?php if ( $inquiry_product_id && 'publish' === get_post_status( $inquiry_product_id ) ) : ?>
+														<a href="<?php echo esc_url( get_permalink( $inquiry_product_id ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $inquiry_product_name ); ?></a>
+													<?php else : ?>
+														<?php echo esc_html( $inquiry_product_name ); ?>
+													<?php endif; ?>
+												</p>
 											<?php endif; ?>
 											<?php echo esc_html( $subject ); ?></td>
 									<td>
