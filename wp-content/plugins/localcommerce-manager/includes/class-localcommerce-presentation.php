@@ -328,10 +328,35 @@ final class LocalCommerce_Presentation {
 				.lc-presentation__stage { display: grid; width: 100%; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); background: #fff; }
 				.lc-presentation__stage[hidden], .lc-presentation__chooser[hidden] { display: none !important; }
 				.lc-presentation__frame { display: block; width: 100%; height: 100%; min-height: 0; border: 0; background: #fff; }
+				.lc-presentation__chooser-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin: 0 0 1.4rem; }
+				.lc-presentation__chooser-actions[hidden] { display: none !important; }
+				.lc-presentation__compare-hint { margin: 0; color: #aab8ad; font-size: .78rem; }
+				.lc-presentation-card.is-selected { outline: 3px solid #c5f49e; outline-offset: 3px; border-color: #c5f49e; }
+				.lc-presentation-card.is-selected .lc-presentation-card__state { background: #c5f49e; color: #172219; }
+				.lc-presentation__comparison { display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: auto; background: #111813; }
+				.lc-presentation__comparison[hidden] { display: none !important; }
+				.lc-presentation__compare-columns { display: grid; width: 100%; min-width: 0; min-height: 0; height: 100%; grid-template-columns: repeat(var(--lc-comparison-count, 2), minmax(0, 1fr)); gap: .65rem; padding: .65rem; }
+				.lc-presentation__compare-column { display: grid; min-width: 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid #dfe5df; border-radius: 12px; background: #fff; }
+				.lc-presentation__compare-column[hidden] { display: none !important; }
+				.lc-presentation__compare-head { display: flex; min-width: 0; min-height: 58px; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .7rem; border-bottom: 1px solid #e6ebe6; background: #f7faf7; }
+				.lc-presentation__compare-identity { display: flex; min-width: 0; align-items: center; gap: .5rem; }
+				.lc-presentation__compare-icon { font-size: 1.25rem; }
+				.lc-presentation__compare-title { display: block; overflow: hidden; color: #1c2b21; font-size: .8rem; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+				.lc-presentation__compare-shop { display: block; overflow: hidden; margin-top: .12rem; color: #657369; font-size: .68rem; text-overflow: ellipsis; white-space: nowrap; }
+				.lc-presentation__compare-select { width: min(46%, 190px); min-width: 112px; min-height: 34px; padding: .35rem .45rem; border: 1px solid #d5ded5; border-radius: 8px; background: #fff; color: #26362b; font: inherit; font-size: .72rem; font-weight: 700; }
+				.lc-presentation__compare-frame-wrap { position: relative; min-width: 0; min-height: 0; background: #fff; }
+				.lc-presentation__compare-frame { display: block; width: 100%; height: 100%; min-height: 0; border: 0; background: #fff; }
+				.lc-presentation__compare-loading { position: absolute; top: 50%; left: 50%; z-index: 1; color: #657369; font-size: .85rem; transform: translate(-50%, -50%); pointer-events: none; }
+				.lc-presentation__compare-loading[hidden] { display: none !important; }
 				.lc-presentation__stage-loading { position: absolute; top: 50%; left: 50%; z-index: 0; color: #66746a; font-size: .9rem; transform: translate(-50%, -50%); pointer-events: none; }
 				.lc-presentation:fullscreen { width: 100vw; height: 100vh; }
 				.lc-presentation:fullscreen .lc-presentation__stage { min-height: 0; }
 				@media (max-width: 900px) { .lc-presentation__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lc-presentation-card { min-height: 190px; } }
+				@media (max-width: 900px) {
+					.lc-presentation__compare-columns { gap: .45rem; padding: .45rem; }
+					.lc-presentation__compare-head { align-items: flex-start; flex-direction: column; }
+					.lc-presentation__compare-select { width: 100%; max-width: none; }
+				}
 				@media (max-width: 620px) {
 					.lc-presentation { grid-template-rows: 66px minmax(0, 1fr); min-height: 420px; }
 					.lc-presentation__topbar { gap: .45rem; padding: .45rem .65rem; }
@@ -346,6 +371,8 @@ final class LocalCommerce_Presentation {
 					.lc-presentation__grid { grid-template-columns: 1fr; gap: .75rem; }
 					.lc-presentation-card { min-height: 155px; }
 					.lc-presentation__title { font-size: 2.25rem; }
+					.lc-presentation__compare-columns { width: max-content; min-width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(84vw, 84vw); grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; }
+					.lc-presentation__compare-column { scroll-snap-align: start; }
 				}
 				@media (prefers-reduced-motion: reduce) {
 					.lc-presentation__button, .lc-presentation-card { transition: none; }
@@ -369,6 +396,7 @@ final class LocalCommerce_Presentation {
 						<button class="lc-presentation__button lc-presentation__button--quiet" type="button" data-presentation-previous hidden aria-label="<?php esc_attr_e( 'Métier précédent', 'localcommerce-manager' ); ?>">← <span class="lc-presentation__button-label"><?php esc_html_e( 'Précédent', 'localcommerce-manager' ); ?></span></button>
 						<button class="lc-presentation__button lc-presentation__button--quiet" type="button" data-presentation-next hidden aria-label="<?php esc_attr_e( 'Métier suivant', 'localcommerce-manager' ); ?>"><span class="lc-presentation__button-label"><?php esc_html_e( 'Suivant', 'localcommerce-manager' ); ?></span> →</button>
 						<button class="lc-presentation__button" type="button" data-presentation-home hidden>☷ <span class="lc-presentation__button-label"><?php esc_html_e( 'Métiers', 'localcommerce-manager' ); ?></span></button>
+						<button class="lc-presentation__button" type="button" data-presentation-edit-comparison hidden>▦ <span class="lc-presentation__button-label"><?php esc_html_e( 'Modifier la comparaison', 'localcommerce-manager' ); ?></span></button>
 						<button class="lc-presentation__button lc-presentation__button--primary" type="button" data-presentation-fullscreen>⛶ <span class="lc-presentation__button-label"><?php esc_html_e( 'Plein écran', 'localcommerce-manager' ); ?></span></button>
 					</div>
 				</header>
@@ -389,13 +417,18 @@ final class LocalCommerce_Presentation {
 								<p class="lc-presentation__eyebrow"><?php esc_html_e( 'Six univers · Une seule interface', 'localcommerce-manager' ); ?></p>
 								<h1 class="lc-presentation__title"><?php esc_html_e( 'Quel commerce souhaitez-vous présenter ?', 'localcommerce-manager' ); ?></h1>
 								<p class="lc-presentation__intro"><?php esc_html_e( 'Passez d’un métier à l’autre en quelques secondes. Chaque vitrine présente son identité, son catalogue, ses prix et ses offres, sans quitter ce mode de présentation.', 'localcommerce-manager' ); ?></p>
+								<div class="lc-presentation__chooser-actions" data-presentation-compare-actions>
+									<button class="lc-presentation__button lc-presentation__button--primary" type="button" data-presentation-compare-toggle>▦ <?php esc_html_e( 'Comparer plusieurs métiers', 'localcommerce-manager' ); ?></button>
+									<button class="lc-presentation__button lc-presentation__button--primary" type="button" data-presentation-compare-launch hidden disabled> <?php esc_html_e( 'Comparer les vitrines sélectionnées', 'localcommerce-manager' ); ?></button>
+									<p class="lc-presentation__compare-hint" data-presentation-compare-hint hidden><?php esc_html_e( 'Sélectionne 2 ou 3 métiers. Les vitrines seront affichées côte à côte.', 'localcommerce-manager' ); ?></p>
+								</div>
 								<div class="lc-presentation__grid">
 									<?php foreach ( $definitions as $key => $definition ) : ?>
 										<?php $is_installed = isset( $installed[ $key ] ); ?>
 										<button
 											class="lc-presentation-card<?php echo $is_installed ? '' : ' is-disabled'; ?>"
 											type="button"
-											<?php echo $is_installed ? 'data-presentation-key="' . esc_attr( $key ) . '"' : 'disabled'; ?>
+											<?php echo $is_installed ? 'data-presentation-key="' . esc_attr( $key ) . '" data-presentation-card aria-pressed="false"' : 'disabled'; ?>
 											style="--lc-card-image:url('<?php echo esc_url( $definition['image'] ); ?>')"
 											<?php echo $is_installed ? '' : 'aria-disabled="true"'; ?>
 										>
@@ -416,6 +449,34 @@ final class LocalCommerce_Presentation {
 							<div class="lc-presentation__stage-loading" data-presentation-loading aria-hidden="true"><?php esc_html_e( 'Chargement de la vitrine…', 'localcommerce-manager' ); ?></div>
 							<iframe class="lc-presentation__frame" data-presentation-frame title="<?php esc_attr_e( 'Démonstration LocalCommerce', 'localcommerce-manager' ); ?>" src="<?php echo $selected ? esc_url( $installed[ $selected ]['url'] ) : 'about:blank'; ?>" loading="eager" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 						</section>
+
+						<section class="lc-presentation__comparison" data-presentation-comparison hidden aria-label="<?php esc_attr_e( 'Comparaison de plusieurs vitrines', 'localcommerce-manager' ); ?>">
+							<div class="lc-presentation__compare-columns" data-presentation-compare-columns>
+								<?php for ( $slot = 0; $slot < 3; ++$slot ) : ?>
+									<article class="lc-presentation__compare-column" data-presentation-compare-column="<?php echo esc_attr( $slot ); ?>" hidden>
+										<header class="lc-presentation__compare-head">
+										<div class="lc-presentation__compare-identity">
+											<span class="lc-presentation__compare-icon" data-compare-icon aria-hidden="true"></span>
+											<span>
+												<span class="lc-presentation__compare-title" data-compare-title><?php esc_html_e( 'Vitrine métier', 'localcommerce-manager' ); ?></span>
+												<span class="lc-presentation__compare-shop" data-compare-shop></span>
+												</span>
+										</div>
+										<label class="screen-reader-text" for="lc-presentation-compare-<?php echo esc_attr( $slot ); ?>"><?php esc_html_e( 'Choisir le métier de cette colonne', 'localcommerce-manager' ); ?></label>
+										<select class="lc-presentation__compare-select" id="lc-presentation-compare-<?php echo esc_attr( $slot ); ?>" data-presentation-compare-select="<?php echo esc_attr( $slot ); ?>">
+											<?php foreach ( $installed as $key => $demo ) : ?>
+												<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $demo['title'] ); ?></option>
+											<?php endforeach; ?>
+										</select>
+									</header>
+									<div class="lc-presentation__compare-frame-wrap">
+										<div class="lc-presentation__compare-loading" data-compare-loading><?php esc_html_e( 'Chargement de la vitrine…', 'localcommerce-manager' ); ?></div>
+										<iframe class="lc-presentation__compare-frame" data-presentation-compare-frame="<?php echo esc_attr( $slot ); ?>" title="<?php esc_attr_e( 'Vitrine métier à comparer', 'localcommerce-manager' ); ?>" src="about:blank" loading="eager" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+									</div>
+								</article>
+								<?php endfor; ?>
+							</div>
+						</section>
 					</div>
 				</main>
 			</div>
@@ -432,55 +493,132 @@ final class LocalCommerce_Presentation {
 					const frame = root.querySelector('[data-presentation-frame]');
 					const loading = root.querySelector('[data-presentation-loading]');
 					const nav = root.querySelector('[data-presentation-nav]');
+					const comparison = root.querySelector('[data-presentation-comparison]');
+					const compareColumns = Array.from(root.querySelectorAll('[data-presentation-compare-column]'));
+					const compareLaunch = root.querySelector('[data-presentation-compare-launch]');
+					const compareToggle = root.querySelector('[data-presentation-compare-toggle]');
+					const compareHint = root.querySelector('[data-presentation-compare-hint]');
 					const previous = root.querySelector('[data-presentation-previous]');
 					const next = root.querySelector('[data-presentation-next]');
 					const home = root.querySelector('[data-presentation-home]');
-					const fullscreen = root.querySelector('[data-presentation-fullscreen]');
-					let activeIndex = demos.findIndex((demo) => demo.key === <?php echo wp_json_encode( $selected ); ?>);
+					const editComparison = root.querySelector('[data-presentation-edit-comparison]');
+				const fullscreen = root.querySelector('[data-presentation-fullscreen]');
+				let activeIndex = demos.findIndex((demo) => demo.key === <?php echo wp_json_encode( $selected ); ?>);
+				let selectingComparison = false;
+				let comparisonKeys = [];
 
-					function updateHistory(key) {
+					function updateHistory(key, compareKeys) {
 						const demo = key ? demos.find((item) => item.key === key) : null;
-						const url = demo ? demo.presentation_url : baseUrl;
-						window.history.replaceState({ lcDemo: key || '' }, '', url);
+						const targetUrl = demo ? demo.presentation_url : baseUrl;
+						const url = new URL(targetUrl, window.location.href);
+						if (Array.isArray(compareKeys) && compareKeys.length >= 2) {
+							url.searchParams.set('lc_compare', compareKeys.join(','));
+						} else {
+							url.searchParams.delete('lc_compare');
+						}
+						window.history.replaceState({ lcDemo: key || '', lcCompare: compareKeys || [] }, '', url.pathname + url.search);
 					}
 
+					function updateComparisonSelection() {
+						root.querySelectorAll('[data-presentation-card]').forEach((card) => {
+							const selected = comparisonKeys.includes(card.dataset.presentationKey);
+							card.classList.toggle('is-selected', selectingComparison && selected);
+							card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+							const state = card.querySelector('.lc-presentation-card__state');
+							if (state) state.textContent = selectingComparison ? (selected ? 'Sélectionné' : 'Ajouter à la comparaison') : 'Ouvrir la vitrine';
+						});
+						compareToggle.textContent = selectingComparison ? '× Annuler la sélection' : '▦ Comparer plusieurs métiers';
+						compareLaunch.hidden = !selectingComparison;
+						compareLaunch.disabled = comparisonKeys.length < 2;
+						compareLaunch.textContent = 'Comparer ' + comparisonKeys.length + ' vitrine' + (comparisonKeys.length > 1 ? 's' : '');
+						compareHint.hidden = !selectingComparison;
+						compareHint.textContent = selectingComparison ? 'Choisis 2 ou 3 métiers. Les vitrines seront affichées côte à côte.' : '';
+					}
+
+					function updateCompareSelectors() {
+						compareColumns.forEach((column, slot) => {
+							const select = column.querySelector('[data-presentation-compare-select]');
+							if (!select) return;
+							select.value = comparisonKeys[slot] || '';
+							Array.from(select.options).forEach((option) => {
+								option.disabled = comparisonKeys.some((key, index) => index !== slot && key === option.value);
+							});
+						});
+					}
+
+					function loadComparisonColumn(slot) {
+						const column = compareColumns[slot];
+						const demo = demos.find((item) => item.key === comparisonKeys[slot]);
+						if (!column || !demo) return;
+						column.hidden = false;
+						column.querySelector('[data-compare-icon]').textContent = demo.icon;
+						column.querySelector('[data-compare-title]').textContent = demo.title;
+						column.querySelector('[data-compare-shop]').textContent = demo.shop_name;
+						const iframe = column.querySelector('[data-presentation-compare-frame]');
+						const indicator = column.querySelector('[data-compare-loading]');
+						indicator.hidden = false;
+						iframe.title = 'Vitrine à comparer — ' + demo.shop_name;
+						iframe.src = demo.url;
+					}
+
+					compareColumns.forEach((column, slot) => {
+						const iframe = column.querySelector('[data-presentation-compare-frame]');
+						iframe.addEventListener('load', () => {
+							column.querySelector('[data-compare-loading]').hidden = true;
+						});
+						const select = column.querySelector('[data-presentation-compare-select]');
+						select.addEventListener('change', () => {
+							const newKey = select.value;
+							if (comparisonKeys.some((key, index) => index !== slot && key === newKey)) {
+							select.value = comparisonKeys[slot];
+							return;
+							}
+						comparisonKeys[slot] = newKey;
+						loadComparisonColumn(slot);
+						updateCompareSelectors();
+						updateHistory('', comparisonKeys);
+					});
+					});
+
 					function refreshNavigation() {
+						const comparisonActive = !comparison.hidden;
 						const tabs = nav.querySelectorAll('[data-presentation-key]');
-						tabs.forEach((tab) => {
+					tabs.forEach((tab) => {
 							const active = demos[activeIndex] && tab.dataset.presentationKey === demos[activeIndex].key;
 							tab.setAttribute('aria-current', active ? 'true' : 'false');
 						});
 						const count = demos.length;
 						const current = activeIndex >= 0 ? activeIndex + 1 : 0;
 						root.dataset.activeDemo = demos[activeIndex] ? demos[activeIndex].key : '';
-						previous.hidden = activeIndex < 0 || count < 2;
-						next.hidden = activeIndex < 0 || count < 2;
-						home.hidden = activeIndex < 0;
-						nav.hidden = activeIndex < 0;
+						previous.hidden = activeIndex < 0 || comparisonActive || count < 2;
+						next.hidden = activeIndex < 0 || comparisonActive || count < 2;
+						home.hidden = activeIndex < 0 && !comparisonActive;
+						editComparison.hidden = !comparisonActive;
+						nav.hidden = activeIndex < 0 || comparisonActive;
 						const progress = root.querySelector('[data-presentation-status]');
 						progress.hidden = activeIndex < 0;
 						progress.textContent = current + ' / ' + count;
 						fullscreen.hidden = false;
 						fullscreen.querySelector('.lc-presentation__button-label').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
 						fullscreen.firstChild.textContent = document.fullscreenElement ? '⤢ ' : '⛶ ';
-						root.querySelectorAll('[data-presentation-key]').forEach((button) => {
-							if (button.classList.contains('lc-presentation__tab')) return;
-							button.disabled = !demos.some((demo) => demo.key === button.dataset.presentationKey);
-						});
 					}
 
-					frame.addEventListener('load', () => {
-						loading.hidden = true;
-					});
-
-					function showChooser(updateUrl) {
+					function showChooser(updateUrl, keepSelection) {
 						activeIndex = -1;
 						loading.hidden = true;
 						stage.hidden = true;
+						comparison.hidden = true;
 						chooser.hidden = false;
 						nav.hidden = true;
 						frame.src = 'about:blank';
-						if (updateUrl) updateHistory('');
+						compareColumns.forEach((column) => {
+							column.hidden = true;
+							column.querySelector('[data-presentation-compare-frame]').src = 'about:blank';
+						});
+						selectingComparison = !!keepSelection;
+						if (!keepSelection) comparisonKeys = [];
+						if (updateUrl) updateHistory('', []);
+						updateComparisonSelection();
 						refreshNavigation();
 					}
 
@@ -489,13 +627,46 @@ final class LocalCommerce_Presentation {
 						if (index < 0) return;
 						activeIndex = index;
 						const demo = demos[index];
+						selectingComparison = false;
 						chooser.hidden = true;
 						stage.hidden = false;
+						comparison.hidden = true;
 						nav.hidden = false;
 						loading.hidden = false;
 						frame.src = demo.url;
 						frame.title = 'Vitrine de démonstration — ' + demo.shop_name;
-						if (updateUrl) updateHistory(key);
+						if (updateUrl) updateHistory(key, []);
+						refreshNavigation();
+					}
+
+					function toggleComparisonSelection(key) {
+						const index = comparisonKeys.indexOf(key);
+						if (index >= 0) {
+							comparisonKeys.splice(index, 1);
+						} else if (comparisonKeys.length < 3) {
+							comparisonKeys.push(key);
+						}
+						updateComparisonSelection();
+					}
+
+					function enterComparison(keys, updateUrl) {
+						const uniqueKeys = Array.from(new Set(keys)).filter((key) => demos.some((demo) => demo.key === key)).slice(0, 3);
+						if (uniqueKeys.length < 2) return;
+						comparisonKeys = uniqueKeys;
+						selectingComparison = false;
+						activeIndex = -1;
+						chooser.hidden = true;
+						stage.hidden = true;
+						loading.hidden = true;
+						nav.hidden = true;
+						comparison.hidden = false;
+						root.querySelector('[data-presentation-compare-columns]').style.setProperty('--lc-comparison-count', String(comparisonKeys.length));
+						compareColumns.forEach((column, slot) => {
+							column.hidden = slot >= comparisonKeys.length;
+							if (slot < comparisonKeys.length) loadComparisonColumn(slot);
+					});
+						updateCompareSelectors();
+						if (updateUrl) updateHistory('', comparisonKeys);
 						refreshNavigation();
 					}
 
@@ -521,14 +692,31 @@ final class LocalCommerce_Presentation {
 					}
 
 					root.addEventListener('click', (event) => {
-						const selectButton = event.target.closest('[data-presentation-key]');
-						if (selectButton && !selectButton.disabled) {
-							selectDemo(selectButton.dataset.presentationKey, true);
+						const card = event.target.closest('[data-presentation-card]');
+						if (card && !card.disabled) {
+							if (selectingComparison) {
+								toggleComparisonSelection(card.dataset.presentationKey);
+							} else {
+								selectDemo(card.dataset.presentationKey, true);
+							}
 							return;
 						}
+						const tab = event.target.closest('.lc-presentation__tab[data-presentation-key]');
+						if (tab) {
+							selectDemo(tab.dataset.presentationKey, true);
+							return;
+						}
+						if (event.target.closest('[data-presentation-compare-toggle]')) {
+							selectingComparison = !selectingComparison;
+							if (!selectingComparison) comparisonKeys = [];
+							updateComparisonSelection();
+						}
+						if (event.target.closest('[data-presentation-compare-launch]')) enterComparison(comparisonKeys, true);
+						if (event.target.closest('[data-presentation-compare-home]')) showChooser(true, false);
+						if (event.target.closest('[data-presentation-edit-comparison]')) showChooser(true, true);
 						if (event.target.closest('[data-presentation-previous]')) moveDemo(-1);
 						if (event.target.closest('[data-presentation-next]')) moveDemo(1);
-						if (event.target.closest('[data-presentation-home]')) showChooser(true);
+						if (event.target.closest('[data-presentation-home]')) showChooser(true, false);
 						if (event.target.closest('[data-presentation-fullscreen]')) toggleFullscreen();
 					});
 
@@ -536,10 +724,10 @@ final class LocalCommerce_Presentation {
 						if (event.altKey || event.ctrlKey || event.metaKey) return;
 						if (event.key === 'Escape') {
 							if (document.fullscreenElement) return;
-							if (activeIndex >= 0) showChooser(true);
+							if (activeIndex >= 0 || !comparison.hidden) showChooser(true, false);
 							return;
 						}
-						if (activeIndex < 0) return;
+						if (activeIndex < 0 || !comparison.hidden) return;
 						if (event.key === 'ArrowRight' || event.key === 'PageDown') {
 							event.preventDefault();
 							moveDemo(1);
@@ -553,10 +741,15 @@ final class LocalCommerce_Presentation {
 					});
 
 					document.addEventListener('fullscreenchange', refreshNavigation);
-					if (activeIndex >= 0) {
+
+					const initialCompare = new URLSearchParams(window.location.search).get('lc_compare');
+					const initialCompareKeys = initialCompare ? initialCompare.split(',').filter((key) => demos.some((demo) => demo.key === key)) : [];
+					if (initialCompareKeys.length >= 2) {
+						enterComparison(initialCompareKeys, false);
+					} else if (activeIndex >= 0) {
 						selectDemo(demos[activeIndex].key, false);
 					} else {
-						showChooser(false);
+						showChooser(false, false);
 					}
 					refreshNavigation();
 				})();
