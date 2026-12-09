@@ -1669,8 +1669,14 @@ final class LocalCommerce_Admin {
 		$name    = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
 		$email   = strtolower( $this->sanitize_inquiry_input( $submitted, 'email', 'sanitize_email' ) );
 		$phone   = $this->sanitize_inquiry_input( $submitted, 'phone', 'sanitize_text_field' );
-		$subject = $this->sanitize_inquiry_input( $submitted, 'subject', 'sanitize_text_field' );
-		$message = $this->sanitize_inquiry_input( $submitted, 'message', 'sanitize_textarea_field' );
+		$subject   = $this->sanitize_inquiry_input( $submitted, 'subject', 'sanitize_text_field' );
+		$message   = $this->sanitize_inquiry_input( $submitted, 'message', 'sanitize_textarea_field' );
+		$product_id = isset( $submitted['product_id'] ) && is_scalar( $submitted['product_id'] ) ? absint( $submitted['product_id'] ) : 0;
+		$product    = $product_id ? get_post( $product_id ) : null;
+		if ( ! $product || 'lc_product' !== $product->post_type || 'publish' !== $product->post_status ) {
+			$product_id = 0;
+			$product    = null;
+		}
 
 		if ( function_exists( 'mb_substr' ) ) {
 			$name    = mb_substr( $name, 0, 100 );
@@ -1719,6 +1725,10 @@ final class LocalCommerce_Admin {
 		update_post_meta( $post_id, '_lc_inquiry_phone', $phone );
 		update_post_meta( $post_id, '_lc_inquiry_subject', $subject );
 		update_post_meta( $post_id, '_lc_inquiry_status', 'new' );
+		if ( $product ) {
+			update_post_meta( $post_id, '_lc_inquiry_product_id', $product_id );
+			update_post_meta( $post_id, '_lc_inquiry_product_name', sanitize_text_field( get_the_title( $product ) ) );
+		}
 
 		$profile   = get_option( 'localcommerce_business_profile', array() );
 		$recipient = isset( $profile['email'] ) && is_email( $profile['email'] )
@@ -1743,6 +1753,7 @@ final class LocalCommerce_Admin {
 					__( 'E-mail :', 'localcommerce-manager' ) . ' ' . ( '' !== $email ? $email : __( 'Non renseigné', 'localcommerce-manager' ) ),
 					__( 'Téléphone :', 'localcommerce-manager' ) . ' ' . ( '' !== $phone ? $phone : __( 'Non renseigné', 'localcommerce-manager' ) ),
 					__( 'Objet :', 'localcommerce-manager' ) . ' ' . $subject,
+					$product ? __( 'Produit concerné :', 'localcommerce-manager' ) . ' ' . get_the_title( $product ) . ' — ' . get_permalink( $product ) : '',
 					'',
 					$message,
 				)
