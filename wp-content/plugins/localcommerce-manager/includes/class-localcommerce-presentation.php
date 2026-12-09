@@ -265,6 +265,7 @@ final class LocalCommerce_Presentation {
 				.lc-presentation__brand-copy { min-width: 0; }
 				.lc-presentation__brand-name { display: block; color: #f8faf8; font-size: .98rem; font-weight: 850; letter-spacing: -.025em; line-height: 1.15; }
 				.lc-presentation__brand-caption { display: block; margin-top: .2rem; color: #9baa9f; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+				.lc-presentation__progress { color: #b7c5ba; font-size: .76rem; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: .07em; }
 				.lc-presentation__toolbar { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
 				.lc-presentation__button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: .45rem; padding: .55rem .85rem; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; background: #202a23; color: #f5f8f5; cursor: pointer; font: inherit; font-size: .82rem; font-weight: 750; line-height: 1.2; text-decoration: none; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
 				.lc-presentation__button:hover { transform: translateY(-1px); border-color: rgba(192,239,155,.45); background: #2a382e; color: #fff; }
@@ -333,6 +334,7 @@ final class LocalCommerce_Presentation {
 							<span class="lc-presentation__brand-caption"><?php esc_html_e( 'Présentation commerciale', 'localcommerce-manager' ); ?></span>
 						</span>
 					</div>
+					<span class="lc-presentation__progress" data-presentation-status hidden aria-live="polite"></span>
 					<div class="lc-presentation__toolbar" aria-label="<?php esc_attr_e( 'Commandes de présentation', 'localcommerce-manager' ); ?>">
 						<button class="lc-presentation__button lc-presentation__button--quiet" type="button" data-presentation-previous hidden aria-label="<?php esc_attr_e( 'Métier précédent', 'localcommerce-manager' ); ?>">← <span class="lc-presentation__button-label"><?php esc_html_e( 'Précédent', 'localcommerce-manager' ); ?></span></button>
 						<button class="lc-presentation__button lc-presentation__button--quiet" type="button" data-presentation-next hidden aria-label="<?php esc_attr_e( 'Métier suivant', 'localcommerce-manager' ); ?>"><span class="lc-presentation__button-label"><?php esc_html_e( 'Suivant', 'localcommerce-manager' ); ?></span> →</button>
@@ -423,6 +425,9 @@ final class LocalCommerce_Presentation {
 						next.hidden = activeIndex < 0 || count < 2;
 						home.hidden = activeIndex < 0;
 						nav.hidden = activeIndex < 0;
+						const progress = root.querySelector('[data-presentation-status]');
+						progress.hidden = activeIndex < 0;
+						progress.textContent = current + ' / ' + count;
 						fullscreen.hidden = false;
 						fullscreen.querySelector('.lc-presentation__button-label').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
 						fullscreen.firstChild.textContent = document.fullscreenElement ? '⤢ ' : '⛶ ';
