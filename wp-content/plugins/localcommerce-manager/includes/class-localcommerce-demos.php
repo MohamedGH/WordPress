@@ -652,6 +652,8 @@ final class LocalCommerce_Demos {
 				update_post_meta( $offer_id, '_lc_price_original', (float) $offer['original'] );
 				update_post_meta( $offer_id, '_lc_price_offer', (float) $offer['price'] );
 				update_post_meta( $offer_id, '_lc_quantity_available', absint( $offer['quantity'] ) );
+				update_post_meta( $offer_id, '_lc_demo_image', esc_url_raw( $demo['image'], array( 'https' ) ) );
+				update_post_meta( $offer_id, '_lc_demo_image_alt', sanitize_text_field( $demo['title'] ) );
 				update_post_meta( $offer_id, '_lc_available_from', current_datetime()->modify( '-1 day' )->format( 'Y-m-d\TH:i' ) );
 				update_post_meta( $offer_id, '_lc_available_until', current_datetime()->modify( '+21 days' )->format( 'Y-m-d\TH:i' ) );
 				++$counts['offers'];
