@@ -20,6 +20,7 @@ $columns     = max( 2, min( 4, $columns ) );
 $show_search = ! isset( $attributes['showSearch'] ) || (bool) $attributes['showSearch'];
 $show_cats   = ! isset( $attributes['showCategoryFilter'] ) || (bool) $attributes['showCategoryFilter'];
 $show_sort   = ! isset( $attributes['showSort'] ) || (bool) $attributes['showSort'];
+$demo_key    = isset( $attributes['demoKey'] ) && is_string( $attributes['demoKey'] ) ? sanitize_key( $attributes['demoKey'] ) : '';
 
 $search_term = isset( $_GET['lc_catalog_search'] ) && is_string( $_GET['lc_catalog_search'] )
 	? sanitize_text_field( wp_unslash( $_GET['lc_catalog_search'] ) )
@@ -62,6 +63,16 @@ $query_args = array(
 
 if ( '' !== $search_term ) {
 	$query_args['s'] = $search_term;
+}
+
+if ( '' !== $demo_key ) {
+	$query_args['meta_query'] = array(
+		array(
+			'key'     => '_lc_demo_key',
+			'value'   => $demo_key,
+			'compare' => '=',
+		),
+	);
 }
 
 if ( $category_id > 0 ) {
@@ -185,6 +196,17 @@ $order_input_id = wp_unique_id( 'lc-catalog-order-' );
 				$product_id = get_the_ID();
 				$price_mode = get_post_meta( $product_id, '_lc_product_price_mode', true );
 				$price      = (float) get_post_meta( $product_id, '_lc_product_price', true );
+				$price_unit = get_post_meta( $product_id, '_lc_product_price_unit', true );
+				$unit_labels = array(
+					'unit'    => __( 'à la pièce', 'localcommerce-manager' ),
+					'kg'      => __( 'au kg', 'localcommerce-manager' ),
+					'100g'    => __( 'aux 100 g', 'localcommerce-manager' ),
+					'l'       => __( 'au litre', 'localcommerce-manager' ),
+					'm'       => __( 'au mètre', 'localcommerce-manager' ),
+					'hour'    => __( 'à l’heure', 'localcommerce-manager' ),
+					'package' => __( 'au forfait', 'localcommerce-manager' ),
+				);
+				$unit_label = isset( $unit_labels[ $price_unit ] ) ? $unit_labels[ $price_unit ] : $unit_labels['unit'];
 				$title      = get_the_title( $product_id );
 				$excerpt    = wp_strip_all_tags( get_the_excerpt( $product_id ) );
 				$product_terms = get_the_terms( $product_id, 'lc_product_category' );
@@ -198,6 +220,8 @@ $order_input_id = wp_unique_id( 'lc-catalog-order-' );
 						<div class="localcommerce-product-card__image">
 							<?php if ( has_post_thumbnail( $product_id ) ) : ?>
 								<?php echo get_the_post_thumbnail( $product_id, 'large', array( 'loading' => 'lazy', 'decoding' => 'async' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress generates escaped image markup. ?>
+							<?php elseif ( wp_http_validate_url( get_post_meta( $product_id, '_lc_demo_image', true ) ) && 'https' === wp_parse_url( get_post_meta( $product_id, '_lc_demo_image', true ), PHP_URL_SCHEME ) ) : ?>
+								<img src="<?php echo esc_url( get_post_meta( $product_id, '_lc_demo_image', true ) ); ?>" alt="<?php echo esc_attr( get_post_meta( $product_id, '_lc_demo_image_alt', true ) ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
 							<?php else : ?>
 								<span class="localcommerce-product-card__image-placeholder">
 									<span class="localcommerce-product-card__image-placeholder-mark" aria-hidden="true">✦</span>
@@ -218,7 +242,7 @@ $order_input_id = wp_unique_id( 'lc-catalog-order-' );
 							<h3 class="localcommerce-product-card__title"><?php echo esc_html( $title ); ?></h3>
 
 							<?php if ( $price > 0 && 'hide' !== $price_mode ) : ?>
-								<p class="localcommerce-product-card__price"><?php echo esc_html( number_format_i18n( $price, 2 ) ); ?>&nbsp;€</p>
+								<p class="localcommerce-product-card__price"><?php echo esc_html( number_format_i18n( $price, 2 ) ); ?>&nbsp;€ <span class="localcommerce-product-card__price-unit"><?php echo esc_html( $unit_label ); ?></span></p>
 							<?php endif; ?>
 
 							<?php if ( '' !== $excerpt ) : ?>
