@@ -1,33 +1,18 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"},"style":{"spacing":{"padding":{"top":"48px","bottom":"64px"}}}} -->
-<main class="wp-block-group">
-	<!-- wp:query-title {"type":"archive","showPrefix":false,"align":"wide"} /-->
-	<!-- wp:paragraph -->
-	<p>Découvrez les produits, spécialités et services proposés par notre commerce.</p>
-	<!-- /wp:paragraph -->
-	<!-- wp:query {"query":{"perPage":12,"pages":0,"offset":0,"postType":"lc_product","order":"desc","orderBy":"date","inherit":true},"layout":{"type":"default"}} -->
-	<div class="wp-block-query">
-		<!-- wp:post-template {"layout":{"type":"grid","columnCount":3}} -->
-			<!-- wp:group {"style":{"spacing":{"blockGap":"10px","padding":{"bottom":"20px"}}}} -->
-			<div class="wp-block-group">
-				<!-- wp:post-featured-image {"isLink":true,"aspectRatio":"4/3","scale":"cover"} /-->
-				<!-- wp:post-title {"isLink":true,"level":3} /-->
-				<!-- wp:post-excerpt {"moreText":"Découvrir"} /-->
-			</div>
-			<!-- /wp:group -->
-		<!-- /wp:post-template -->
-		<!-- wp:query-no-results -->
-			<!-- wp:paragraph -->
-			<p>Le catalogue sera bientôt disponible. Revenez prochainement découvrir nos produits.</p>
-			<!-- /wp:paragraph -->
-		<!-- /wp:query-no-results -->
-		<!-- wp:query-pagination {"layout":{"type":"flex","justifyContent":"space-between"}} -->
-			<!-- wp:query-pagination-previous /-->
-			<!-- wp:query-pagination-numbers /-->
-			<!-- wp:query-pagination-next /-->
-		<!-- /wp:query-pagination -->
+<!-- wp:group {"tagName":"main","className":"localcommerce-product-archive","layout":{"type":"constrained"},"style":{"spacing":{"padding":{"top":"56px","bottom":"72px"}}}} -->
+<main class="wp-block-group localcommerce-product-archive">
+	<!-- wp:group {"className":"localcommerce-product-archive__intro","layout":{"type":"constrained"}} -->
+	<div class="wp-block-group localcommerce-product-archive__intro">
+		<!-- wp:paragraph {"className":"localcommerce-product-archive__eyebrow"} -->
+		<p class="localcommerce-product-archive__eyebrow">Le savoir-faire de notre commerce</p>
+		<!-- /wp:paragraph -->
+		<!-- wp:query-title {"type":"archive","showPrefix":false,"align":"wide","className":"localcommerce-product-archive__title"} /-->
+		<!-- wp:paragraph {"className":"localcommerce-product-archive__description"} -->
+		<p class="localcommerce-product-archive__description">Découvrez les produits, spécialités et services sélectionnés avec soin. Recherchez une référence ou parcourez les catégories pour trouver ce qui vous convient.</p>
+		<!-- /wp:paragraph -->
 	</div>
-	<!-- /wp:query -->
+	<!-- /wp:group -->
+	<!-- wp:localcommerce/featured-products {"limit":12,"columns":3,"showSearch":true,"showCategoryFilter":true,"showSort":true} /-->
 </main>
 <!-- /wp:group -->
 <!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
