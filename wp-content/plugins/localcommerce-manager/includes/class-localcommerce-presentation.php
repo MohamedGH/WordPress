@@ -128,6 +128,7 @@ final class LocalCommerce_Presentation {
 
 		show_admin_bar( false );
 		remove_action( 'wp_head', 'localcommerce_theme_render_seo_metadata', 2 );
+		remove_action( 'wp_head', '_wp_render_title_tag', 1 );
 		add_filter( 'wp_robots', array( $this, 'set_noindex_robots' ), 99 );
 		add_filter( 'pre_get_document_title', array( $this, 'filter_document_title' ), 99 );
 		nocache_headers();
