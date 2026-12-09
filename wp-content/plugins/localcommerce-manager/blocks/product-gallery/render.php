@@ -64,7 +64,7 @@ endif;
 wp_enqueue_script( 'localcommerce-product-gallery-viewer' );
 ?>
 <section <?php echo get_block_wrapper_attributes( array( 'class' => 'localcommerce-product-gallery' ) ); ?> aria-label="<?php echo esc_attr( $gallery_label ); ?>">
-	<div class="localcommerce-product-gallery__grid">
+	<div class="localcommerce-product-gallery__grid<?php echo 1 === count( $images ) ? ' localcommerce-product-gallery__grid--single' : ''; ?>">
 		<?php foreach ( $images as $index => $image ) : ?>
 			<figure class="localcommerce-product-gallery__item<?php echo 0 === $index ? ' localcommerce-product-gallery__item--primary' : ''; ?>">
 				<a
