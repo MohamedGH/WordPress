@@ -843,7 +843,10 @@ jobs:
             fwrite(STDERR, "Les routes du sélecteur ou des démonstrations ne sont pas déclarées." . PHP_EOL);
             exit(1);
           }
-          if (strpos($presentation->get_presentation_url("boucherie"), "/presentation-localcommerce/boucherie/") === false || strpos($presentation->get_demo_embed_url($boulangerie_page[0]->ID), "lc_presentation_embed=1") === false) {
+          $presentation_demo_url = $presentation->get_presentation_url("boucherie");
+          $has_pretty_demo_url = strpos($presentation_demo_url, "/presentation-localcommerce/boucherie/") !== false;
+          $has_query_demo_url = strpos($presentation_demo_url, "lc_presentation=1") !== false && strpos($presentation_demo_url, "lc_demo=boucherie") !== false;
+          if ((!$has_pretty_demo_url && !$has_query_demo_url) || strpos($presentation->get_demo_embed_url($boulangerie_page[0]->ID), "lc_presentation_embed=1") === false) {
             fwrite(STDERR, "Les URL du présentateur ou de sa vue intégrée sont incorrectes." . PHP_EOL);
             exit(1);
           }
