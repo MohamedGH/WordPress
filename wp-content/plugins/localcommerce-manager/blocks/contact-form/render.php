@@ -20,6 +20,17 @@ $status = isset( $_GET['lc_inquiry_status'] ) && is_string( $_GET['lc_inquiry_st
 $privacy_url = get_privacy_policy_url();
 $form_id    = wp_unique_id( 'lc-inquiry-' );
 
+$context_product_id = isset( $_GET['lc_product'] ) ? absint( $_GET['lc_product'] ) : 0;
+$context_product    = $context_product_id ? get_post( $context_product_id ) : null;
+if ( ! $context_product || 'lc_product' !== $context_product->post_type || 'publish' !== $context_product->post_status ) {
+	$context_product_id = 0;
+	$context_product    = null;
+}
+$context_product_title = $context_product ? get_the_title( $context_product ) : '';
+$context_subject        = $context_product
+	? sprintf( __( 'Question à propos de : %s', 'localcommerce-manager' ), $context_product_title )
+	: '';
+
 ?>
 <div <?php echo get_block_wrapper_attributes( array( 'class' => 'localcommerce-contact-form' ) ); ?>>
 	<?php if ( 'sent' === $status ) : ?>
@@ -29,6 +40,14 @@ $form_id    = wp_unique_id( 'lc-inquiry-' );
 	<?php elseif ( 'invalid' === $status || 'error' === $status ) : ?>
 		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--error" role="alert">
 			<?php esc_html_e( 'Votre demande n’a pas pu être enregistrée. Vérifiez les champs et réessayez.', 'localcommerce-manager' ); ?>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( $context_product ) : ?>
+		<div class="localcommerce-contact-form__product-context" role="status">
+			<span class="localcommerce-contact-form__product-context-label"><?php esc_html_e( 'Votre demande concerne', 'localcommerce-manager' ); ?></span>
+			<strong><?php echo esc_html( $context_product_title ); ?></strong>
+			<input type="hidden" name="lc_inquiry[product_id]" value="<?php echo esc_attr( $context_product_id ); ?>">
 		</div>
 	<?php endif; ?>
 
@@ -54,7 +73,7 @@ $form_id    = wp_unique_id( 'lc-inquiry-' );
 
 		<div class="localcommerce-contact-form__field">
 			<label for="<?php echo esc_attr( $form_id . '-subject' ); ?>"><?php esc_html_e( 'Objet de votre demande', 'localcommerce-manager' ); ?></label>
-			<input id="<?php echo esc_attr( $form_id . '-subject' ); ?>" name="lc_inquiry[subject]" type="text" maxlength="160">
+			<input id="<?php echo esc_attr( $form_id . '-subject' ); ?>" name="lc_inquiry[subject]" type="text" maxlength="160" value="<?php echo esc_attr( $context_subject ); ?>">
 		</div>
 
 		<div class="localcommerce-contact-form__field">
