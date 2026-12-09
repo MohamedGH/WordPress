@@ -55,6 +55,10 @@ Depuis **Mon commerce > Démonstrations**, utilise **Lancer la présentation com
 
 La barre du présentateur permet de passer au métier précédent ou suivant, de choisir directement un métier, de revenir au sélecteur et d'activer le plein écran du navigateur. Raccourcis : **← / →** pour changer de démonstration, **1 à 6** pour sélectionner un métier et **Échap** pour quitter le plein écran ou revenir au sélecteur. La route de présentation et ses variantes intégrées sont signalées comme non indexables.
 
+### Comparer plusieurs vitrines
+
+Depuis le sélecteur, clique sur **Comparer plusieurs métiers**, puis choisis deux ou trois cartes et lance la comparaison. Chaque colonne affiche une vraie page métier dans son propre cadre intégré ; la liste déroulante de chaque colonne permet de changer de métier sans quitter la comparaison. Les colonnes restent côte à côte sur ordinateur et deviennent défilables horizontalement sur les petits écrans. L'URL conserve la sélection avec le paramètre `lc_compare`, ce qui permet de partager ou de rouvrir une comparaison précise. Les vitrines ne sont ni copiées ni modifiées.
+
 
 ## WooCommerce
 
