@@ -6,7 +6,7 @@
   "title": "Produits du commerce",
   "category": "widgets",
   "icon": "store",
-  "description": "Affiche une sélection de produits WooCommerce.",
+  "description": "Affiche une sélection de produits du catalogue LocalCommerce.",
   "textdomain": "localcommerce-manager",
   "attributes": {
     "limit": {
