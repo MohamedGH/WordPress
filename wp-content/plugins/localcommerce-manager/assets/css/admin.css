@@ -606,3 +606,34 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+
+.lc-demo-library__presentation-link {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 16px 0 22px;
+	padding: 14px 16px;
+	border: 1px solid #dfe9df;
+	border-radius: 12px;
+	background: linear-gradient(110deg, #f8fbf6, #eef5eb);
+}
+
+.lc-demo-library__presentation-link .button-hero {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.lc-demo-library__presentation-link .dashicons {
+	width: auto;
+	height: auto;
+	font-size: 19px;
+}
+
+.lc-demo-library__presentation-link p {
+	margin: 0;
+	color: #59665f;
+	font-size: 12px;
+}
