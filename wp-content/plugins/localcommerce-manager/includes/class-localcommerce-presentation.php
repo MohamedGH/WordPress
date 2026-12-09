@@ -84,13 +84,15 @@ final class LocalCommerce_Presentation {
 	 * @return string
 	 */
 	public function get_presentation_url( $demo_key = '' ) {
-		$url = home_url( '/presentation-localcommerce/' );
+		$valid_demo = '' !== $demo_key && array_key_exists( $demo_key, LocalCommerce_Demos::instance()->get_demo_definitions() );
 
-		if ( '' !== $demo_key && array_key_exists( $demo_key, LocalCommerce_Demos::instance()->get_demo_definitions() ) ) {
-			$url = home_url( '/presentation-localcommerce/' . rawurlencode( $demo_key ) . '/' );
+		if ( ! get_option( 'permalink_structure' ) ) {
+			$url = add_query_arg( 'lc_presentation', '1', home_url( '/' ) );
+			return $valid_demo ? add_query_arg( 'lc_demo', $demo_key, $url ) : $url;
 		}
 
-		return $url;
+		$url = home_url( '/presentation-localcommerce/' );
+		return $valid_demo ? home_url( '/presentation-localcommerce/' . rawurlencode( $demo_key ) . '/' ) : $url;
 	}
 
 	/**
@@ -113,6 +115,7 @@ final class LocalCommerce_Presentation {
 	public function maybe_render() {
 		if ( get_query_var( 'lc_presentation_embed' ) ) {
 			show_admin_bar( false );
+			add_filter( 'wp_robots', array( $this, 'set_noindex_robots' ), 99 );
 			add_filter( 'body_class', array( $this, 'add_embed_body_class' ) );
 			add_action( 'wp_head', array( $this, 'render_embed_styles' ), 99 );
 			header( 'X-Robots-Tag: noindex, nofollow', true );
@@ -124,10 +127,36 @@ final class LocalCommerce_Presentation {
 		}
 
 		show_admin_bar( false );
+		remove_action( 'wp_head', 'localcommerce_theme_render_seo_metadata', 2 );
+		add_filter( 'wp_robots', array( $this, 'set_noindex_robots' ), 99 );
+		add_filter( 'pre_get_document_title', array( $this, 'filter_document_title' ), 99 );
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow', true );
 		$this->render_presentation_page();
 		exit;
+	}
+
+	/**
+	 * Force les directives de non-indexation du présentateur.
+	 *
+	 * @param array $robots Directives WordPress.
+	 * @return array
+	 */
+	public function set_noindex_robots( $robots ) {
+		return array(
+			'noindex'  => true,
+			'nofollow' => true,
+		);
+	}
+
+	/**
+	 * Titre de document du mode de présentation.
+	 *
+	 * @param string $title Titre calculé par WordPress.
+	 * @return string
+	 */
+	public function filter_document_title( $title ) {
+		return __( 'Présentation commerciale · LocalCommerce', 'localcommerce-manager' );
 	}
 
 	/**
@@ -225,6 +254,7 @@ final class LocalCommerce_Presentation {
 				'icon'      => $demo['icon'],
 				'image'     => $demo['image'],
 				'url'       => $page_url,
+				'presentation_url' => $this->get_presentation_url( $key ),
 			);
 		}
 
@@ -250,7 +280,6 @@ final class LocalCommerce_Presentation {
 		<head>
 			<meta charset="<?php bloginfo( 'charset' ); ?>">
 			<meta name="viewport" content="width=device-width, initial-scale=1">
-			<meta name="robots" content="noindex, nofollow">
 			<title><?php esc_html_e( 'Présentation commerciale · LocalCommerce', 'localcommerce-manager' ); ?></title>
 			<?php wp_head(); ?>
 			<style id="lc-presentation-styles">
@@ -408,7 +437,8 @@ final class LocalCommerce_Presentation {
 					let activeIndex = demos.findIndex((demo) => demo.key === <?php echo wp_json_encode( $selected ); ?>);
 
 					function updateHistory(key) {
-						const url = key ? baseUrl + encodeURIComponent(key) + '/' : baseUrl;
+						const demo = key ? demos.find((item) => item.key === key) : null;
+						const url = demo ? demo.presentation_url : baseUrl;
 						window.history.replaceState({ lcDemo: key || '' }, '', url);
 					}
 
@@ -435,8 +465,6 @@ final class LocalCommerce_Presentation {
 							if (button.classList.contains('lc-presentation__tab')) return;
 							button.disabled = !demos.some((demo) => demo.key === button.dataset.presentationKey);
 						});
-						const status = root.querySelector('[data-presentation-status]');
-						if (status) status.textContent = current + ' / ' + count;
 					}
 
 					function showChooser(updateUrl) {
