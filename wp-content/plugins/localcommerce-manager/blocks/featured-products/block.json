@@ -1,17 +1,33 @@
 {
-  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "$schema": "https://schemas.wp.org/wp/6.6/block.json",
   "apiVersion": 3,
   "name": "localcommerce/featured-products",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "title": "Produits du commerce",
   "category": "widgets",
   "icon": "store",
-  "description": "Affiche une sélection de produits du catalogue LocalCommerce.",
+  "description": "Présente, recherche et filtre les produits du catalogue LocalCommerce.",
   "textdomain": "localcommerce-manager",
   "attributes": {
     "limit": {
       "type": "number",
-      "default": 6
+      "default": 12
+    },
+    "columns": {
+      "type": "number",
+      "default": 3
+    },
+    "showSearch": {
+      "type": "boolean",
+      "default": true
+    },
+    "showCategoryFilter": {
+      "type": "boolean",
+      "default": true
+    },
+    "showSort": {
+      "type": "boolean",
+      "default": true
     }
   },
   "supports": {
