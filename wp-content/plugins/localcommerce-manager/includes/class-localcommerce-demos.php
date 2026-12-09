@@ -700,13 +700,14 @@ final class LocalCommerce_Demos {
 		$headline = esc_html( $demo['headline'] );
 		$lead = esc_html( $demo['lead'] );
 		$shop_name = esc_html( $demo['shop_name'] );
+		$hero_style = esc_attr( 'background-color:' . $accent . ';--lc-demo-image:url("' . esc_url( $demo['image'] ) . '")' );
 		$promise_blocks = '';
 		foreach ( $demo['promise'] as $index => $promise ) {
 			$promise_blocks .= '<!-- wp:paragraph {"className":"lc-demo-promise__item"} --><p class="lc-demo-promise__item"><span aria-hidden="true">' . esc_html( array( '01', '02', '03' )[ $index ] ) . '</span> ' . esc_html( $promise ) . '</p><!-- /wp:paragraph -->';
 		}
 
 		$content  = '<!-- wp:group {"align":"full","className":"lc-demo-hero","style":{"color":{"background":"' . $accent . '"}},"layout":{"type":"constrained"}} -->';
-		$content .= '<div class="wp-block-group alignfull lc-demo-hero" style="background-color:' . $accent . '">';
+		$content .= '<div class="wp-block-group alignfull lc-demo-hero" style="' . $hero_style . '">';
 		$content .= '<!-- wp:paragraph {"className":"lc-demo-hero__eyebrow"} --><p class="lc-demo-hero__eyebrow">' . $icon . ' &nbsp; ' . $eyebrow . ' · EXEMPLE À PERSONNALISER</p><!-- /wp:paragraph -->';
 		$content .= '<!-- wp:heading {"level":1,"className":"lc-demo-hero__title"} --><h1 class="wp-block-heading lc-demo-hero__title">' . $headline . '</h1><!-- /wp:heading -->';
 		$content .= '<!-- wp:paragraph {"className":"lc-demo-hero__lead"} --><p class="lc-demo-hero__lead">' . $lead . '</p><!-- /wp:paragraph -->';
