@@ -14,22 +14,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 $limit      = isset( $attributes['limit'] ) ? absint( $attributes['limit'] ) : 6;
 $limit      = max( 1, min( 12, $limit ) );
 $offer_kind = isset( $attributes['offerKind'] ) ? sanitize_key( $attributes['offerKind'] ) : 'all';
+$demo_key   = isset( $attributes['demoKey'] ) && is_string( $attributes['demoKey'] ) ? sanitize_key( $attributes['demoKey'] ) : '';
 
 if ( ! in_array( $offer_kind, array( 'all', 'commercial', 'anti_waste' ), true ) ) {
 	$offer_kind = 'all';
 }
 
-$offers = get_posts(
-	array(
-		'post_type'              => 'lc_offer',
-		'post_status'            => 'publish',
-		'posts_per_page'         => 60,
-		'orderby'                => 'date',
-		'order'                  => 'DESC',
-		'no_found_rows'          => true,
-		'update_post_meta_cache' => true,
-	)
+$offer_query = array(
+	'post_type'              => 'lc_offer',
+	'post_status'            => 'publish',
+	'posts_per_page'         => 60,
+	'orderby'                => 'date',
+	'order'                  => 'DESC',
+	'no_found_rows'          => true,
+	'update_post_meta_cache' => true,
 );
+if ( '' !== $demo_key ) {
+	$offer_query['meta_query'] = array(
+		array(
+			'key'     => '_lc_demo_key',
+			'value'   => $demo_key,
+			'compare' => '=',
+		),
+	);
+}
+$offers = get_posts( $offer_query );
 
 $now           = current_datetime()->format( 'Y-m-d\TH:i' );
 $visible_offers = array();
@@ -86,6 +95,8 @@ if ( empty( $visible_offers ) ) {
 				<a class="localcommerce-offer-card__link" href="<?php echo esc_url( get_permalink( $offer ) ); ?>">
 					<?php if ( has_post_thumbnail( $offer->ID ) ) : ?>
 						<div class="localcommerce-offer-card__image"><?php echo get_the_post_thumbnail( $offer->ID, 'medium' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress generates the escaped image markup. ?></div>
+					<?php elseif ( wp_http_validate_url( get_post_meta( $offer->ID, '_lc_demo_image', true ) ) && 'https' === wp_parse_url( get_post_meta( $offer->ID, '_lc_demo_image', true ), PHP_URL_SCHEME ) ) : ?>
+						<div class="localcommerce-offer-card__image"><img src="<?php echo esc_url( get_post_meta( $offer->ID, '_lc_demo_image', true ) ); ?>" alt="<?php echo esc_attr( get_post_meta( $offer->ID, '_lc_demo_image_alt', true ) ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>
 					<?php endif; ?>
 					<?php if ( 'anti_waste' === $kind ) : ?>
 						<span class="localcommerce-offer-card__badge"><?php esc_html_e( 'Anti-gaspillage', 'localcommerce-manager' ); ?></span>
