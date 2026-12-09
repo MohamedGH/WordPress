@@ -342,13 +342,36 @@ jobs:
             fwrite(STDERR, "Le bloc catalogue ne présente pas le produit natif." . PHP_EOL);
             exit(1);
           }
-          if (strpos($product_html, 'name="lc_catalog_search"') === false || strpos($product_html, 'name="lc_catalog_category"') === false || strpos($product_html, 'name="lc_catalog_order"') === false || strpos($product_html, "localcommerce-catalogue-pagination") === false) {
-            fwrite(STDERR, "Les contrôles de recherche, catégorie, tri ou pagination du catalogue sont absents." . PHP_EOL);
+          if (strpos($product_html, 'name="lc_catalog_search"') === false || strpos($product_html, 'name="lc_catalog_category"') === false || strpos($product_html, 'name="lc_catalog_order"') === false) {
+            fwrite(STDERR, "Les contrôles de recherche, catégorie ou tri du catalogue sont absents." . PHP_EOL);
             exit(1);
           }
           if (!preg_match('/<label for="([^"]+)">Rechercher un produit<\\/label>\\s*<input[^>]*id="\\1"/', $product_html)) {
             fwrite(STDERR, "Le champ de recherche du catalogue n'est pas correctement associé à son libellé accessible." . PHP_EOL);
             exit(1);
+          }
+
+          $pagination_test_ids = array();
+          for ($pagination_index = 1; $pagination_index <= 2; $pagination_index++) {
+            $pagination_test_id = wp_insert_post(array(
+              "post_type" => "lc_product",
+              "post_status" => "publish",
+              "post_title" => "LocalCommerce Pagination Product " . $pagination_index,
+              "post_content" => "Produit de pagination."
+            ), true);
+            if (is_wp_error($pagination_test_id)) {
+              fwrite(STDERR, "Impossible de créer les produits de test pour la pagination." . PHP_EOL);
+              exit(1);
+            }
+            $pagination_test_ids[] = (int) $pagination_test_id;
+          }
+          $pagination_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":1} /-->");
+          if (strpos($pagination_html, "localcommerce-catalogue-pagination") === false || strpos($pagination_html, "Suivant") === false) {
+            fwrite(STDERR, "La pagination du catalogue ne s'affiche pas lorsque plusieurs pages sont nécessaires." . PHP_EOL);
+            exit(1);
+          }
+          foreach ($pagination_test_ids as $pagination_test_id) {
+            wp_delete_post($pagination_test_id, true);
           }
 
           $_GET["lc_catalog_category"] = (string) (int) $smoke_category["term_id"];
