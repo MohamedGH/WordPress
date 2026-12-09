@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schemas.wp.org/wp/6.6/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/related-products",
+  "version": "1.0.0",
+  "title": "Produits similaires",
+  "category": "widgets",
+  "icon": "grid-view",
+  "description": "Présente des produits publiés dans les mêmes catégories que le produit consulté.",
+  "textdomain": "localcommerce-manager",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
