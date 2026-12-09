@@ -330,9 +330,40 @@ jobs:
           }
           wp_delete_post($test_loss_id, true);
 
-          $product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
+          $smoke_category = wp_insert_term("LocalCommerce Smoke Category", "lc_product_category");
+          if (is_wp_error($smoke_category)) {
+            fwrite(STDERR, "Impossible de créer une catégorie de test pour le catalogue." . PHP_EOL);
+            exit(1);
+          }
+          wp_set_object_terms($test_product_id, array((int) $smoke_category["term_id"]), "lc_product_category");
+
+          $product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6,\"columns\":3,\"showSearch\":true,\"showCategoryFilter\":true,\"showSort\":true} /-->");
           if (strpos($product_html, "LocalCommerce Smoke Product") === false) {
             fwrite(STDERR, "Le bloc catalogue ne présente pas le produit natif." . PHP_EOL);
+            exit(1);
+          }
+          if (strpos($product_html, 'name="lc_catalog_search"') === false || strpos($product_html, 'name="lc_catalog_category"') === false || strpos($product_html, 'name="lc_catalog_order"') === false || strpos($product_html, "localcommerce-catalogue-pagination") === false) {
+            fwrite(STDERR, "Les contrôles de recherche, catégorie, tri ou pagination du catalogue sont absents." . PHP_EOL);
+            exit(1);
+          }
+          if (!preg_match('/<label for="([^"]+)">Rechercher un produit<\\/label>\\s*<input[^>]*id="\\1"/', $product_html)) {
+            fwrite(STDERR, "Le champ de recherche du catalogue n'est pas correctement associé à son libellé accessible." . PHP_EOL);
+            exit(1);
+          }
+
+          $_GET["lc_catalog_category"] = (string) (int) $smoke_category["term_id"];
+          $category_catalog_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
+          unset($_GET["lc_catalog_category"]);
+          if (strpos($category_catalog_html, "LocalCommerce Smoke Product") === false) {
+            fwrite(STDERR, "Le filtre par catégorie ne retourne pas le produit associé." . PHP_EOL);
+            exit(1);
+          }
+
+          $_GET["lc_catalog_search"] = "Produit inexistant pour le test";
+          $empty_catalog_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6} /-->");
+          unset($_GET["lc_catalog_search"]);
+          if (strpos($empty_catalog_html, "Aucun produit ne correspond à ces critères") === false || strpos($empty_catalog_html, "Voir tous les produits") === false) {
+            fwrite(STDERR, "L'état vide du catalogue filtré ne propose pas de récupération." . PHP_EOL);
             exit(1);
           }
           update_option("localcommerce_business_profile", array(
