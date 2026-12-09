@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schemas.wp.org/wp/6.6/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/product-gallery",
+  "version": "1.0.0",
+  "title": "Galerie photos du produit",
+  "category": "widgets",
+  "icon": "format-gallery",
+  "description": "Affiche l’image principale et la galerie de photos du produit consulté.",
+  "textdomain": "localcommerce-manager",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
