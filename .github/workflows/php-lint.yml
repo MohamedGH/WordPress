@@ -105,7 +105,11 @@ jobs:
             "localcommerce/business-info",
             "localcommerce/offers-grid",
             "localcommerce/contact-form",
-            "localcommerce/reservation-form"
+            "localcommerce/reservation-form",
+            "localcommerce/product-gallery",
+            "localcommerce/product-overview",
+            "localcommerce/related-products",
+            "localcommerce/product-contact"
           );
           foreach ($required_blocks as $block) {
             if (!$blocks->is_registered($block)) {
@@ -394,7 +398,7 @@ jobs:
             "phone" => "0102030405",
             "email" => "test@example.test",
             "address" => "1 rue de test",
-            "whatsapp" => "",
+            "whatsapp" => "33612345678",
             "hours" => "Du lundi au samedi",
             "description" => "Commerce de proximité de test",
             "facebook_url" => "https://www.facebook.com/localcommerce-test",
@@ -407,6 +411,75 @@ jobs:
             fwrite(STDERR, "Le bloc Informations du commerce ne rend pas le profil et les réseaux sociaux." . PHP_EOL);
             exit(1);
           }
+
+          update_post_meta($test_product_id, "_lc_product_price_unit", "kg");
+          update_post_meta($test_product_id, "_lc_attr_origin", "Production locale");
+          delete_post_thumbnail($test_product_id);
+          delete_post_meta($test_product_id, "_lc_product_gallery");
+          $registered_product_meta = get_registered_meta_keys("post", "lc_product");
+          if (!isset($registered_product_meta["_lc_product_gallery"]) || !isset($registered_product_meta["_lc_product_price_unit"])) {
+            fwrite(STDERR, "Les métadonnées de galerie ou d’unité de prix du produit ne sont pas déclarées." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_product_id, "_lc_product_gallery", array(-1, "invalid", 999999));
+          if (!empty(get_post_meta($test_product_id, "_lc_product_gallery", true))) {
+            fwrite(STDERR, "La galerie accepte des pièces jointes qui ne sont pas des images valides." . PHP_EOL);
+            exit(1);
+          }
+
+          $similar_product_id = wp_insert_post(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "post_title" => "LocalCommerce Related Smoke Product",
+            "post_content" => "Produit similaire de test."
+          ), true);
+          if (is_wp_error($similar_product_id)) {
+            fwrite(STDERR, "Impossible de créer un produit similaire pour le test." . PHP_EOL);
+            exit(1);
+          }
+          wp_set_object_terms($similar_product_id, array((int) $smoke_category["term_id"]), "lc_product_category");
+
+          $GLOBALS["post"] = get_post($test_product_id);
+          setup_postdata($GLOBALS["post"]);
+          $gallery_html = do_blocks("<!-- wp:localcommerce/product-gallery /-->");
+          if (strpos($gallery_html, "Les photos de ce produit seront bientôt disponibles") === false) {
+            fwrite(STDERR, "La galerie produit sans images n'affiche pas son état vide." . PHP_EOL);
+            exit(1);
+          }
+
+          $overview_html = do_blocks("<!-- wp:localcommerce/product-overview /-->");
+          if (strpos($overview_html, "localcommerce-product-price") === false || strpos($overview_html, "au kg") === false || strpos($overview_html, "Production locale") === false) {
+            fwrite(STDERR, "Le bloc prix et informations métier ne restitue pas les données du produit." . PHP_EOL);
+            exit(1);
+          }
+
+          $GLOBALS["post"] = get_post($test_product_id);
+          setup_postdata($GLOBALS["post"]);
+          $related_html = do_blocks("<!-- wp:localcommerce/related-products /-->");
+          if (strpos($related_html, "LocalCommerce Related Smoke Product") === false || strpos($related_html, "Vous aimerez aussi") === false) {
+            fwrite(STDERR, "Les produits similaires ne retournent pas les produits de la même catégorie." . PHP_EOL);
+            exit(1);
+          }
+
+          $GLOBALS["post"] = get_post($test_product_id);
+          setup_postdata($GLOBALS["post"]);
+          $product_contact_html = do_blocks("<!-- wp:localcommerce/product-contact /-->");
+          if (strpos($product_contact_html, "Parlons de ce produit") === false || strpos($product_contact_html, "tel:0102030405") === false || strpos($product_contact_html, "mailto:test@example.test") === false || strpos($product_contact_html, "wa.me/33612345678") === false) {
+            fwrite(STDERR, "Le bloc de contact produit n'affiche pas les moyens de contact configurés." . PHP_EOL);
+            exit(1);
+          }
+
+          $_GET["lc_product"] = (string) $test_product_id;
+          $GLOBALS["post"] = get_post($test_product_id);
+          setup_postdata($GLOBALS["post"]);
+          $context_contact_html = do_blocks("<!-- wp:localcommerce/contact-form /-->");
+          unset($_GET["lc_product"]);
+          if (strpos($context_contact_html, 'name="lc_inquiry[product_id]"') === false || strpos($context_contact_html, 'value="Question à propos de : LocalCommerce Smoke Product"') === false) {
+            fwrite(STDERR, "Le formulaire de contact ne préremplit pas le produit concerné." . PHP_EOL);
+            exit(1);
+          }
+          wp_reset_postdata();
+          wp_delete_post($similar_product_id, true);
 
           ob_start();
           localcommerce_theme_render_seo_metadata();
@@ -439,6 +512,8 @@ jobs:
             exit(1);
           }
           update_post_meta($test_inquiry_id, "_lc_inquiry_name", "Visiteur test");
+          update_post_meta($test_inquiry_id, "_lc_inquiry_product_id", $test_product_id);
+          update_post_meta($test_inquiry_id, "_lc_inquiry_product_name", "LocalCommerce Smoke Product");
           update_post_meta($test_inquiry_id, "_lc_inquiry_email", "visitor@example.test");
           update_post_meta($test_inquiry_id, "_lc_inquiry_status", "in_progress");
           update_post_meta($test_inquiry_id, "_lc_inquiry_type", "reservation");
@@ -525,7 +600,7 @@ jobs:
 
           $export_result = call_user_func($privacy_exporters["localcommerce-inquiries"]["callback"], "visitor@example.test", 1);
           $export_json = wp_json_encode($export_result);
-          if (strpos($export_json, "Visiteur test") === false || strpos($export_json, "Note interne de test") === false || strpos($export_json, "2026-12-08") === false || strpos($export_json, "Produit de test") === false || strpos($export_json, "11:30") === false) {
+          if (strpos($export_json, "Visiteur test") === false || strpos($export_json, "Note interne de test") === false || strpos($export_json, "2026-12-08") === false || strpos($export_json, "Produit de test") === false || strpos($export_json, "LocalCommerce Smoke Product") === false || strpos($export_json, "11:30") === false) {
             fwrite(STDERR, "L'export des données personnelles ne contient pas les données CRM." . PHP_EOL);
             exit(1);
           }
