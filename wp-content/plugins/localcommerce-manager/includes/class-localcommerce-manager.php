@@ -637,22 +637,39 @@ final class LocalCommerce_Manager {
 		}
 
 		$price_mode = get_post_meta( $product_id, '_lc_product_price_mode', true );
-		$price      = (float) get_post_meta( $product_id, '_lc_product_price', true );
-		$markup     = '';
-
-		if ( $price > 0 && 'hide' !== $price_mode ) {
-			$markup .= '<p class="localcommerce-product-detail-price"><strong>';
-			$markup .= esc_html( number_format_i18n( $price, 2 ) . ' €' );
-			$markup .= '</strong></p>';
+		$price      = max( 0, (float) get_post_meta( $product_id, '_lc_product_price', true ) );
+		$price_unit = get_post_meta( $product_id, '_lc_product_price_unit', true );
+		$price_units = array(
+			'unit'    => __( 'à la pièce', 'localcommerce-manager' ),
+			'kg'      => __( 'au kg', 'localcommerce-manager' ),
+			'100g'    => __( 'aux 100 g', 'localcommerce-manager' ),
+			'l'       => __( 'au litre', 'localcommerce-manager' ),
+			'm'       => __( 'au mètre', 'localcommerce-manager' ),
+			'hour'    => __( 'à l’heure', 'localcommerce-manager' ),
+			'package' => __( 'au forfait', 'localcommerce-manager' ),
+		);
+		if ( ! isset( $price_units[ $price_unit ] ) ) {
+			$price_unit = 'unit';
 		}
+
+		$markup = '<section class="localcommerce-product-price" aria-label="' . esc_attr__( 'Prix du produit', 'localcommerce-manager' ) . '">';
+		if ( 'hide' === $price_mode || 0 >= $price ) {
+			$markup .= '<span class="localcommerce-product-price__label">' . esc_html__( 'Tarif', 'localcommerce-manager' ) . '</span>';
+			$markup .= '<strong class="localcommerce-product-price__on-request">' . esc_html__( 'Prix sur demande', 'localcommerce-manager' ) . '</strong>';
+		} else {
+			$markup .= '<span class="localcommerce-product-price__label">' . esc_html__( 'Prix', 'localcommerce-manager' ) . '</span>';
+			$markup .= '<strong class="localcommerce-product-price__amount">' . esc_html( number_format_i18n( $price, 2 ) ) . '&nbsp;€</strong>';
+			$markup .= '<span class="localcommerce-product-price__unit">' . esc_html( $price_units[ $price_unit ] ) . '</span>';
+		}
+		$markup .= '</section>';
 
 		if ( empty( $values ) ) {
 			return $markup;
 		}
 
-		$markup .= '<section class="localcommerce-product-attributes">';
-		$markup .= '<h2>' . esc_html__( 'Informations complémentaires', 'localcommerce-manager' ) . '</h2>';
-		$markup .= '<dl>';
+		$markup .= '<section class="localcommerce-product-attributes" aria-labelledby="localcommerce-product-attributes-title">';
+		$markup .= '<h2 id="localcommerce-product-attributes-title">' . esc_html__( 'Caractéristiques du produit', 'localcommerce-manager' ) . '</h2>';
+		$markup .= '<dl class="localcommerce-product-attributes__grid">';
 
 		foreach ( $values as $label => $value ) {
 			$markup .= '<div class="localcommerce-product-attributes__row">';
@@ -665,7 +682,6 @@ final class LocalCommerce_Manager {
 
 		return $markup;
 	}
-
 
 	/**
 	 * Ajoute les informations commerciales à la fiche publique d'une offre.
