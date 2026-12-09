@@ -39,7 +39,7 @@
 
 	document.addEventListener( 'click', function ( event ) {
 		const link = event.target.closest( 'a[data-lc-gallery-image]' );
-		if ( ! link || ! ( 'showModal' in HTMLDialogElement.prototype ) ) {
+		if ( ! link || 'undefined' === typeof HTMLDialogElement || ! ( 'showModal' in HTMLDialogElement.prototype ) ) {
 			return;
 		}
 
