@@ -2,7 +2,7 @@
   "$schema": "https://schemas.wp.org/wp/6.6/block.json",
   "apiVersion": 3,
   "name": "localcommerce/featured-products",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "title": "Produits du commerce",
   "category": "widgets",
   "icon": "store",
@@ -28,6 +28,10 @@
     "showSort": {
       "type": "boolean",
       "default": true
+    },
+    "demoKey": {
+      "type": "string",
+      "default": ""
     }
   },
   "supports": {
