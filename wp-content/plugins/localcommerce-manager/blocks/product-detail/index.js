@@ -28,6 +28,13 @@
 	}
 
 	register(
+		'localcommerce/product-overview',
+		__( 'Prix et informations métier', 'localcommerce-manager' ),
+		'list-view',
+		__( 'Affiche le prix et les caractéristiques métier renseignés dans le panneau du produit.', 'localcommerce-manager' ),
+		__( 'Le bloc reprend automatiquement les informations du produit consulté.', 'localcommerce-manager' )
+	);
+	register(
 		'localcommerce/product-gallery',
 		__( 'Galerie photos du produit', 'localcommerce-manager' ),
 		'format-gallery',
