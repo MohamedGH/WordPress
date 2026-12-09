@@ -159,6 +159,7 @@ final class LocalCommerce_Privacy {
 					array( 'name' => __( 'Adresse e-mail', 'localcommerce-manager' ), 'value' => (string) get_post_meta( $inquiry->ID, '_lc_inquiry_email', true ) ),
 					array( 'name' => __( 'Téléphone', 'localcommerce-manager' ), 'value' => (string) get_post_meta( $inquiry->ID, '_lc_inquiry_phone', true ) ),
 					array( 'name' => __( 'Objet', 'localcommerce-manager' ), 'value' => (string) get_post_meta( $inquiry->ID, '_lc_inquiry_subject', true ) ),
+					array( 'name' => __( 'Produit concerné', 'localcommerce-manager' ), 'value' => (string) get_post_meta( $inquiry->ID, '_lc_inquiry_product_name', true ) ),
 					array( 'name' => __( 'Message', 'localcommerce-manager' ), 'value' => (string) $inquiry->post_content ),
 					array( 'name' => __( 'Statut de traitement', 'localcommerce-manager' ), 'value' => (string) $status ),
 					array( 'name' => __( 'Type de demande', 'localcommerce-manager' ), 'value' => (string) get_post_meta( $inquiry->ID, '_lc_inquiry_type', true ) ),
