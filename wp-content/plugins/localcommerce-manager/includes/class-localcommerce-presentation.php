@@ -522,17 +522,19 @@ final class LocalCommerce_Presentation {
 					function updateComparisonSelection() {
 						root.querySelectorAll('[data-presentation-card]').forEach((card) => {
 							const selected = comparisonKeys.includes(card.dataset.presentationKey);
+							const atLimit = selectingComparison && comparisonKeys.length >= 3 && !selected;
+							card.disabled = atLimit;
 							card.classList.toggle('is-selected', selectingComparison && selected);
 							card.setAttribute('aria-pressed', selected ? 'true' : 'false');
 							const state = card.querySelector('.lc-presentation-card__state');
-							if (state) state.textContent = selectingComparison ? (selected ? 'Sélectionné' : 'Ajouter à la comparaison') : 'Ouvrir la vitrine';
+							if (state) state.textContent = selectingComparison ? (selected ? 'Sélectionné' : (atLimit ? 'Maximum atteint' : 'Ajouter à la comparaison')) : 'Ouvrir la vitrine';
 						});
 						compareToggle.textContent = selectingComparison ? '× Annuler la sélection' : '▦ Comparer plusieurs métiers';
 						compareLaunch.hidden = !selectingComparison;
 						compareLaunch.disabled = comparisonKeys.length < 2;
 						compareLaunch.textContent = 'Comparer ' + comparisonKeys.length + ' vitrine' + (comparisonKeys.length > 1 ? 's' : '');
 						compareHint.hidden = !selectingComparison;
-						compareHint.textContent = selectingComparison ? 'Choisis 2 ou 3 métiers. Les vitrines seront affichées côte à côte.' : '';
+						compareHint.textContent = selectingComparison ? (comparisonKeys.length >= 3 ? 'Trois métiers sélectionnés. Retire une carte pour en choisir une autre.' : 'Choisis encore ' + Math.max(0, 2 - comparisonKeys.length) + ' métier(s), puis lance la comparaison (3 maximum).') : '';
 					}
 
 					function updateCompareSelectors() {
