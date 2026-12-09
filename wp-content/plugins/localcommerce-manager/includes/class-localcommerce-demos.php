@@ -700,7 +700,7 @@ final class LocalCommerce_Demos {
 		$headline = esc_html( $demo['headline'] );
 		$lead = esc_html( $demo['lead'] );
 		$shop_name = esc_html( $demo['shop_name'] );
-		$hero_style = esc_attr( 'background-color:' . $accent . ';--lc-demo-image:url("' . esc_url( $demo['image'] ) . '")' );
+		$hero_style = esc_attr( "background-color:" . $accent . ";--lc-demo-image:url('" . esc_url( $demo['image'] ) . "')" );
 		$promise_blocks = '';
 		foreach ( $demo['promise'] as $index => $promise ) {
 			$promise_blocks .= '<!-- wp:paragraph {"className":"lc-demo-promise__item"} --><p class="lc-demo-promise__item"><span aria-hidden="true">' . esc_html( array( '01', '02', '03' )[ $index ] ) . '</span> ' . esc_html( $promise ) . '</p><!-- /wp:paragraph -->';
