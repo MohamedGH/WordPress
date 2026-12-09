@@ -6,7 +6,7 @@ Description: Thème bloc WordPress sobre et flexible pour les commerces indépen
 Requires at least: 6.6
 Tested up to: 6.7
 Requires PHP: 8.1
-Version: 0.3.0
+Version: 0.4.0
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: localcommerce-theme
@@ -170,60 +170,210 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 }
 
 
-/* Native product catalog cards. */
+/* Native LocalCommerce product catalogue. */
+.localcommerce-featured-products {
+	width: 100%;
+}
+
 .localcommerce-featured-products__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-	gap: 1.25rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+	align-items: stretch;
+	gap: clamp(1rem, 2.2vw, 1.5rem);
 }
 
 .localcommerce-product-card {
+	min-width: 0;
+	height: 100%;
 	overflow: hidden;
-	padding: 1rem;
-	border: 1px solid #e2e8e4;
-	border-radius: 12px;
+	border: 1px solid #e6ebe7;
+	border-radius: 18px;
 	background: #fff;
+	box-shadow: 0 3px 14px rgba(27, 49, 37, .055);
+	transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.localcommerce-product-card:hover {
+	transform: translateY(-4px);
+	border-color: #c8d8ce;
+	box-shadow: 0 14px 32px rgba(27, 49, 37, .12);
 }
 
 .localcommerce-product-card__link {
-	display: block;
+	display: flex;
+	height: 100%;
+	flex-direction: column;
 	color: inherit;
 	text-decoration: none;
 }
 
+.localcommerce-product-card__link:focus-visible {
+	position: relative;
+	z-index: 1;
+	outline: 3px solid #d9a441;
+	outline-offset: -3px;
+	border-radius: 18px;
+}
+
 .localcommerce-product-card__image {
-	margin: -1rem -1rem 1rem;
+	position: relative;
+	display: grid;
 	aspect-ratio: 4 / 3;
 	overflow: hidden;
-	background: #f3f4f1;
+	place-items: center;
+	background: linear-gradient(135deg, #f3f6f2 0%, #e8eee8 100%);
 }
 
 .localcommerce-product-card__image img {
+	display: block;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
+	transition: transform .45s cubic-bezier(.2, .7, .2, 1);
+}
+
+.localcommerce-product-card:hover .localcommerce-product-card__image img {
+	transform: scale(1.055);
+}
+
+.localcommerce-product-card__image-placeholder {
+	display: grid;
+	gap: .4rem;
+	justify-items: center;
+	color: #718078;
+	font-size: .82rem;
+	font-weight: 600;
+	letter-spacing: .02em;
+}
+
+.localcommerce-product-card__image-placeholder-mark {
+	display: grid;
+	width: 3rem;
+	height: 3rem;
+	place-items: center;
+	border: 1px solid rgba(36, 91, 74, .14);
+	border-radius: 50%;
+	background: rgba(255, 255, 255, .72);
+	color: #245b4a;
+	font-size: 1.35rem;
+}
+
+.localcommerce-product-card__content {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: .65rem;
+	padding: 1.15rem 1.2rem 1.25rem;
 }
 
 .localcommerce-product-card__title {
-	margin: .25rem 0 .6rem;
-	font-size: 1.1rem;
+	margin: 0;
+	color: #202820;
+	font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+	font-weight: 700;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
 }
 
 .localcommerce-product-card__price,
 .localcommerce-product-detail-price {
+	margin: 0;
 	color: #245b4a;
-	font-size: 1.2rem;
-	font-weight: 700;
+	font-size: 1.25rem;
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -.025em;
 }
 
 .localcommerce-product-card__excerpt {
-	margin: .6rem 0 0;
-	color: #59665f;
+	display: -webkit-box;
+	overflow: hidden;
+	margin: 0;
+	color: #647169;
 	font-size: .9rem;
+	line-height: 1.55;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+.localcommerce-product-card__action {
+	display: inline-flex;
+	align-items: center;
+	gap: .45rem;
+	margin-top: auto;
+	padding-top: .35rem;
+	color: #245b4a;
+	font-size: .88rem;
+	font-weight: 750;
+	transition: color .2s ease, gap .2s ease;
+}
+
+.localcommerce-product-card__action span {
+	font-size: 1.1rem;
+	transition: transform .2s ease;
+}
+
+.localcommerce-product-card:hover .localcommerce-product-card__action {
+	gap: .7rem;
+	color: #173f33;
+}
+
+.localcommerce-product-card:hover .localcommerce-product-card__action span {
+	transform: translateX(3px);
+}
+
+.localcommerce-featured-products__empty {
+	display: grid;
+	justify-items: center;
+	gap: .55rem;
+	padding: clamp(2rem, 6vw, 4rem) 1.5rem;
+	border: 1px dashed #cbd8ce;
+	border-radius: 18px;
+	background: #f7faf7;
+	text-align: center;
+}
+
+.localcommerce-featured-products__empty-mark {
+	display: grid;
+	width: 3rem;
+	height: 3rem;
+	place-items: center;
+	border-radius: 50%;
+	background: #e8eee9;
+	color: #245b4a;
+	font-size: 1.35rem;
+}
+
+.localcommerce-featured-products__empty-title {
+	margin: .25rem 0 0;
+	color: #202820;
+	font-size: 1.1rem;
+	font-weight: 750;
+}
+
+.localcommerce-featured-products__empty-text {
+	max-width: 34rem;
+	margin: 0;
+	color: #647169;
+	font-size: .94rem;
 }
 
 .localcommerce-product-detail-price {
 	margin: 1rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.localcommerce-product-card,
+	.localcommerce-product-card__image img,
+	.localcommerce-product-card__action,
+	.localcommerce-product-card__action span {
+		transition: none;
+	}
+
+	.localcommerce-product-card:hover {
+		transform: none;
+	}
 }
 
 
