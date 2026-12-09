@@ -1054,6 +1054,15 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 	align-items: stretch;
 }
 
+.localcommerce-product-gallery__grid--single {
+	grid-template-columns: minmax(0, 1fr);
+	grid-auto-rows: auto;
+}
+
+.localcommerce-product-gallery__grid--single .localcommerce-product-gallery__item--primary .localcommerce-product-gallery__link {
+	min-height: clamp(280px, 42vw, 560px);
+}
+
 .localcommerce-product-gallery__item {
 	position: relative;
 	min-width: 0;
