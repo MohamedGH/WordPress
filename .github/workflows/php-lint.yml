@@ -57,9 +57,9 @@ jobs:
           const vm = require("node:vm");
           const path = "wp-content/plugins/localcommerce-manager/includes/class-localcommerce-presentation.php";
           const source = fs.readFileSync(path, "utf8");
-          const match = source.match(/<script>\\s*([\\s\\S]*?)\\s*<\\/script>/);
+          const match = source.match(/<script>\s*([\s\S]*?)\s*<\/script>/);
           if (!match) throw new Error("Script du présentateur introuvable.");
-          const javascript = match[1].replace(/<\\?php[\\s\\S]*?\\?>/g, "[]");
+          const javascript = match[1].replace(/<\?php[\s\S]*?\?>/g, "[]");
           new vm.Script(javascript, { filename: path + " (inline JavaScript)" });
           console.log("JavaScript embarqué du présentateur valide.");
           NODE
