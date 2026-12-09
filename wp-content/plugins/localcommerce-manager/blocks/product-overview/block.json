@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schemas.wp.org/wp/6.6/block.json",
+  "apiVersion": 3,
+  "name": "localcommerce/product-overview",
+  "version": "1.0.0",
+  "title": "Prix et informations métier",
+  "category": "widgets",
+  "icon": "list-view",
+  "description": "Affiche le prix et les caractéristiques métier du produit consulté.",
+  "textdomain": "localcommerce-manager",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "render": "file:./render.php"
+}
