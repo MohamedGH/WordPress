@@ -727,6 +727,134 @@ jobs:
             exit(1);
           }
 
+          $demo_manager = LocalCommerce_Demos::instance();
+          $demo_definitions = $demo_manager->get_demo_definitions();
+          $expected_demo_keys = array("boucherie", "boulangerie", "fleuriste", "epicerie", "mode", "decoration");
+          if (6 !== count($demo_definitions) || array_diff($expected_demo_keys, array_keys($demo_definitions))) {
+            fwrite(STDERR, "La bibliothèque ne contient pas les six démonstrations métiers attendues." . PHP_EOL);
+            exit(1);
+          }
+          if (!has_action("admin_post_lc_install_demos", array($demo_manager, "handle_install")) || !has_action("admin_post_lc_delete_demos", array($demo_manager, "handle_delete"))) {
+            fwrite(STDERR, "Les actions d'installation ou de nettoyage des démonstrations ne sont pas enregistrées." . PHP_EOL);
+            exit(1);
+          }
+
+          $demo_profile_before = get_option("localcommerce_business_profile", array());
+          $manual_demo_sentinel_page = wp_insert_post(array(
+            "post_type" => "page",
+            "post_status" => "private",
+            "post_title" => "LocalCommerce Manual Page Must Survive Demo Cleanup"
+          ), true);
+          $manual_demo_sentinel_product = wp_insert_post(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "post_title" => "LocalCommerce Manual Product Must Survive Demo Cleanup"
+          ), true);
+          if (is_wp_error($manual_demo_sentinel_page) || is_wp_error($manual_demo_sentinel_product)) {
+            fwrite(STDERR, "Impossible de créer les contenus sentinelles pour vérifier le nettoyage des démos." . PHP_EOL);
+            exit(1);
+          }
+
+          $demo_install = $demo_manager->install_all_demos();
+          if (6 !== $demo_install["pages"] || 24 !== $demo_install["products"] || 6 !== $demo_install["offers"]) {
+            fwrite(STDERR, "L'import des démos n'a pas créé les six pages, 24 produits et six offres attendus : " . wp_json_encode($demo_install) . PHP_EOL);
+            exit(1);
+          }
+          $demo_install_repeat = $demo_manager->install_all_demos();
+          if (0 !== $demo_install_repeat["pages"] || 0 !== $demo_install_repeat["products"] || 0 !== $demo_install_repeat["offers"] || 36 !== $demo_install_repeat["skipped"]) {
+            fwrite(STDERR, "L'import répété des démonstrations a créé des doublons." . PHP_EOL);
+            exit(1);
+          }
+
+          $demo_page_ids = get_posts(array(
+            "post_type" => "page",
+            "post_status" => "publish",
+            "posts_per_page" => -1,
+            "fields" => "ids",
+            "meta_query" => array(array("key" => "_lc_demo_managed", "value" => "1"))
+          ));
+          $demo_product_ids = get_posts(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "posts_per_page" => -1,
+            "fields" => "ids",
+            "meta_query" => array(array("key" => "_lc_demo_managed", "value" => "1"))
+          ));
+          $demo_offer_ids = get_posts(array(
+            "post_type" => "lc_offer",
+            "post_status" => "publish",
+            "posts_per_page" => -1,
+            "fields" => "ids",
+            "meta_query" => array(array("key" => "_lc_demo_managed", "value" => "1"))
+          ));
+          if (6 !== count($demo_page_ids) || 24 !== count($demo_product_ids) || 6 !== count($demo_offer_ids)) {
+            fwrite(STDERR, "Les contenus publiés de la bibliothèque ne correspondent pas aux volumes prévus." . PHP_EOL);
+            exit(1);
+          }
+          if (wp_json_encode($demo_profile_before) !== wp_json_encode(get_option("localcommerce_business_profile", array()))) {
+            fwrite(STDERR, "L'installation des démonstrations a modifié le profil réel de l'établissement." . PHP_EOL);
+            exit(1);
+          }
+
+          $boucherie_product_html = do_blocks("<!-- wp:localcommerce/featured-products {\"limit\":6,\"showSearch\":false,\"showCategoryFilter\":false,\"showSort\":false,\"demoKey\":\"boucherie\"} /-->");
+          if (strpos($boucherie_product_html, "Entrecôte maturée") === false || strpos($boucherie_product_html, "Pain de campagne au levain") !== false || strpos($boucherie_product_html, "images.unsplash.com") === false) {
+            fwrite(STDERR, "Le bloc produits de la boucherie ne filtre pas sa démonstration ou n'affiche pas ses visuels." . PHP_EOL);
+            exit(1);
+          }
+          $boulangerie_offers_html = do_blocks("<!-- wp:localcommerce/offers-grid {\"limit\":6,\"offerKind\":\"all\",\"demoKey\":\"boulangerie\"} /-->");
+          if (strpos($boulangerie_offers_html, "Lot de 4 viennoiseries") === false || strpos($boulangerie_offers_html, "Panier grillades à partager") !== false || strpos($boulangerie_offers_html, "images.unsplash.com") === false) {
+            fwrite(STDERR, "Le bloc Offres ne filtre pas les offres selon la démonstration métier ou n'affiche pas ses visuels." . PHP_EOL);
+            exit(1);
+          }
+
+          $boulangerie_page = get_posts(array(
+            "post_type" => "page",
+            "post_status" => "publish",
+            "posts_per_page" => 1,
+            "meta_query" => array(array("key" => "_lc_demo_record_key", "value" => "page-boulangerie"))
+          ));
+          if (!$boulangerie_page || strpos($boulangerie_page[0]->post_content, '"demoKey":"boulangerie"') === false || strpos($boulangerie_page[0]->post_content, "Du bon pain") === false) {
+            fwrite(STDERR, "La page d'accueil de démonstration boulangerie n'utilise pas ses textes et son catalogue dédiés." . PHP_EOL);
+            exit(1);
+          }
+
+          $demo_kg_products = get_posts(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "posts_per_page" => 1,
+            "meta_query" => array(
+              array("key" => "_lc_demo_key", "value" => "boucherie"),
+              array("key" => "_lc_product_price_unit", "value" => "kg")
+            )
+          ));
+          if (!$demo_kg_products || !wp_http_validate_url(get_post_meta($demo_kg_products[0]->ID, "_lc_demo_image", true)) || "" === get_post_meta($demo_kg_products[0]->ID, "_lc_attr_origin", true)) {
+            fwrite(STDERR, "Les produits d'exemple n'ont pas conservé leurs visuels ou leurs attributs métier dédiés." . PHP_EOL);
+            exit(1);
+          }
+
+          $demo_cleanup = $demo_manager->delete_all_demos();
+          if (36 !== $demo_cleanup["deleted"]) {
+            fwrite(STDERR, "Le nettoyage n'a pas supprimé exactement les contenus gérés par la bibliothèque." . PHP_EOL);
+            exit(1);
+          }
+          if (get_post($manual_demo_sentinel_page) === null || get_post($manual_demo_sentinel_product) === null) {
+            fwrite(STDERR, "Le nettoyage des démonstrations a supprimé un contenu manuel." . PHP_EOL);
+            exit(1);
+          }
+          $remaining_demo_products = get_posts(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "posts_per_page" => -1,
+            "fields" => "ids",
+            "meta_query" => array(array("key" => "_lc_demo_managed", "value" => "1"))
+          ));
+          if (!empty($remaining_demo_products) || wp_json_encode($demo_profile_before) !== wp_json_encode(get_option("localcommerce_business_profile", array()))) {
+            fwrite(STDERR, "Le nettoyage a laissé des produits de démonstration ou modifié le profil du commerce." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($manual_demo_sentinel_page, true);
+          wp_delete_post($manual_demo_sentinel_product, true);
+
           wp_delete_post($test_product_id, true);
           echo "LocalCommerce WordPress smoke test: OK" . PHP_EOL;
           PHP
