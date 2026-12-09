@@ -418,6 +418,14 @@ final class LocalCommerce_Demos {
 				</div>
 			</header>
 
+			<div class="lc-demo-library__presentation-link">
+				<a class="button button-primary button-hero" href="<?php echo esc_url( LocalCommerce_Presentation::instance()->get_presentation_url() ); ?>" target="_blank" rel="noopener noreferrer">
+					<span class="dashicons dashicons-controls-play" aria-hidden="true"></span>
+					<?php esc_html_e( 'Lancer la présentation commerciale', 'localcommerce-manager' ); ?>
+				</a>
+				<p><?php esc_html_e( 'Ouvre les six vitrines dans une interface sans administration, avec navigation et plein écran.', 'localcommerce-manager' ); ?></p>
+			</div>
+
 			<?php if ( isset( $_GET['installed'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['installed'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p>
 					<?php
