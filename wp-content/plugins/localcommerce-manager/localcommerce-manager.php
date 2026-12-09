@@ -27,6 +27,7 @@ require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-admin.ph
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-privacy.php';
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-stock.php';
 require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-sales.php';
+require_once LOCALCOMMERCE_MANAGER_PATH . 'includes/class-localcommerce-demos.php';
 
 /**
  * Démarre les services du plugin.
@@ -43,6 +44,7 @@ function localcommerce_manager_init() {
 	LocalCommerce_Privacy::instance()->init();
 	LocalCommerce_Stock::instance()->init();
 	LocalCommerce_Sales::instance()->init();
+	LocalCommerce_Demos::instance()->init();
 }
 add_action( 'plugins_loaded', 'localcommerce_manager_init' );
 
