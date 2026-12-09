@@ -373,6 +373,7 @@ final class LocalCommerce_Manager {
 
 		$product_detail_blocks = array(
 			'product-gallery'   => 'localcommerce/product-gallery',
+			'product-overview'  => 'localcommerce/product-overview',
 			'related-products'  => 'localcommerce/related-products',
 			'product-contact'   => 'localcommerce/product-contact',
 		);
