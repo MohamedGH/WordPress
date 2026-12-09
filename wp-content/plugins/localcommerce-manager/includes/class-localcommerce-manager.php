@@ -277,6 +277,7 @@ final class LocalCommerce_Manager {
 			'localcommerce-product-attributes-editor'   => 'blocks/product-attributes/index.js',
 			'localcommerce-contact-form-editor'          => 'blocks/contact-form/index.js',
 			'localcommerce-reservation-form-editor'       => 'blocks/reservation-form/index.js',
+			'localcommerce-product-detail-editor'         => 'blocks/product-detail/index.js',
 		);
 
 		foreach ( $scripts as $handle => $relative_path ) {
@@ -295,6 +296,17 @@ final class LocalCommerce_Manager {
 			);
 
 			wp_set_script_translations( $handle, 'localcommerce-manager' );
+		}
+
+		$gallery_viewer_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/product-gallery/viewer.js';
+		if ( file_exists( $gallery_viewer_path ) ) {
+			wp_register_script(
+				'localcommerce-product-gallery-viewer',
+				LOCALCOMMERCE_MANAGER_URL . 'blocks/product-gallery/viewer.js',
+				array(),
+				(string) filemtime( $gallery_viewer_path ),
+				true
+			);
 		}
 	}
 
@@ -357,6 +369,24 @@ final class LocalCommerce_Manager {
 					'editor_script' => 'localcommerce-contact-form-editor',
 				)
 			);
+		}
+
+		$product_detail_blocks = array(
+			'product-gallery'   => 'localcommerce/product-gallery',
+			'related-products'  => 'localcommerce/related-products',
+			'product-contact'   => 'localcommerce/product-contact',
+		);
+
+		foreach ( $product_detail_blocks as $directory => $block_name ) {
+			$block_path = LOCALCOMMERCE_MANAGER_PATH . 'blocks/' . $directory;
+			if ( function_exists( 'register_block_type' ) && file_exists( $block_path . '/block.json' ) ) {
+				register_block_type(
+					$block_path,
+					array(
+						'editor_script' => 'localcommerce-product-detail-editor',
+					)
+				);
+			}
 		}
 	}
 
