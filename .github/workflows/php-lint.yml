@@ -832,6 +832,29 @@ jobs:
             exit(1);
           }
 
+          $presentation = LocalCommerce_Presentation::instance();
+          if (!has_filter("query_vars", array($presentation, "register_query_vars")) || !has_action("template_redirect", array($presentation, "maybe_render"))) {
+            fwrite(STDERR, "Le mode de présentation n'enregistre pas ses filtres et sa route front-end." . PHP_EOL);
+            exit(1);
+          }
+          $presentation->register_rewrite_rules();
+          global $wp_rewrite;
+          if (!isset($wp_rewrite->extra_rules_top["^presentation-localcommerce/?$"]) || !isset($wp_rewrite->extra_rules_top["^presentation-localcommerce/([^/]+)/?$"])) {
+            fwrite(STDERR, "Les routes du sélecteur ou des démonstrations ne sont pas déclarées." . PHP_EOL);
+            exit(1);
+          }
+          if (strpos($presentation->get_presentation_url("boucherie"), "/presentation-localcommerce/boucherie/") === false || strpos($presentation->get_demo_embed_url($boulangerie_page[0]->ID), "lc_presentation_embed=1") === false) {
+            fwrite(STDERR, "Les URL du présentateur ou de sa vue intégrée sont incorrectes." . PHP_EOL);
+            exit(1);
+          }
+          $presentation_source = file_get_contents(WP_PLUGIN_DIR . "/localcommerce-manager/includes/class-localcommerce-presentation.php");
+          foreach (array("requestFullscreen", "ArrowRight", "ArrowLeft", "show_admin_bar( false )", "lc-presentation-embed", "X-Robots-Tag: noindex, nofollow") as $presentation_feature) {
+            if (strpos($presentation_source, $presentation_feature) === false) {
+              fwrite(STDERR, "Fonction de présentation manquante : " . $presentation_feature . PHP_EOL);
+              exit(1);
+            }
+          }
+
           $demo_cleanup = $demo_manager->delete_all_demos();
           if (36 !== $demo_cleanup["deleted"]) {
             fwrite(STDERR, "Le nettoyage n'a pas supprimé exactement les contenus gérés par la bibliothèque." . PHP_EOL);
