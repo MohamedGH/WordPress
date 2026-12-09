@@ -458,6 +458,14 @@ final class LocalCommerce_Manager {
 					return in_array( $value, array( 'show', 'hide' ), true ) ? $value : 'show';
 				},
 			),
+			'_lc_product_price_unit' => array(
+				'type'              => 'string',
+				'default'           => 'unit',
+				'sanitize_callback' => function ( $value ) {
+					$value = sanitize_key( $value );
+					return in_array( $value, array( 'unit', 'kg', '100g', 'l', 'm', 'hour', 'package' ), true ) ? $value : 'unit';
+				},
+			),
 			'_lc_attr_origin'      => array( 'type' => 'string', 'default' => '' ),
 			'_lc_attr_piece'       => array( 'type' => 'string', 'default' => '' ),
 			'_lc_attr_race'        => array( 'type' => 'string', 'default' => '' ),
@@ -478,6 +486,43 @@ final class LocalCommerce_Manager {
 		$can_edit_product = function ( $allowed, $meta_key, $post_id ) {
 			return current_user_can( 'edit_post', $post_id );
 		};
+
+		$gallery_schema = array(
+			'type'  => 'array',
+			'items' => array( 'type' => 'integer' ),
+		);
+
+		foreach ( $post_types as $post_type ) {
+			register_post_meta(
+				$post_type,
+				'_lc_product_gallery',
+				array(
+					'type'              => 'array',
+					'single'            => true,
+					'default'           => array(),
+					'show_in_rest'      => array( 'schema' => $gallery_schema ),
+					'auth_callback'     => $can_edit_product,
+					'sanitize_callback' => function ( $value ) {
+						if ( ! is_array( $value ) ) {
+							return array();
+						}
+
+						$attachment_ids = array();
+						foreach ( $value as $attachment_id ) {
+							$attachment_id = absint( $attachment_id );
+							if ( $attachment_id && wp_attachment_is_image( $attachment_id ) ) {
+								$attachment_ids[] = $attachment_id;
+							}
+							if ( count( $attachment_ids ) >= 12 ) {
+								break;
+							}
+						}
+
+						return array_values( array_unique( $attachment_ids ) );
+					},
+				)
+			);
+		}
 
 		foreach ( $post_types as $post_type ) {
 			foreach ( $product_fields as $meta_key => $args ) {
