@@ -833,7 +833,7 @@ jobs:
           }
 
           $presentation = LocalCommerce_Presentation::instance();
-          if (!has_filter("query_vars", array($presentation, "register_query_vars")) || !has_action("template_redirect", array($presentation, "maybe_render"))) {
+          if (false === has_filter("query_vars", array($presentation, "register_query_vars")) || false === has_action("template_redirect", array($presentation, "maybe_render"))) {
             fwrite(STDERR, "Le mode de présentation n'enregistre pas ses filtres et sa route front-end." . PHP_EOL);
             exit(1);
           }
