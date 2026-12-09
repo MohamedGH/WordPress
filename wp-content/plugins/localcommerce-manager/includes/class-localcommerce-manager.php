@@ -630,6 +630,13 @@ final class LocalCommerce_Manager {
 			return $content;
 		}
 
+		$template = function_exists( 'get_block_template' )
+			? get_block_template( get_stylesheet() . '//single-lc_product', 'wp_template' )
+			: null;
+		if ( $template && isset( $template->content ) && has_block( 'localcommerce/product-overview', $template->content ) ) {
+			return $content;
+		}
+
 		return $content . $this->get_product_details_markup( get_the_ID() );
 	}
 
@@ -639,7 +646,7 @@ final class LocalCommerce_Manager {
 	 * @param int $product_id Identifiant du produit.
 	 * @return string
 	 */
-	private function get_product_details_markup( $product_id ) {
+	public function get_product_details_markup( $product_id ) {
 		$fields = array(
 			'_lc_attr_origin'      => __( 'Origine / provenance', 'localcommerce-manager' ),
 			'_lc_attr_piece'       => __( 'Morceau / pièce', 'localcommerce-manager' ),
