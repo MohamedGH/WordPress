@@ -32,9 +32,9 @@
 							label: __( 'Produits par page', 'localcommerce-manager' ),
 							help: __( 'Les résultats supplémentaires sont accessibles avec la pagination.', 'localcommerce-manager' ),
 							value: limit,
-							min: 4,
+							min: 1,
 							max: 48,
-							step: 4,
+							step: 1,
 							onChange: function ( value ) {
 								props.setAttributes( { limit: value || 12 } );
 							}
