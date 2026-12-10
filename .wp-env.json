@@ -12,5 +12,6 @@
     "WP_DEBUG": true,
     "SCRIPT_DEBUG": true,
     "WP_ENVIRONMENT_TYPE": "development"
-  }
+  },
+  "phpVersion": "8.5"
 }
