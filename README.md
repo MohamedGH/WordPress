@@ -2,6 +2,8 @@
 
 Solution de digitalisation pour commerces indépendants, construite sur WordPress avec l'éditeur natif Gutenberg. Le projet fournit un socle commun pour créer et administrer des sites adaptés à différents métiers : alimentation, mode, beauté, décoration, artisanat et services de proximité.
 
+**Version : 1.0.0** — plugin et thème versionnés ensemble. Compatibilité déclarée : WordPress 6.6 ou supérieur et PHP 8.1 ou supérieur. La validation continue cible la dernière version stable de WordPress et PHP 8.5.
+
 ## Principes
 
 - **Gutenberg natif** : aucun constructeur de pages propriétaire requis.
@@ -89,6 +91,10 @@ Pour une installation manuelle :
 - Blocs dynamiques **Produits du commerce**, **Offres du commerce** et **Informations du commerce**.
 - Attributs produits adaptés à l’activité (provenance, morceau, farine, allergènes, variété, matière, taille, etc.), éditables dans Gutenberg et affichés sur les fiches publiques du catalogue natif ; ils restent aussi disponibles pour WooCommerce lorsqu’il est installé.
 - Thème bloc compatible avec l'éditeur de site et modèles Gutenberg.
+
+## Licence
+
+Le plugin et le thème sont distribués sous **GNU GPL version 2 ou ultérieure**. Voir [LICENSE](LICENSE). Les visuels externes utilisés dans les démonstrations sont illustratifs : remplace-les par des médias pour lesquels le commerce dispose des droits avant toute mise en production.
 
 ## Permissions
 
