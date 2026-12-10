@@ -1674,26 +1674,11 @@ final class LocalCommerce_Admin {
 
 		$signature = hash_hmac( 'sha256', $form_type . '|' . $remote_address, wp_salt( 'auth' ) );
 		$key       = 'lc_public_submission_' . substr( $signature, 0, 40 );
-		$lock_key  = '_lc_public_submission_lock_' . substr( $signature, 0, 40 );
-		$lock      = (string) time() . '|' . wp_generate_uuid4();
+		$lock      = $this->acquire_localcommerce_record_lock( 'public_submission_' . substr( $signature, 0, 40 ), 10 );
 
-		// add_option() uses a unique database key, so concurrent requests cannot
-		// update the same counter simultaneously.
-		if ( ! add_option( $lock_key, $lock, '', false ) ) {
-			$existing_lock = (string) get_option( $lock_key, '' );
-			$lock_parts    = explode( '|', $existing_lock, 2 );
-			$locked_at     = isset( $lock_parts[0] ) ? absint( $lock_parts[0] ) : 0;
-
-			// Recover a lock left behind by a terminated request.
-			if ( $locked_at && time() - $locked_at > 10 ) {
-				delete_option( $lock_key );
-				if ( ! add_option( $lock_key, $lock, '', false ) ) {
-					return true;
-				}
-			} else {
-				// Fail closed while another request for this source is updating the quota.
-				return true;
-			}
+		// Refuser la requête si un autre processus met déjà à jour le compteur.
+		if ( false === $lock ) {
+			return true;
 		}
 
 		try {
@@ -1702,16 +1687,14 @@ final class LocalCommerce_Admin {
 				? max( 0, absint( $state['count'] ) )
 				: 0;
 
-			// Five submissions per form and source IP during a 15-minute window.
+			// Cinq soumissions par formulaire et par adresse source sur quinze minutes.
 			if ( 5 <= $count ) {
 				return true;
 			}
 
 			return ! set_transient( $key, array( 'count' => $count + 1 ), 15 * MINUTE_IN_SECONDS );
 		} finally {
-			if ( get_option( $lock_key ) === $lock ) {
-				delete_option( $lock_key );
-			}
+			$this->release_localcommerce_record_lock( $lock );
 		}
 	}
 
@@ -2039,20 +2022,15 @@ final class LocalCommerce_Admin {
 			$status = 'new';
 		}
 
-		$previous_status = get_post_meta( $inquiry_id, '_lc_inquiry_status', true );
-		$stock_sync      = 'not_applicable';
-		$stock_error     = false;
-		if ( $is_reservation && $status !== $previous_status && in_array( $status, array( 'confirmed', 'declined' ), true ) ) {
-			$stock_sync  = $this->synchronize_reservation_stock( $inquiry_id, $previous_status, $status );
+		$stock_sync  = 'not_applicable';
+		$stock_error = false;
+
+		if ( $is_reservation ) {
+			// Toutes les transitions de réservation sont sérialisées avec les mouvements de stock.
+			$stock_sync  = $this->synchronize_reservation_stock( $inquiry_id, '', $status );
 			$stock_error = in_array( $stock_sync, array( 'insufficient', 'failed', 'release_failed', 'busy' ), true );
-			if ( $stock_error ) {
-				$status = $previous_status;
-			}
-		}
-		if ( $is_reservation && 'confirmed' === $previous_status && in_array( $status, array( 'new', 'in_progress' ), true ) ) {
-			$status = 'confirmed';
-		}
-		if ( $status !== $previous_status ) {
+			$status      = (string) get_post_meta( $inquiry_id, '_lc_inquiry_status', true );
+		} else {
 			update_post_meta( $inquiry_id, '_lc_inquiry_status', $status );
 		}
 
@@ -2085,92 +2063,224 @@ final class LocalCommerce_Admin {
 	 * @param string $to_status Nouveau statut.
 	 * @return string État de synchronisation.
 	 */
+	/**
+	 * Acquiert un verrou atomique pour une opération métier liée à un enregistrement.
+	 *
+	 * La suppression d'un verrou expiré compare sa valeur exacte afin de ne pas
+	 * supprimer un verrou qu'une autre requête vient de renouveler.
+	 *
+	 * @param string $key Clé logique du verrou.
+	 * @param int    $ttl Durée avant récupération d'un verrou abandonné.
+	 * @return array|false
+	 */
+	private function acquire_localcommerce_record_lock( $key, $ttl = 180 ) {
+		global $wpdb;
+
+		$option_name = '_lc_record_lock_' . sanitize_key( $key );
+		$lock_value  = time() . '|' . wp_generate_uuid4();
+
+		if ( add_option( $option_name, $lock_value, '', false ) ) {
+			return array(
+				'option_name' => $option_name,
+				'lock_value'  => $lock_value,
+			);
+		}
+
+		$existing_value = get_option( $option_name, false );
+		if ( is_string( $existing_value ) ) {
+			$parts      = explode( '|', $existing_value, 2 );
+			$created_at = isset( $parts[0] ) && ctype_digit( $parts[0] ) ? (int) $parts[0] : 0;
+
+			if ( 0 >= $created_at || time() - $created_at >= absint( $ttl ) ) {
+				$deleted = $wpdb->delete(
+					$wpdb->options,
+					array(
+						'option_name'  => $option_name,
+						'option_value' => $existing_value,
+					),
+					array( '%s', '%s' )
+				);
+
+				if ( 1 === (int) $deleted ) {
+					wp_cache_delete( $option_name, 'options' );
+					if ( add_option( $option_name, $lock_value, '', false ) ) {
+						return array(
+							'option_name' => $option_name,
+							'lock_value'  => $lock_value,
+						);
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Libère uniquement le verrou détenu par la requête courante.
+	 *
+	 * @param array $lock Verrou acquis.
+	 * @return void
+	 */
+	private function release_localcommerce_record_lock( $lock ) {
+		global $wpdb;
+
+		if ( empty( $lock['option_name'] ) || empty( $lock['lock_value'] ) ) {
+			return;
+		}
+
+		$deleted = $wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $lock['option_name'],
+				'option_value' => $lock['lock_value'],
+			),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 === (int) $deleted ) {
+			wp_cache_delete( $lock['option_name'], 'options' );
+		}
+	}
+
+	/**
+	 * Synchronise le stock et le statut d'une réservation sous un verrou unique.
+	 *
+	 * Le statut persisté est relu après acquisition du verrou : le statut reçu
+	 * par le formulaire peut être périmé si deux requêtes arrivent ensemble.
+	 *
+	 * @param int    $inquiry_id Identifiant de la demande.
+	 * @param string $from_status Statut précédemment affiché (non fiable).
+	 * @param string $to_status Nouveau statut demandé.
+	 * @return string État de synchronisation.
+	 */
 	public function synchronize_reservation_stock( $inquiry_id, $from_status, $to_status ) {
+		unset( $from_status );
+
 		$inquiry_id = absint( $inquiry_id );
 		$inquiry    = get_post( $inquiry_id );
 		if ( ! $inquiry || 'lc_inquiry' !== $inquiry->post_type || 'reservation' !== get_post_meta( $inquiry_id, '_lc_inquiry_type', true ) ) {
 			return 'not_applicable';
 		}
-		if ( 'confirmed' === $to_status && 'confirmed' !== $from_status ) {
-			if ( 'deducted' === get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true ) ) {
-				return 'already_deducted';
-			}
-		} elseif ( 'declined' !== $to_status || 'confirmed' !== $from_status ) {
-			return (string) get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true );
+
+		$allowed_statuses = array( 'new', 'in_progress', 'confirmed', 'declined', 'closed' );
+		if ( ! in_array( $to_status, $allowed_statuses, true ) ) {
+			return 'invalid_status';
 		}
 
-		$lock_key = '_lc_reservation_stock_sync_lock';
-		$lock_at = absint( get_post_meta( $inquiry_id, $lock_key, true ) );
-		if ( $lock_at && time() - $lock_at < 120 ) {
-			return 'busy';
-		}
-		if ( $lock_at ) {
-			delete_post_meta( $inquiry_id, $lock_key );
-		}
-		if ( ! add_post_meta( $inquiry_id, $lock_key, time(), true ) ) {
+		$lock = $this->acquire_localcommerce_record_lock( 'reservation_transition_' . $inquiry_id, 180 );
+		if ( false === $lock ) {
 			return 'busy';
 		}
 
 		try {
-			$stock_status = get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true );
+			$current_status = (string) get_post_meta( $inquiry_id, '_lc_inquiry_status', true );
+			$stock_status   = (string) get_post_meta( $inquiry_id, '_lc_reservation_stock_status', true );
+
 			if ( 'confirmed' === $to_status ) {
+				if ( 'confirmed' === $current_status ) {
+					return 'deducted' === $stock_status ? 'already_deducted' : ( '' !== $stock_status ? $stock_status : 'already_confirmed' );
+				}
+
+				// Récupère aussi le cas où l'ancien code a débité le stock avant
+				// d'avoir pu enregistrer le nouveau statut de la demande.
+				if ( 'deducted' === $stock_status ) {
+					update_post_meta( $inquiry_id, '_lc_inquiry_status', 'confirmed' );
+					return 'already_deducted';
+				}
+
 				$product_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
-				$product = $product_id ? get_post( $product_id ) : false;
-				$quantity = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
+				$product    = $product_id ? get_post( $product_id ) : false;
+				$quantity   = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
+
 				if ( ! $product || 'lc_product' !== $product->post_type ) {
 					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'unlinked' );
+					update_post_meta( $inquiry_id, '_lc_inquiry_status', 'confirmed' );
 					return 'unlinked';
 				}
+
 				if ( 0 >= $quantity ) {
 					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'failed' );
 					return 'failed';
 				}
+
 				$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-				$result = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$result    = LocalCommerce_Stock::instance()->apply_stock_operation(
 					$product_id,
 					'reservation',
 					(string) $quantity,
 					(string) $threshold,
 					sprintf( __( 'Réservation confirmée #%d', 'localcommerce-manager' ), $inquiry_id )
 				);
+
 				if ( is_wp_error( $result ) ) {
-					$error = $result->get_error_code();
+					$error        = $result->get_error_code();
 					$stock_status = 'stock_not_tracked' === $error ? 'untracked' : ( 'stock_shortage' === $error ? 'insufficient' : 'failed' );
 					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', $stock_status );
+					if ( 'untracked' === $stock_status ) {
+						update_post_meta( $inquiry_id, '_lc_inquiry_status', 'confirmed' );
+					}
 					return $stock_status;
 				}
+
 				update_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', absint( $result['movement_id'] ) );
 				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'deducted' );
+				update_post_meta( $inquiry_id, '_lc_inquiry_status', 'confirmed' );
 				return 'deducted';
 			}
 
-			if ( 'deducted' !== $stock_status ) {
-				return (string) $stock_status;
+			if ( 'declined' === $to_status ) {
+				if ( 'confirmed' === $current_status && 'deducted' === $stock_status ) {
+					$product_id  = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
+					$movement_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', true ) );
+					$movement    = get_post( $movement_id );
+
+					if (
+						! $product_id
+						|| ! $movement
+						|| 'lc_stock_movement' !== $movement->post_type
+						|| 'reservation' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true )
+						|| $product_id !== absint( get_post_meta( $movement_id, '_lc_stock_movement_product_id', true ) )
+					) {
+						update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
+						return 'release_failed';
+					}
+
+					$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+					$quantity  = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
+					$result    = LocalCommerce_Stock::instance()->apply_stock_operation(
+						$product_id,
+						'reservation_reversal',
+						(string) $quantity,
+						(string) $threshold,
+						sprintf( __( 'Annulation de la réservation #%d', 'localcommerce-manager' ), $inquiry_id )
+					);
+
+					if ( is_wp_error( $result ) ) {
+						update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
+						return 'release_failed';
+					}
+
+					update_post_meta( $inquiry_id, '_lc_reservation_stock_reversal_movement_id', absint( $result['movement_id'] ) );
+					update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'released' );
+					update_post_meta( $inquiry_id, '_lc_inquiry_status', 'declined' );
+					return 'released';
+				}
+
+				update_post_meta( $inquiry_id, '_lc_inquiry_status', 'declined' );
+				return '' !== $stock_status ? $stock_status : 'not_applicable';
 			}
-			$product_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
-			$movement_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', true ) );
-			$movement = get_post( $movement_id );
-			if ( ! $product_id || ! $movement || 'lc_stock_movement' !== $movement->post_type || 'reservation' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true ) ) {
-				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
-				return 'release_failed';
+
+			// Une réservation confirmée ne doit pas revenir à un état antérieur
+			// sans passer par le refus qui réintègre explicitement son stock.
+			if ( 'confirmed' === $current_status && in_array( $to_status, array( 'new', 'in_progress' ), true ) ) {
+				return 'deducted' === $stock_status ? 'already_deducted' : ( '' !== $stock_status ? $stock_status : 'already_confirmed' );
 			}
-			$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-			$result = LocalCommerce_Stock::instance()->apply_stock_operation(
-				$product_id,
-				'reservation_reversal',
-				(string) absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) ),
-				(string) $threshold,
-				sprintf( __( 'Annulation de la réservation #%d', 'localcommerce-manager' ), $inquiry_id )
-			);
-			if ( is_wp_error( $result ) ) {
-				update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
-				return 'release_failed';
-			}
-			update_post_meta( $inquiry_id, '_lc_reservation_stock_reversal_movement_id', absint( $result['movement_id'] ) );
-			update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'released' );
-			return 'released';
+
+			update_post_meta( $inquiry_id, '_lc_inquiry_status', $to_status );
+			return '' !== $stock_status ? $stock_status : 'not_applicable';
 		} finally {
-			delete_post_meta( $inquiry_id, $lock_key );
+			$this->release_localcommerce_record_lock( $lock );
 		}
 	}
 
@@ -2785,6 +2895,93 @@ final class LocalCommerce_Admin {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Annule une perte sans pouvoir réintégrer deux fois le même mouvement.
+	 *
+	 * @param int $loss_id Identifiant de la déclaration.
+	 * @return true|WP_Error
+	 */
+	public function cancel_loss_record( $loss_id ) {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			return new WP_Error( 'loss_forbidden', __( 'Vous ne pouvez pas annuler cette perte.', 'localcommerce-manager' ) );
+		}
+
+		$loss_id = absint( $loss_id );
+		$loss    = get_post( $loss_id );
+		if ( ! $loss || 'lc_loss' !== $loss->post_type || 'private' !== $loss->post_status ) {
+			return new WP_Error( 'loss_not_found', __( 'Déclaration de perte introuvable.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_localcommerce_record_lock( 'loss_cancel_' . $loss_id, 180 );
+		if ( false === $lock ) {
+			return new WP_Error( 'loss_cancel_busy', __( 'Cette annulation est déjà en cours. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			// Relire l'état après le verrou : une autre requête a pu terminer
+			// l'annulation entre le chargement initial et son acquisition.
+			$loss = get_post( $loss_id );
+			if ( ! $loss || 'lc_loss' !== $loss->post_type || 'private' !== $loss->post_status ) {
+				return new WP_Error( 'loss_not_found', __( 'Déclaration de perte introuvable.', 'localcommerce-manager' ) );
+			}
+			if ( 'cancelled' === get_post_meta( $loss_id, '_lc_loss_status', true ) ) {
+				return true;
+			}
+
+			$stock_status = get_post_meta( $loss_id, '_lc_loss_stock_status', true );
+			if ( 'deducted' === $stock_status ) {
+				$product_id  = absint( get_post_meta( $loss_id, '_lc_loss_product_id', true ) );
+				$movement_id = absint( get_post_meta( $loss_id, '_lc_loss_stock_movement_id', true ) );
+				$movement    = get_post( $movement_id );
+				$quantity    = absint( get_post_meta( $loss_id, '_lc_loss_quantity', true ) );
+
+				if (
+					! $product_id
+					|| ! $movement
+					|| 'lc_stock_movement' !== $movement->post_type
+					|| 'loss' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true )
+					|| $product_id !== absint( get_post_meta( $movement_id, '_lc_stock_movement_product_id', true ) )
+					|| 0 >= $quantity
+					|| $quantity !== absint( get_post_meta( $movement_id, '_lc_stock_movement_quantity', true ) )
+					|| -$quantity !== (int) get_post_meta( $movement_id, '_lc_stock_movement_delta', true )
+				) {
+					return new WP_Error( 'loss_stock_history_missing', __( 'Le mouvement de stock d’origine est introuvable ou incohérent. La perte reste active.', 'localcommerce-manager' ) );
+				}
+
+				$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+				$reversal  = LocalCommerce_Stock::instance()->apply_stock_operation(
+					$product_id,
+					'loss_reversal',
+					(string) $quantity,
+					(string) $threshold,
+					sprintf(
+						/* translators: %d: loss record ID. */
+						__( 'Annulation de la perte #%d', 'localcommerce-manager' ),
+						$loss_id
+					)
+				);
+
+				if ( is_wp_error( $reversal ) ) {
+					return new WP_Error( 'loss_stock_reversal_failed', $reversal->get_error_message() );
+				}
+
+				update_post_meta( $loss_id, '_lc_loss_stock_reversal_movement_id', absint( $reversal['movement_id'] ) );
+			}
+
+			update_post_meta( $loss_id, '_lc_loss_status', 'cancelled' );
+			update_post_meta( $loss_id, '_lc_loss_cancelled_at', current_time( 'mysql' ) );
+			update_post_meta( $loss_id, '_lc_loss_cancelled_by', get_current_user_id() );
+			return true;
+		} finally {
+			$this->release_localcommerce_record_lock( $lock );
+		}
+	}
+
+	/**
+	 * Traite l'action administrative d'annulation d'une perte.
+	 *
+	 * @return void
+	 */
 	public function delete_loss() {
 		if ( ! current_user_can( 'manage_localcommerce' ) ) {
 			wp_die( esc_html__( 'Action non autorisée.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
@@ -2793,57 +2990,13 @@ final class LocalCommerce_Admin {
 		$loss_id = isset( $_GET['loss_id'] ) ? absint( $_GET['loss_id'] ) : 0;
 		check_admin_referer( 'lc_delete_loss_' . $loss_id );
 
-		$loss = get_post( $loss_id );
-		if ( ! $loss || 'lc_loss' !== $loss->post_type ) {
-			wp_die( esc_html__( 'Déclaration de perte introuvable.', 'localcommerce-manager' ), '', array( 'response' => 404 ) );
-		}
-
-		if ( 'cancelled' === get_post_meta( $loss_id, '_lc_loss_status', true ) ) {
-			wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancelled' => '1' ), admin_url( 'admin.php' ) ) );
-			exit;
-		}
-
-		$stock_status = get_post_meta( $loss_id, '_lc_loss_stock_status', true );
-		if ( 'deducted' === $stock_status ) {
-			$product_id  = absint( get_post_meta( $loss_id, '_lc_loss_product_id', true ) );
-			$movement_id = absint( get_post_meta( $loss_id, '_lc_loss_stock_movement_id', true ) );
-			$movement    = get_post( $movement_id );
-
-			if ( ! $product_id || ! $movement || 'lc_stock_movement' !== $movement->post_type || 'loss' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true ) ) {
-				wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancel_failed' => '1' ), admin_url( 'admin.php' ) ) );
-				exit;
-			}
-
-			$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-			$reversal  = LocalCommerce_Stock::instance()->apply_stock_operation(
-				$product_id,
-				'loss_reversal',
-				(string) absint( get_post_meta( $loss_id, '_lc_loss_quantity', true ) ),
-				(string) $threshold,
-				sprintf(
-					/* translators: %d: loss record ID. */
-					__( 'Annulation de la perte #%d', 'localcommerce-manager' ),
-					$loss_id
-				)
-			);
-
-			if ( is_wp_error( $reversal ) ) {
-				wp_safe_redirect( add_query_arg( array( 'page' => 'localcommerce-losses', 'cancel_failed' => '1' ), admin_url( 'admin.php' ) ) );
-				exit;
-			}
-
-			update_post_meta( $loss_id, '_lc_loss_stock_reversal_movement_id', absint( $reversal['movement_id'] ) );
-		}
-
-		update_post_meta( $loss_id, '_lc_loss_status', 'cancelled' );
-		update_post_meta( $loss_id, '_lc_loss_cancelled_at', current_time( 'mysql' ) );
-		update_post_meta( $loss_id, '_lc_loss_cancelled_by', get_current_user_id() );
-
+		$result = $this->cancel_loss_record( $loss_id );
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'      => 'localcommerce-losses',
-					'cancelled' => '1',
+					'page'          => 'localcommerce-losses',
+					'cancelled'     => is_wp_error( $result ) ? '0' : '1',
+					'cancel_failed' => is_wp_error( $result ) ? '1' : '0',
 				),
 				admin_url( 'admin.php' )
 			)
