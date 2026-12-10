@@ -82,7 +82,7 @@ jobs:
             echo "## Résultats Semgrep PHP"
             jq -r '.runs[] as $run | $run.results[] | "- **\(.ruleId)** (\(.level // "note")) — `\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)` — \(.message.text // "Aucun détail")"' semgrep.sarif
           } >> "$GITHUB_STEP_SUMMARY"
-          jq -r '.runs[] as $run | $run.results[] | "\(.ruleId) \(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0) \(.message.text // "")"' semgrep.sarif
+          jq -r '.runs[] | .results[] | "\(.ruleId) \(.level // "note") \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0) \(.message.text // "")"' semgrep.sarif
 
       - name: Archiver le rapport SARIF Semgrep
         if: always() && hashFiles('semgrep.sarif') != ''
