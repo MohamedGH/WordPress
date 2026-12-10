@@ -643,6 +643,21 @@ jobs:
             fwrite(STDERR, "La seconde annulation de réservation ne restaure pas le stock." . PHP_EOL);
             exit(1);
           }
+          $reservation_reconfirm_after_release = $reservation_manager->synchronize_reservation_stock($test_inquiry_id, "declined", "confirmed");
+          if ("deducted" !== $reservation_reconfirm_after_release || 2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "La re-confirmation après refus n'a pas retiré le stock attendu." . PHP_EOL);
+            exit(1);
+          }
+          $reservation_close = $reservation_manager->synchronize_reservation_stock($test_inquiry_id, "confirmed", "closed");
+          if (2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true) || "closed" !== get_post_meta($test_inquiry_id, "_lc_inquiry_status", true)) {
+            fwrite(STDERR, "La clôture d'une réservation a modifié incorrectement son stock." . PHP_EOL);
+            exit(1);
+          }
+          $reservation_decline_after_close = $reservation_manager->synchronize_reservation_stock($test_inquiry_id, "closed", "declined");
+          if ("released" !== $reservation_decline_after_close || 4 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "Le refus après clôture n'a pas réintégré le stock réservé." . PHP_EOL);
+            exit(1);
+          }
           $low_stock = $stock_manager->apply_stock_operation($test_product_id, "adjustment", "1", "2", "Stock insuffisant pour test de réservation");
           $reservation_shortage = $reservation_manager->synchronize_reservation_stock($test_inquiry_id, "declined", "confirmed");
           if (is_wp_error($low_stock) || "insufficient" !== $reservation_shortage || 1 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
