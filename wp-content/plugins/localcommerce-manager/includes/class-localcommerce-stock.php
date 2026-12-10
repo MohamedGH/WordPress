@@ -964,7 +964,7 @@ final class LocalCommerce_Stock {
 
 			<h2><?php esc_html_e( 'Historique des mouvements récents', 'localcommerce-manager' ); ?></h2>
 			<div class="lc-table-wrap">
-			<table class="widefat striped">
+			<table class="widefat striped lc-stock-movements-table">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th>
@@ -1009,14 +1009,14 @@ final class LocalCommerce_Stock {
 						$date       = get_post_meta( $movement->ID, '_lc_stock_movement_date', true );
 						?>
 						<tr>
-							<td><?php echo esc_html( is_string( $date ) && '' !== $date ? $date : $movement->post_date ); ?></td>
-							<td><?php echo $product ? esc_html( get_the_title( $product ) ) : esc_html__( 'Produit supprimé', 'localcommerce-manager' ); ?></td>
-							<td><?php echo esc_html( isset( $types[ $type ] ) ? $types[ $type ] : $type ); ?></td>
-							<td><?php echo esc_html( 0 < $delta ? '+' . number_format_i18n( $delta ) : number_format_i18n( $delta ) ); ?></td>
-							<td><?php echo esc_html( number_format_i18n( $before ) . ' → ' . number_format_i18n( $after ) ); ?></td>
-							<td><?php echo 'threshold' === $type ? esc_html( number_format_i18n( $threshold_before ) . ' → ' . number_format_i18n( $threshold_after ) ) : '—'; ?></td>
-							<td><?php echo $author ? esc_html( $author->display_name ) : '—'; ?></td>
-							<td><?php echo esc_html( (string) get_post_meta( $movement->ID, '_lc_stock_movement_reason', true ) ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Date', 'localcommerce-manager' ); ?>"><?php echo esc_html( is_string( $date ) && '' !== $date ? $date : $movement->post_date ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Produit', 'localcommerce-manager' ); ?>"><?php echo $product ? esc_html( get_the_title( $product ) ) : esc_html__( 'Produit supprimé', 'localcommerce-manager' ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Mouvement', 'localcommerce-manager' ); ?>"><?php echo esc_html( isset( $types[ $type ] ) ? $types[ $type ] : $type ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Variation', 'localcommerce-manager' ); ?>"><?php echo esc_html( 0 < $delta ? '+' . number_format_i18n( $delta ) : number_format_i18n( $delta ) ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Avant → après', 'localcommerce-manager' ); ?>"><?php echo esc_html( number_format_i18n( $before ) . ' → ' . number_format_i18n( $after ) ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Seuil', 'localcommerce-manager' ); ?>"><?php echo 'threshold' === $type ? esc_html( number_format_i18n( $threshold_before ) . ' → ' . number_format_i18n( $threshold_after ) ) : '—'; ?></td>
+							<td data-label="<?php esc_attr_e( 'Auteur', 'localcommerce-manager' ); ?>"><?php echo $author ? esc_html( $author->display_name ) : '—'; ?></td>
+							<td data-label="<?php esc_attr_e( 'Commentaire', 'localcommerce-manager' ); ?>"><?php echo esc_html( (string) get_post_meta( $movement->ID, '_lc_stock_movement_reason', true ) ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
