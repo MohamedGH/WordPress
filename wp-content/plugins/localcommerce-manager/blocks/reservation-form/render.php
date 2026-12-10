@@ -32,6 +32,10 @@ $products    = get_posts(
 		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--success" role="status">
 			<?php esc_html_e( 'Votre demande a bien été transmise. Le commerce doit maintenant confirmer la disponibilité du produit et du créneau.', 'localcommerce-manager' ); ?>
 		</div>
+	<?php elseif ( 'rate_limited' === $status ) : ?>
+		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--error" role="alert">
+			<?php esc_html_e( 'Trop de demandes ont été envoyées depuis cette connexion. Veuillez patienter quelques minutes avant de réessayer.', 'localcommerce-manager' ); ?>
+		</div>
 	<?php elseif ( 'invalid' === $status || 'error' === $status ) : ?>
 		<div class="localcommerce-contact-form__notice localcommerce-contact-form__notice--error" role="alert">
 			<?php esc_html_e( 'Votre demande n’a pas pu être enregistrée. Vérifiez vos coordonnées, le produit et le créneau souhaité.', 'localcommerce-manager' ); ?>
