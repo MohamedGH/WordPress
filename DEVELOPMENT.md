@@ -55,6 +55,12 @@ Depuis **Mon commerce > Démonstrations**, utilise **Lancer la présentation com
 
 La barre du présentateur permet de passer au métier précédent ou suivant, de choisir directement un métier, de revenir au sélecteur et d'activer le plein écran du navigateur. Raccourcis : **← / →** pour changer de démonstration, **1 à 6** pour sélectionner un métier et **Échap** pour quitter le plein écran ou revenir au sélecteur. La route de présentation et ses variantes intégrées sont signalées comme non indexables.
 
+## Protection des formulaires publics
+
+Les formulaires de contact et de réservation utilisent un nonce WordPress et un champ honeypot. Le serveur limite ensuite chaque type de formulaire à **5 soumissions par adresse source sur 15 minutes**. Le quota repose sur `REMOTE_ADDR` (pas sur `X-Forwarded-For`, qui est contrôlable si le proxy n'est pas configuré) et sur une empreinte HMAC calculée avec le sel `auth` de WordPress ; l'adresse IP n'est pas enregistrée en clair. Le compteur est stocké temporairement par les transients WordPress et le formulaire affiche un message de limitation lorsque le quota est atteint.
+
+Cette limite réduit les abus simples, mais ne remplace pas un WAF, une protection anti-bot au niveau du CDN ni les limites de débit du serveur. En production, configure correctement les IP de proxy de confiance avant toute extension de la logique d'identification réseau, protège l'administration par HTTPS et maintiens WordPress, les extensions et le thème à jour.
+
 ### Comparer plusieurs vitrines
 
 Depuis le sélecteur, clique sur **Comparer plusieurs métiers**, puis choisis deux ou trois cartes et lance la comparaison. Chaque colonne affiche une vraie page métier dans son propre cadre intégré ; la liste déroulante de chaque colonne permet de changer de métier sans quitter la comparaison. Les colonnes restent côte à côte sur ordinateur et deviennent défilables horizontalement sur les petits écrans. L'URL conserve la sélection avec le paramètre `lc_compare`, ce qui permet de partager ou de rouvrir une comparaison précise. Les vitrines ne sont ni copiées ni modifiées.
