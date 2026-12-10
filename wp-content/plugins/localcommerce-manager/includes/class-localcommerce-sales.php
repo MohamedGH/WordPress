@@ -564,7 +564,7 @@ final class LocalCommerce_Sales {
 			'lc_export_sales_csv'
 		);
 		?>
-		<div class="wrap lc-admin">
+		<div class="wrap lc-admin lc-sales-admin">
 			<header class="lc-page-header">
 				<div>
 					<p class="lc-eyebrow"><?php esc_html_e( 'PILOTAGE DU COMMERCE', 'localcommerce-manager' ); ?></p>
@@ -611,7 +611,7 @@ final class LocalCommerce_Sales {
 				<div class="lc-stat"><span><?php esc_html_e( 'Ventes actives', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $active_count ) ); ?></strong></div>
 			</div>
 
-			<section class="lc-form-card lc-loss-form-card">
+			<section class="lc-form-card lc-loss-form-card lc-sale-form-card">
 				<h2><?php esc_html_e( 'Enregistrer une vente', 'localcommerce-manager' ); ?></h2>
 				<p><?php esc_html_e( 'Saisissez une vente effectuée en magasin. Ce journal ne traite pas les paiements et ne remplace pas une caisse.', 'localcommerce-manager' ); ?></p>
 				<?php if ( $products ) : ?>
@@ -637,21 +637,60 @@ final class LocalCommerce_Sales {
 							</p>
 							<p><label for="lc-sale-note"><?php esc_html_e( 'Commentaire (facultatif)', 'localcommerce-manager' ); ?></label><textarea id="lc-sale-note" name="note" rows="2" maxlength="500"></textarea></p>
 						</div>
+						<div class="lc-sale-estimate" role="status" aria-live="polite" aria-atomic="true">
+							<span><?php esc_html_e( 'Montant total estimé', 'localcommerce-manager' ); ?></span>
+							<strong id="lc-sale-estimated-total"><?php echo esc_html( number_format_i18n( isset( $products[0] ) ? max( 0, (float) get_post_meta( $products[0]->ID, '_lc_product_price', true ) ) : 0, 2 ) ); ?> €</strong>
+							<small><?php esc_html_e( 'Calcul indicatif : quantité × prix unitaire. Vous pouvez ajuster le prix avant l’enregistrement.', 'localcommerce-manager' ); ?></small>
+						</div>
 						<?php submit_button( __( 'Enregistrer la vente', 'localcommerce-manager' ) ); ?>
 					</form>
 					<script>
 					(function () {
 						var product = document.getElementById('lc-sale-product');
+						var quantity = document.getElementById('lc-sale-quantity');
 						var price = document.getElementById('lc-sale-unit-price');
-						if (!product || !price) return;
+						var estimate = document.getElementById('lc-sale-estimated-total');
+						if (!product || !quantity || !price || !estimate) return;
+
+						var currency = new Intl.NumberFormat('fr-FR', {
+							style: 'currency',
+							currency: 'EUR'
+						});
+
+						function updateEstimate() {
+							var quantityValue = Number(quantity.value);
+							var priceValue = Number(price.value);
+							var total = quantityValue * priceValue;
+
+							if (!Number.isFinite(total) || quantityValue < 0 || priceValue < 0) {
+								estimate.textContent = '—';
+								return;
+							}
+
+							estimate.textContent = currency.format(total);
+						}
+
 						product.addEventListener('change', function () {
 							var option = product.options[product.selectedIndex];
-							if (option && option.dataset.price !== undefined) price.value = option.dataset.price;
+							if (option && option.dataset.price !== undefined) {
+								price.value = option.dataset.price;
+							}
+							updateEstimate();
 						});
+						quantity.addEventListener('input', updateEstimate);
+						price.addEventListener('input', updateEstimate);
+						updateEstimate();
 					}());
 					</script>
 				<?php else : ?>
-					<p><?php esc_html_e( 'Ajoutez d’abord un produit au catalogue pour enregistrer une vente.', 'localcommerce-manager' ); ?></p>
+					<div class="lc-empty-state">
+						<span class="dashicons dashicons-products" aria-hidden="true"></span>
+						<h3><?php esc_html_e( 'Votre catalogue est encore vide', 'localcommerce-manager' ); ?></h3>
+						<p><?php esc_html_e( 'Ajoutez un premier produit pour pouvoir enregistrer vos ventes.', 'localcommerce-manager' ); ?></p>
+						<?php if ( current_user_can( 'edit_lc_products' ) ) : ?>
+							<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=lc_product' ) ); ?>"><?php esc_html_e( 'Ajouter un produit', 'localcommerce-manager' ); ?></a>
+						<?php endif; ?>
+					</div>
 				<?php endif; ?>
 			</section>
 
