@@ -142,7 +142,10 @@ jobs:
           node-version: '24'
 
       - name: Installer wp-env
-        run: npm install --no-save @wordpress/env@^10.39.0
+        run: npm install --no-save @wordpress/env@^10.39.0 @playwright/test@^1.55.0
+
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
 
       - name: Démarrer WordPress
         run: npx wp-env start
@@ -1065,6 +1068,32 @@ jobs:
           PHP
           )"
           npx wp-env run cli wp eval "$php_script"
+
+      - name: Préparer les données de recette navigateur
+        shell: bash
+        run: |
+          set -euo pipefail
+          seed_script="$(cat tests/e2e/seed.php)"
+          npx wp-env run cli wp eval "$seed_script"
+          contact_page_id="$(npx wp-env run cli wp post list --post_type=page --name=lc-e2e-contact --field=ID --format=ids | tr -d '\r' | tail -n 1 | awk '{print $NF}')"
+          if ! [[ "$contact_page_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Impossible de récupérer l'identifiant de la page contact E2E."
+            exit 1
+          fi
+          echo "LC_E2E_CONTACT_PAGE_ID=$contact_page_id" >> "$GITHUB_ENV"
+          echo "LC_E2E_BASE_URL=http://localhost:8888" >> "$GITHUB_ENV"
+
+      - name: Exécuter les parcours navigateur sur ordinateur, tablette et mobile
+        run: npx playwright test --config=tests/e2e/playwright.config.js
+
+      - name: Archiver les captures et traces Playwright
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: localcommerce-browser-evidence-\${{ github.run_id }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Arrêter WordPress
         if: always()
