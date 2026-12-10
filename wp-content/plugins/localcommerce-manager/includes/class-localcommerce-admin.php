@@ -2224,7 +2224,7 @@ final class LocalCommerce_Admin {
 			}
 
 			if ( 'declined' === $to_status ) {
-				if ( 'confirmed' === $current_status && 'deducted' === $stock_status ) {
+				if ( 'deducted' === $stock_status ) {
 					$product_id  = absint( get_post_meta( $inquiry_id, '_lc_reservation_product_id', true ) );
 					$movement_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', true ) );
 					$movement    = get_post( $movement_id );
