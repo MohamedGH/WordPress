@@ -16,7 +16,8 @@ Utilise la fonction **Report a vulnerability** de l'onglet **Security** du dép�
 - Les demandes publiques utilisent un nonce WordPress, un champ honeypot et un quota temporaire de cinq soumissions par formulaire et adresse source sur quinze minutes. Le compteur est sérialisé par un verrou atomique et récupère les verrous abandonnés. L'adresse source est transformée en HMAC avec le sel WordPress ; elle n'est pas stockée en clair. Le filtre `localcommerce_public_submission_source_ip` permet d'intégrer une résolution d'IP client derrière un proxy uniquement si la chaîne de confiance est vérifiée.
 - Les demandes clients, les ventes, les pertes et les mouvements de stock sont enregistrés dans des contenus privés.
 - Les exports CSV neutralisent les valeurs qui pourraient être interprétées comme des formules par les tableurs.
-- Les tests GitHub Actions contrôlent la syntaxe PHP, JavaScript, JSON, YAML, le JavaScript embarqué du présentateur et les scénarios d'intégration WordPress.
+- Les tests GitHub Actions contrôlent la syntaxe PHP, JavaScript, JSON, YAML, le JavaScript embarqué du présentateur, les scénarios d'intégration WordPress et l'absence de capacités d'administration sensibles sur le rôle Commerçant.
+- CodeQL analyse automatiquement le PHP et le JavaScript avec les requêtes de sécurité étendues à chaque push/PR sur `main` et chaque semaine.
 
 Ces mesures ne remplacent pas la sécurité de l'hébergement ni les protections réseau.
 
