@@ -1666,19 +1666,45 @@ final class LocalCommerce_Admin {
 
 		$signature = hash_hmac( 'sha256', $form_type . '|' . $remote_address, wp_salt( 'auth' ) );
 		$key       = 'lc_public_submission_' . substr( $signature, 0, 40 );
-		$state     = get_transient( $key );
-		$count     = is_array( $state ) && isset( $state['count'] ) && is_numeric( $state['count'] )
-			? max( 0, absint( $state['count'] ) )
-			: 0;
+		$lock_key  = '_lc_public_submission_lock_' . substr( $signature, 0, 40 );
+		$lock      = (string) time() . '|' . wp_generate_uuid4();
 
-		// Five submissions per form and source IP during a rolling 15-minute window.
-		if ( 5 <= $count ) {
-			return true;
+		// add_option() uses a unique database key, so concurrent requests cannot
+		// update the same counter simultaneously.
+		if ( ! add_option( $lock_key, $lock, '', false ) ) {
+			$existing_lock = (string) get_option( $lock_key, '' );
+			$lock_parts    = explode( '|', $existing_lock, 2 );
+			$locked_at     = isset( $lock_parts[0] ) ? absint( $lock_parts[0] ) : 0;
+
+			// Recover a lock left behind by a terminated request.
+			if ( $locked_at && time() - $locked_at > 10 ) {
+				delete_option( $lock_key );
+				if ( ! add_option( $lock_key, $lock, '', false ) ) {
+					return true;
+				}
+			} else {
+				// Fail closed while another request for this source is updating the quota.
+				return true;
+			}
 		}
 
-		set_transient( $key, array( 'count' => $count + 1 ), 15 * MINUTE_IN_SECONDS );
+		try {
+			$state = get_transient( $key );
+			$count = is_array( $state ) && isset( $state['count'] ) && is_numeric( $state['count'] )
+				? max( 0, absint( $state['count'] ) )
+				: 0;
 
-		return false;
+			// Five submissions per form and source IP during a 15-minute window.
+			if ( 5 <= $count ) {
+				return true;
+			}
+
+			return ! set_transient( $key, array( 'count' => $count + 1 ), 15 * MINUTE_IN_SECONDS );
+		} finally {
+			if ( get_option( $lock_key ) === $lock ) {
+				delete_option( $lock_key );
+			}
+		}
 	}
 
 	/**
