@@ -67,12 +67,19 @@ test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, tes
   await productRow.locator('a.row-title').click();
 
   const welcomeDialog = page.getByRole('dialog', { name: 'Welcome to the editor' });
-  if (await welcomeDialog.count()) {
-    await welcomeDialog.getByRole('button', { name: 'Close' }).click();
+  const titleInput = page.locator('.editor-post-title__input');
+
+  const editorState = await Promise.race([
+    welcomeDialog.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'welcome'),
+    titleInput.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'editor')
+  ]);
+
+  if (editorState === 'welcome') {
+    await welcomeDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(welcomeDialog).toBeHidden();
   }
 
-  const titleInput = page.locator('.editor-post-title__input');
-  await expect(titleInput).toBeVisible();
+  await expect(titleInput).toBeVisible({ timeout: 20000 });
   await expect(titleInput).toHaveValue(PRODUCT_TITLE);
 
   await page.screenshot({
@@ -155,6 +162,11 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
 
   productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText('7');
+  const movementTable = page.locator('.lc-stock-movements-table');
+  await expect(movementTable.locator('tbody tr').first().locator('td[data-label="Mouvement"]')).toBeVisible();
+  if (testInfo.project.name === 'mobile-390') {
+    await expect(movementTable).toHaveCSS('display', 'block');
+  }
   await captureScreen(page, testInfo, 'stock.png');
 });
 
