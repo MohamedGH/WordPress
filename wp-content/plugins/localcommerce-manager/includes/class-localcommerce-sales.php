@@ -697,7 +697,7 @@ final class LocalCommerce_Sales {
 			<section class="lc-loss-history">
 				<h2><?php esc_html_e( 'Historique des ventes', 'localcommerce-manager' ); ?></h2>
 				<div class="lc-table-wrap">
-					<table class="widefat striped">
+					<table class="widefat striped lc-sales-table">
 						<thead><tr>
 							<th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th>
 							<th><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></th>
@@ -718,15 +718,15 @@ final class LocalCommerce_Sales {
 							$cancel_url = wp_nonce_url( add_query_arg( array( 'action' => 'lc_cancel_sale', 'sale_id' => $sale->ID ), admin_url( 'admin-post.php' ) ), 'lc_cancel_sale_' . $sale->ID );
 							?>
 							<tr>
-								<td><?php echo esc_html( get_post_meta( $sale->ID, '_lc_sale_date', true ) ); ?></td>
-								<td><?php echo esc_html( (string) get_post_meta( $sale->ID, '_lc_sale_product_name', true ) ); ?></td>
-								<td><?php echo esc_html( number_format_i18n( absint( get_post_meta( $sale->ID, '_lc_sale_quantity', true ) ) ) ); ?></td>
-								<td><?php echo esc_html( number_format_i18n( (float) get_post_meta( $sale->ID, '_lc_sale_unit_price', true ), 2 ) ); ?> €</td>
-								<td><?php echo esc_html( number_format_i18n( (float) get_post_meta( $sale->ID, '_lc_sale_total', true ), 2 ) ); ?> €</td>
-								<td><?php echo esc_html( isset( $payments[ $payment ] ) ? $payments[ $payment ] : $payment ); ?></td>
-								<td><?php echo esc_html( isset( $stock_labels[ $stock_status ] ) ? $stock_labels[ $stock_status ] : $stock_labels['untracked'] ); ?></td>
-								<td><?php echo 'cancelled' === $sale_status ? esc_html__( 'Annulée', 'localcommerce-manager' ) : esc_html__( 'Active', 'localcommerce-manager' ); ?></td>
-								<td><?php if ( 'cancelled' !== $sale_status ) : ?><a class="lc-delete-link" href="<?php echo esc_url( $cancel_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Annuler cette vente et réintégrer le stock si un mouvement a été créé ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Annuler', 'localcommerce-manager' ); ?></a><?php else : ?>—<?php endif; ?></td>
+								<td data-label="<?php esc_attr_e( 'Date', 'localcommerce-manager' ); ?>"><?php echo esc_html( get_post_meta( $sale->ID, '_lc_sale_date', true ) ); ?></td>
+								<td data-label="<?php esc_attr_e( 'Produit', 'localcommerce-manager' ); ?>"><?php echo esc_html( (string) get_post_meta( $sale->ID, '_lc_sale_product_name', true ) ); ?></td>
+								<td data-label="<?php esc_attr_e( 'Quantité', 'localcommerce-manager' ); ?>"><?php echo esc_html( number_format_i18n( absint( get_post_meta( $sale->ID, '_lc_sale_quantity', true ) ) ) ); ?></td>
+								<td data-label="<?php esc_attr_e( 'Prix unitaire', 'localcommerce-manager' ); ?>"><?php echo esc_html( number_format_i18n( (float) get_post_meta( $sale->ID, '_lc_sale_unit_price', true ), 2 ) ); ?> €</td>
+								<td data-label="<?php esc_attr_e( 'Total', 'localcommerce-manager' ); ?>"><?php echo esc_html( number_format_i18n( (float) get_post_meta( $sale->ID, '_lc_sale_total', true ), 2 ) ); ?> €</td>
+								<td data-label="<?php esc_attr_e( 'Règlement', 'localcommerce-manager' ); ?>"><?php echo esc_html( isset( $payments[ $payment ] ) ? $payments[ $payment ] : $payment ); ?></td>
+								<td data-label="<?php esc_attr_e( 'Stock', 'localcommerce-manager' ); ?>"><?php echo esc_html( isset( $stock_labels[ $stock_status ] ) ? $stock_labels[ $stock_status ] : $stock_labels['untracked'] ); ?></td>
+								<td data-label="<?php esc_attr_e( 'État', 'localcommerce-manager' ); ?>"><?php echo 'cancelled' === $sale_status ? esc_html__( 'Annulée', 'localcommerce-manager' ) : esc_html__( 'Active', 'localcommerce-manager' ); ?></td>
+								<td data-label="<?php esc_attr_e( 'Action', 'localcommerce-manager' ); ?>"><?php if ( 'cancelled' !== $sale_status ) : ?><a class="lc-delete-link" href="<?php echo esc_url( $cancel_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Annuler cette vente et réintégrer le stock si un mouvement a été créé ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Annuler', 'localcommerce-manager' ); ?></a><?php else : ?>—<?php endif; ?></td>
 							</tr>
 						<?php endforeach; else : ?>
 							<tr><td colspan="9"><?php esc_html_e( 'Aucune vente enregistrée pour cette période.', 'localcommerce-manager' ); ?></td></tr>
