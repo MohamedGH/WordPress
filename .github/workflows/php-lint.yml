@@ -328,7 +328,7 @@ jobs:
           $_SERVER["REMOTE_ADDR"] = "203.0.113.42";
           $inquiry_signature = substr(hash_hmac("sha256", "inquiry|203.0.113.42", wp_salt("auth")), 0, 40);
           $rate_limit_key = "lc_public_submission_" . $inquiry_signature;
-          $rate_lock_key = "_lc_public_submission_lock_" . $inquiry_signature;
+          $rate_lock_key = "_lc_record_lock_public_submission_" . $inquiry_signature;
           delete_transient($rate_limit_key);
           delete_option($rate_lock_key);
           if (!add_option($rate_lock_key, (string) time() . "|active-test-lock", "", false) || !$rate_limit_method->invoke($csv_admin, "inquiry")) {
@@ -361,13 +361,13 @@ jobs:
           }
           $other_ip_signature = substr(hash_hmac("sha256", "inquiry|203.0.113.43", wp_salt("auth")), 0, 40);
           delete_transient("lc_public_submission_" . $other_ip_signature);
-          delete_option("_lc_public_submission_lock_" . $other_ip_signature);
+          delete_option("_lc_record_lock_public_submission_" . $other_ip_signature);
           delete_transient($rate_limit_key);
           delete_option($rate_lock_key);
           $reservation_signature = substr(hash_hmac("sha256", "reservation|203.0.113.42", wp_salt("auth")), 0, 40);
           $reservation_rate_key = "lc_public_submission_" . $reservation_signature;
           delete_transient($reservation_rate_key);
-          delete_option("_lc_public_submission_lock_" . $reservation_signature);
+          delete_option("_lc_record_lock_public_submission_" . $reservation_signature);
           if (null === $original_remote_addr) {
             unset($_SERVER["REMOTE_ADDR"]);
           } else {
