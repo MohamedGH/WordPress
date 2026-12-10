@@ -34,6 +34,18 @@ jobs:
           theme_version="$(sed -n 's/^Version:[[:space:]]*//p' wp-content/themes/localcommerce-theme/style.css | head -n 1)"
           test -n "$plugin_version"
           test -n "$theme_version"
+          if ! [[ "$plugin_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version du plugin invalide : $plugin_version."
+            exit 1
+          fi
+          if [[ "$theme_version" != "$plugin_version" ]]; then
+            echo "::error::Les versions du plugin ($plugin_version) et du thème ($theme_version) doivent être identiques."
+            exit 1
+          fi
+          if ! grep -Fq "define( 'LOCALCOMMERCE_MANAGER_VERSION', '$plugin_version' );" wp-content/plugins/localcommerce-manager/localcommerce-manager.php; then
+            echo "::error::La constante de version du plugin ne correspond pas à son en-tête."
+            exit 1
+          fi
           if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$plugin_version" ]]; then
             echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version du plugin v$plugin_version."
             exit 1
