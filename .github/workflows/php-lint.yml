@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Installer PHP
         uses: shivammathur/setup-php@v2
@@ -89,6 +91,8 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Installer Node.js
         uses: actions/setup-node@v4
