@@ -2055,15 +2055,6 @@ final class LocalCommerce_Admin {
 
 
 	/**
-	 * Synchronise le stock lors d'une confirmation ou d'un refus de réservation.
-	 * Le stock est débité une seule fois à la confirmation et réintégré sur refus.
-	 *
-	 * @param int    $inquiry_id Identifiant de la demande.
-	 * @param string $from_status Ancien statut.
-	 * @param string $to_status Nouveau statut.
-	 * @return string État de synchronisation.
-	 */
-	/**
 	 * Acquiert un verrou atomique pour une opération métier liée à un enregistrement.
 	 *
 	 * La suppression d'un verrou expiré compare sa valeur exacte afin de ne pas
@@ -2156,6 +2147,9 @@ final class LocalCommerce_Admin {
 	 */
 	public function synchronize_reservation_stock( $inquiry_id, $from_status, $to_status ) {
 		unset( $from_status );
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			return 'forbidden';
+		}
 
 		$inquiry_id = absint( $inquiry_id );
 		$inquiry    = get_post( $inquiry_id );
@@ -2235,19 +2229,22 @@ final class LocalCommerce_Admin {
 					$movement_id = absint( get_post_meta( $inquiry_id, '_lc_reservation_stock_movement_id', true ) );
 					$movement    = get_post( $movement_id );
 
+					$quantity = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
 					if (
 						! $product_id
 						|| ! $movement
 						|| 'lc_stock_movement' !== $movement->post_type
 						|| 'reservation' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true )
 						|| $product_id !== absint( get_post_meta( $movement_id, '_lc_stock_movement_product_id', true ) )
+						|| 0 >= $quantity
+						|| $quantity !== absint( get_post_meta( $movement_id, '_lc_stock_movement_quantity', true ) )
+						|| -$quantity !== (int) get_post_meta( $movement_id, '_lc_stock_movement_delta', true )
 					) {
 						update_post_meta( $inquiry_id, '_lc_reservation_stock_status', 'release_failed' );
 						return 'release_failed';
 					}
 
 					$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-					$quantity  = absint( get_post_meta( $inquiry_id, '_lc_reservation_quantity', true ) );
 					$result    = LocalCommerce_Stock::instance()->apply_stock_operation(
 						$product_id,
 						'reservation_reversal',
@@ -2890,11 +2887,6 @@ final class LocalCommerce_Admin {
 		exit;
 	}
 
-	/**
-	 * Place une déclaration de perte dans la corbeille.
-	 *
-	 * @return void
-	 */
 	/**
 	 * Annule une perte sans pouvoir réintégrer deux fois le même mouvement.
 	 *
