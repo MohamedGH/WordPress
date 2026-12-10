@@ -1,0 +1,21 @@
+# Recette navigateur LocalCommerce
+
+Cette suite Playwright s'exécute dans le workflow WordPress checks, sur une instance WordPress éphémère fournie par wp-env.
+
+## Couverture
+
+Les parcours sont joués sur Chromium avec trois tailles d'écran : bureau (1440 px), tablette (820 px) et mobile (390 px).
+
+- Tableau de bord : navigation, hiérarchie et accès rapides.
+- Catalogue : accès à la liste puis ouverture d'une fiche produit.
+- Demandes : envoi du formulaire public, changement de statut, note interne et date de relance.
+- Stock : réception de quantités et vérification du nouveau solde.
+- Ventes : calcul du total en direct, enregistrement et vérification de l'historique.
+
+Les captures d'écran sont conservées dans l'artefact GitHub Actions localcommerce-browser-evidence. Les traces Playwright sont conservées en cas d'échec. Les données utilisées sont créées dans la base WordPress temporaire de la CI et ne touchent pas un site marchand réel.
+
+## Exécution locale
+
+Après avoir démarré wp-env et exécuté seed.php avec WP-CLI, définir LC_E2E_CONTACT_PAGE_ID avec l'identifiant de la page lc-e2e-contact, puis lancer :
+
+npx playwright test --config=tests/e2e/playwright.config.js
