@@ -163,6 +163,14 @@ jobs:
             exit(1);
           }
 
+          $forbidden_merchant_caps = array("manage_options", "install_plugins", "activate_plugins", "edit_users", "delete_users", "promote_users", "unfiltered_html", "edit_theme_options");
+          foreach ($forbidden_merchant_caps as $capability) {
+            if ($merchant->has_cap($capability)) {
+              fwrite(STDERR, "Le rôle Commerçant possède une capacité réservée à l'administration : " . $capability . PHP_EOL);
+              exit(1);
+            }
+          }
+
           $product_meta = get_registered_meta_keys("post", "lc_product");
           if (!isset($product_meta["_lc_product_price"]) || !isset($product_meta["_lc_attr_origin"]) || !isset($product_meta["_lc_stock_tracked"]) || !isset($product_meta["_lc_stock_quantity"]) || !isset($product_meta["_lc_stock_alert_threshold"])) {
             fwrite(STDERR, "Les métadonnées du catalogue natif ne sont pas enregistrées." . PHP_EOL);
