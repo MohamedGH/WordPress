@@ -47,6 +47,7 @@ jobs:
           for file in "${files[@]}"; do
             php -l "$file"
           done
+          php -l tests/e2e/seed.php
 
       - name: Vérifier la syntaxe JavaScript
         shell: bash
@@ -56,6 +57,8 @@ jobs:
           for file in "${files[@]}"; do
             node --check "$file"
           done
+          node --check tests/e2e/playwright.config.js
+          node --check tests/e2e/merchant.spec.js
 
       - name: Vérifier le JavaScript embarqué du présentateur
         shell: bash
@@ -1090,7 +1093,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: localcommerce-browser-evidence-\${{ github.run_id }}
+          name: localcommerce-browser-evidence-${{ github.run_id }}
           path: test-results/
           if-no-files-found: warn
           retention-days: 14
