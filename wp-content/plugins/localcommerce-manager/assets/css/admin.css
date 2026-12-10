@@ -1357,6 +1357,7 @@
 /* Mobile inventory and sales history: show each record as a labelled card. */
 @media (max-width: 782px) {
 	.lc-stock-admin .lc-table-wrap:has(.lc-stock-products-table),
+	.lc-stock-admin .lc-table-wrap:has(.lc-stock-movements-table),
 	.lc-sales-admin .lc-table-wrap:has(.lc-sales-table) {
 		overflow: visible;
 		border: 0;
@@ -1364,6 +1365,7 @@
 	}
 
 	.lc-stock-products-table,
+	.lc-stock-movements-table,
 	.lc-sales-table {
 		display: block;
 		width: 100%;
@@ -1373,6 +1375,7 @@
 	}
 
 	.lc-stock-products-table thead,
+	.lc-stock-movements-table thead,
 	.lc-sales-table thead {
 		position: absolute;
 		width: 1px;
@@ -1386,12 +1389,14 @@
 	}
 
 	.lc-stock-products-table tbody,
+	.lc-stock-movements-table tbody,
 	.lc-sales-table tbody {
 		display: grid;
 		gap: 12px;
 	}
 
 	.lc-stock-products-table tbody tr,
+	.lc-stock-movements-table tbody tr,
 	.lc-sales-table tbody tr {
 		display: block;
 		min-width: 0;
@@ -1405,6 +1410,7 @@
 	}
 
 	.lc-stock-products-table tbody td,
+	.lc-stock-movements-table tbody td,
 	.lc-sales-table tbody td {
 		display: grid;
 		grid-template-columns: minmax(88px, .34fr) minmax(0, 1fr);
@@ -1419,6 +1425,7 @@
 	}
 
 	.lc-stock-products-table tbody td::before,
+	.lc-stock-movements-table tbody td::before,
 	.lc-sales-table tbody td::before {
 		content: attr(data-label);
 		color: #59665f;
@@ -1428,6 +1435,7 @@
 	}
 
 	.lc-stock-products-table tbody td:last-child,
+	.lc-stock-movements-table tbody td:last-child,
 	.lc-sales-table tbody td:last-child {
 		border-bottom: 0;
 	}
@@ -1465,12 +1473,14 @@
 	}
 
 	.lc-stock-products-table tbody td[colspan],
+	.lc-stock-movements-table tbody td[colspan],
 	.lc-sales-table tbody td[colspan] {
 		display: block;
 		padding: 16px 0;
 	}
 
 	.lc-stock-products-table tbody td[colspan]::before,
+	.lc-stock-movements-table tbody td[colspan]::before,
 	.lc-sales-table tbody td[colspan]::before {
 		content: none;
 	}
