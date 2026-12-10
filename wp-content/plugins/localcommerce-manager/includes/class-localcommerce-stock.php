@@ -592,6 +592,13 @@ final class LocalCommerce_Stock {
 		$mode = isset( $_POST['stock_mode'] ) && is_string( $_POST['stock_mode'] )
 			? sanitize_key( wp_unslash( $_POST['stock_mode'] ) )
 			: '';
+
+		// Les annulations liées aux ventes, pertes et réservations sont réservées
+		// à leurs workflows métier qui vérifient l'enregistrement d'origine.
+		if ( ! in_array( $mode, array( 'enable', 'stock_in', 'stock_out', 'adjustment', 'threshold' ), true ) ) {
+			$this->redirect_stock_page( 'invalid' );
+		}
+
 		$quantity_raw = isset( $_POST['quantity'] ) && is_scalar( $_POST['quantity'] )
 			? wp_unslash( $_POST['quantity'] )
 			: null;
