@@ -73,6 +73,44 @@ jobs:
           console.log("JavaScript embarqué du présentateur valide.");
           NODE
 
+      - name: Vérifier le JavaScript embarqué de la saisie des ventes et les parcours UX
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const adminPath = "wp-content/plugins/localcommerce-manager/includes/class-localcommerce-admin.php";
+          const salesPath = "wp-content/plugins/localcommerce-manager/includes/class-localcommerce-sales.php";
+          const cssPath = "wp-content/plugins/localcommerce-manager/assets/css/admin.css";
+          const admin = fs.readFileSync(adminPath, "utf8");
+          const sales = fs.readFileSync(salesPath, "utf8");
+          const css = fs.readFileSync(cssPath, "utf8");
+
+          const scriptMatch = sales.match(/<script>\s*([\s\S]*?)\s*<\/script>/);
+          if (!scriptMatch) throw new Error("Script de calcul du total de vente introuvable.");
+          new vm.Script(scriptMatch[1], { filename: salesPath + " (calcul du total)" });
+
+          const requiredAdminPaths = [
+            "admin.php?page=localcommerce-stock",
+            "admin.php?page=localcommerce-sales",
+            "admin.php?page=localcommerce-demos"
+          ];
+          for (const route of requiredAdminPaths) {
+            if (!admin.includes(route)) throw new Error("Accès rapide absent du tableau de bord : " + route);
+          }
+
+          for (const token of ["lc-sale-estimated-total", "Montant total estimé", "Votre catalogue est encore vide"]) {
+            if (!sales.includes(token)) throw new Error("Amélioration UX des ventes absente : " + token);
+          }
+
+          for (const token of [".lc-dashboard .lc-card-grid", ".lc-empty-state", "@media (max-width: 782px)"]) {
+            if (!css.includes(token)) throw new Error("Style UX ou responsive absent : " + token);
+          }
+
+          console.log("Contrôles UX LocalCommerce : OK");
+          NODE
+
       - name: Vérifier les fichiers JSON
         shell: bash
         run: |
