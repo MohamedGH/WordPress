@@ -654,6 +654,41 @@ jobs:
             fwrite(STDERR, "Impossible de restaurer le stock après le test de réservation." . PHP_EOL);
             exit(1);
           }
+          $test_loss_id = wp_insert_post(array(
+            "post_type" => "lc_loss",
+            "post_status" => "private",
+            "post_title" => "LocalCommerce Smoke Loss"
+          ), true);
+          if (is_wp_error($test_loss_id) || !$test_loss_id) {
+            fwrite(STDERR, "Impossible de créer une déclaration de perte pour le test." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_loss_id, "_lc_loss_quantity", 1);
+          update_post_meta($test_loss_id, "_lc_loss_product_id", $test_product_id);
+          $loss_stock_result = $stock_manager->apply_stock_operation($test_product_id, "loss", "1", "2", "Perte de test #" . $test_loss_id);
+          if (is_wp_error($loss_stock_result)) {
+            fwrite(STDERR, "Impossible de créer le mouvement de stock de la perte de test." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($test_loss_id, "_lc_loss_stock_status", "deducted");
+          update_post_meta($test_loss_id, "_lc_loss_stock_movement_id", $loss_stock_result["movement_id"]);
+          if (3 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "La déclaration de perte de test n'a pas diminué le stock attendu." . PHP_EOL);
+            exit(1);
+          }
+          $admin_manager = LocalCommerce_Admin::instance();
+          $loss_cancelled = $admin_manager->cancel_loss_record($test_loss_id);
+          if (is_wp_error($loss_cancelled) || 4 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true) || "cancelled" !== get_post_meta($test_loss_id, "_lc_loss_status", true)) {
+            fwrite(STDERR, "L'annulation de perte n'a pas réintégré correctement le stock." . PHP_EOL);
+            exit(1);
+          }
+          $loss_cancelled_again = $admin_manager->cancel_loss_record($test_loss_id);
+          if (is_wp_error($loss_cancelled_again) || 4 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "L'annulation répétée d'une perte a réintégré le stock deux fois." . PHP_EOL);
+            exit(1);
+          }
+          wp_delete_post($test_loss_id, true);
+
           $notification_method = new ReflectionMethod("LocalCommerce_Admin", "send_reservation_status_notification");
           $notification_method->setAccessible(true);
           $mail_interceptor = function($pre, $atts) {
