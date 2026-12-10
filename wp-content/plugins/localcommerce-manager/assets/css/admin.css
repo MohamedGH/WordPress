@@ -1106,3 +1106,75 @@
 		transform: none;
 	}
 }
+
+
+/* Helpful states and quick feedback in data-entry screens. */
+.lc-empty-state {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	margin: 16px 0 0;
+	padding: clamp(20px, 3vw, 30px);
+	border: 1px dashed #cbd9ce;
+	border-radius: 12px;
+	background: #f8fbf8;
+}
+
+.lc-empty-state > .dashicons {
+	width: 34px;
+	height: 34px;
+	color: #245b4a;
+	font-size: 34px;
+}
+
+.lc-empty-state h3 {
+	margin: 2px 0 0;
+	color: #202820;
+	font-size: 17px;
+}
+
+.lc-empty-state p {
+	max-width: 58ch;
+	margin: 0 0 5px;
+	color: #647169;
+	line-height: 1.55;
+}
+
+.lc-sale-form-card .submit {
+	margin-top: 12px;
+}
+
+.lc-sale-form-card .submit .button {
+	min-width: 180px;
+	min-height: 42px;
+}
+
+.lc-sales-admin .lc-loss-history {
+	margin-top: 30px;
+}
+
+.lc-stock-admin > h2 {
+	margin-top: 30px;
+	color: #202820;
+	font-size: 18px;
+}
+
+.lc-stock-admin .lc-table-wrap + h2 {
+	margin-top: 30px;
+}
+
+.lc-stock-admin .lc-table-wrap .widefat {
+	min-width: 760px;
+}
+
+@media (max-width: 782px) {
+	.lc-stock-operation-form {
+		min-width: 210px;
+	}
+
+	.lc-sale-estimate {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 5px;
+	}
+}
