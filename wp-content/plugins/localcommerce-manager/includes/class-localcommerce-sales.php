@@ -124,6 +124,83 @@ final class LocalCommerce_Sales {
 	}
 
 	/**
+	 * Acquiert un verrou atomique pour une opération de vente.
+	 *
+	 * @param string $key Clé logique.
+	 * @param int    $ttl Durée avant récupération d'un verrou abandonné.
+	 * @return array|false
+	 */
+	private function acquire_sale_lock( $key, $ttl = 180 ) {
+		global $wpdb;
+
+		$option_name = '_lc_sales_lock_' . sanitize_key( $key );
+		$lock_value  = time() . '|' . wp_generate_uuid4();
+
+		if ( add_option( $option_name, $lock_value, '', false ) ) {
+			return array(
+				'option_name' => $option_name,
+				'lock_value'  => $lock_value,
+			);
+		}
+
+		$existing_value = get_option( $option_name, false );
+		if ( is_string( $existing_value ) ) {
+			$parts      = explode( '|', $existing_value, 2 );
+			$created_at = isset( $parts[0] ) && ctype_digit( $parts[0] ) ? (int) $parts[0] : 0;
+
+			if ( 0 >= $created_at || time() - $created_at >= absint( $ttl ) ) {
+				$deleted = $wpdb->delete(
+					$wpdb->options,
+					array(
+						'option_name'  => $option_name,
+						'option_value' => $existing_value,
+					),
+					array( '%s', '%s' )
+				);
+
+				if ( 1 === (int) $deleted ) {
+					wp_cache_delete( $option_name, 'options' );
+					if ( add_option( $option_name, $lock_value, '', false ) ) {
+						return array(
+							'option_name' => $option_name,
+							'lock_value'  => $lock_value,
+						);
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Libère uniquement le verrou détenu par la requête courante.
+	 *
+	 * @param array $lock Verrou acquis.
+	 * @return void
+	 */
+	private function release_sale_lock( $lock ) {
+		global $wpdb;
+
+		if ( empty( $lock['option_name'] ) || empty( $lock['lock_value'] ) ) {
+			return;
+		}
+
+		$deleted = $wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $lock['option_name'],
+				'option_value' => $lock['lock_value'],
+			),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 === (int) $deleted ) {
+			wp_cache_delete( $lock['option_name'], 'options' );
+		}
+	}
+
+	/**
 	 * Enregistre une vente sans accepter de total envoyé par le navigateur.
 	 * Le même identifiant de formulaire ne peut créer qu'une vente.
 	 */
@@ -177,112 +254,128 @@ final class LocalCommerce_Sales {
 		$note = is_string( $note ) ? sanitize_textarea_field( $note ) : '';
 		$note = function_exists( 'mb_substr' ) ? mb_substr( $note, 0, 500 ) : substr( $note, 0, 500 );
 
-		$existing = get_posts(
-			array(
-				'post_type' => 'lc_sale',
-				'post_status' => 'private',
-				'posts_per_page' => 1,
-				'fields' => 'ids',
-				'meta_key' => '_lc_sale_request_id',
-				'meta_value' => $request_id,
-				'no_found_rows' => true,
-			)
-		);
-		if ( $existing ) {
-			$existing_id = absint( $existing[0] );
-			return array(
-				'sale_id' => $existing_id,
-				'stock_status' => (string) get_post_meta( $existing_id, '_lc_sale_stock_status', true ),
-				'duplicate' => true,
+		$lock = $this->acquire_sale_lock( 'request_' . md5( $request_id ), 180 );
+		if ( false === $lock ) {
+			return new WP_Error( 'sale_request_busy', __( 'Cette vente est déjà en cours d’enregistrement.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			// La recherche du doublon doit se faire sous le verrou. Deux requêtes
+			// simultanées peuvent toutes deux ne rien trouver avant l'acquisition.
+			$existing = get_posts(
+				array(
+					'post_type'      => 'lc_sale',
+					'post_status'    => 'private',
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'meta_key'       => '_lc_sale_request_id',
+					'meta_value'     => $request_id,
+					'no_found_rows'  => true,
+				)
 			);
-		}
-
-		$lock_key = '_lc_sale_request_' . md5( $request_id );
-		if ( ! add_option( $lock_key, (string) time(), '', false ) ) {
-			$lock_at = absint( get_option( $lock_key ) );
-			if ( ! $lock_at || time() - $lock_at < 120 ) {
-				return new WP_Error( 'sale_request_busy', __( 'Cette vente est déjà en cours d’enregistrement.', 'localcommerce-manager' ) );
+			if ( $existing ) {
+				$existing_id = absint( $existing[0] );
+				return array(
+					'sale_id'      => $existing_id,
+					'stock_status' => (string) get_post_meta( $existing_id, '_lc_sale_stock_status', true ),
+					'duplicate'    => true,
+				);
 			}
-			delete_option( $lock_key );
-			if ( ! add_option( $lock_key, (string) time(), '', false ) ) {
-				return new WP_Error( 'sale_request_busy', __( 'Cette vente est déjà en cours d’enregistrement.', 'localcommerce-manager' ) );
+
+			$sale_id = wp_insert_post(
+				array(
+					'post_type'   => 'lc_sale',
+					'post_status' => 'private',
+					'post_title'  => sprintf( __( 'Vente — %1$s — %2$s', 'localcommerce-manager' ), get_the_title( $product ), $sale_date ),
+					'post_author' => get_current_user_id(),
+				),
+				true
+			);
+			if ( is_wp_error( $sale_id ) || ! $sale_id ) {
+				return is_wp_error( $sale_id ) ? $sale_id : new WP_Error( 'sale_save_failed', __( 'La vente n’a pas pu être enregistrée.', 'localcommerce-manager' ) );
 			}
+
+			update_post_meta( $sale_id, '_lc_sale_request_id', $request_id );
+			update_post_meta( $sale_id, '_lc_sale_product_id', $product_id );
+			update_post_meta( $sale_id, '_lc_sale_product_name', sanitize_text_field( get_the_title( $product ) ) );
+			update_post_meta( $sale_id, '_lc_sale_quantity', $quantity );
+			update_post_meta( $sale_id, '_lc_sale_unit_price', number_format( $unit_price, 2, '.', '' ) );
+			update_post_meta( $sale_id, '_lc_sale_total', number_format( round( $quantity * $unit_price, 2 ), 2, '.', '' ) );
+			update_post_meta( $sale_id, '_lc_sale_date', $sale_date );
+			update_post_meta( $sale_id, '_lc_sale_payment_method', $payment_method );
+			update_post_meta( $sale_id, '_lc_sale_note', $note );
+			update_post_meta( $sale_id, '_lc_sale_status', 'active' );
+
+			$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+			$result    = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$product_id,
+				'sale',
+				(string) $quantity,
+				(string) $threshold,
+				sprintf( __( 'Vente enregistrée #%d', 'localcommerce-manager' ), $sale_id )
+			);
+			if ( is_wp_error( $result ) ) {
+				$error        = $result->get_error_code();
+				$stock_status = 'stock_not_tracked' === $error ? 'untracked' : ( 'stock_shortage' === $error ? 'insufficient' : 'failed' );
+			} else {
+				$stock_status = 'deducted';
+				update_post_meta( $sale_id, '_lc_sale_stock_movement_id', absint( $result['movement_id'] ) );
+			}
+			update_post_meta( $sale_id, '_lc_sale_stock_status', $stock_status );
+
+			return array(
+				'sale_id'      => absint( $sale_id ),
+				'stock_status' => $stock_status,
+				'duplicate'    => false,
+			);
+		} finally {
+			$this->release_sale_lock( $lock );
 		}
-
-		$sale_id = wp_insert_post(
-			array(
-				'post_type' => 'lc_sale',
-				'post_status' => 'private',
-				'post_title' => sprintf( __( 'Vente — %1$s — %2$s', 'localcommerce-manager' ), get_the_title( $product ), $sale_date ),
-				'post_author' => get_current_user_id(),
-			),
-			true
-		);
-		if ( is_wp_error( $sale_id ) || ! $sale_id ) {
-			delete_option( $lock_key );
-			return is_wp_error( $sale_id ) ? $sale_id : new WP_Error( 'sale_save_failed', __( 'La vente n’a pas pu être enregistrée.', 'localcommerce-manager' ) );
-		}
-
-		update_post_meta( $sale_id, '_lc_sale_request_id', $request_id );
-		update_post_meta( $sale_id, '_lc_sale_product_id', $product_id );
-		update_post_meta( $sale_id, '_lc_sale_product_name', sanitize_text_field( get_the_title( $product ) ) );
-		update_post_meta( $sale_id, '_lc_sale_quantity', $quantity );
-		update_post_meta( $sale_id, '_lc_sale_unit_price', number_format( $unit_price, 2, '.', '' ) );
-		update_post_meta( $sale_id, '_lc_sale_total', number_format( round( $quantity * $unit_price, 2 ), 2, '.', '' ) );
-		update_post_meta( $sale_id, '_lc_sale_date', $sale_date );
-		update_post_meta( $sale_id, '_lc_sale_payment_method', $payment_method );
-		update_post_meta( $sale_id, '_lc_sale_note', $note );
-		update_post_meta( $sale_id, '_lc_sale_status', 'active' );
-
-		$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-		$result = LocalCommerce_Stock::instance()->apply_stock_operation(
-			$product_id,
-			'sale',
-			(string) $quantity,
-			(string) $threshold,
-			sprintf( __( 'Vente enregistrée #%d', 'localcommerce-manager' ), $sale_id )
-		);
-		if ( is_wp_error( $result ) ) {
-			$error = $result->get_error_code();
-			$stock_status = 'stock_not_tracked' === $error ? 'untracked' : ( 'stock_shortage' === $error ? 'insufficient' : 'failed' );
-		} else {
-			$stock_status = 'deducted';
-			update_post_meta( $sale_id, '_lc_sale_stock_movement_id', absint( $result['movement_id'] ) );
-		}
-		update_post_meta( $sale_id, '_lc_sale_stock_status', $stock_status );
-		delete_option( $lock_key );
-
-		return array( 'sale_id' => absint( $sale_id ), 'stock_status' => $stock_status, 'duplicate' => false );
 	}
-
 	public function cancel_sale_record( $sale_id ) {
 		$sale_id = absint( $sale_id );
-		$sale = get_post( $sale_id );
 		if ( ! current_user_can( 'manage_localcommerce' ) ) {
 			return new WP_Error( 'sale_forbidden', __( 'Vous ne pouvez pas annuler cette vente.', 'localcommerce-manager' ) );
 		}
-		if ( ! $sale || 'lc_sale' !== $sale->post_type || 'private' !== $sale->post_status ) {
-			return new WP_Error( 'sale_not_found', __( 'Vente introuvable.', 'localcommerce-manager' ) );
-		}
-		if ( 'cancelled' === get_post_meta( $sale_id, '_lc_sale_status', true ) ) {
-			return true;
-		}
-		if ( ! add_post_meta( $sale_id, '_lc_sale_cancel_lock', time(), true ) ) {
+
+		$lock = $this->acquire_sale_lock( 'cancel_' . $sale_id, 180 );
+		if ( false === $lock ) {
 			return new WP_Error( 'sale_cancel_busy', __( 'Cette vente est déjà en cours d’annulation.', 'localcommerce-manager' ) );
 		}
+
 		try {
+			$sale = get_post( $sale_id );
+			if ( ! $sale || 'lc_sale' !== $sale->post_type || 'private' !== $sale->post_status ) {
+				return new WP_Error( 'sale_not_found', __( 'Vente introuvable.', 'localcommerce-manager' ) );
+			}
+			if ( 'cancelled' === get_post_meta( $sale_id, '_lc_sale_status', true ) ) {
+				return true;
+			}
+
 			if ( 'deducted' === get_post_meta( $sale_id, '_lc_sale_stock_status', true ) ) {
-				$product_id = absint( get_post_meta( $sale_id, '_lc_sale_product_id', true ) );
+				$product_id  = absint( get_post_meta( $sale_id, '_lc_sale_product_id', true ) );
 				$movement_id = absint( get_post_meta( $sale_id, '_lc_sale_stock_movement_id', true ) );
-				$movement = get_post( $movement_id );
-				if ( ! $product_id || ! $movement || 'lc_stock_movement' !== $movement->post_type || 'sale' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true ) ) {
-					return new WP_Error( 'sale_stock_history_missing', __( 'Le mouvement de stock d’origine est introuvable. La vente reste active.', 'localcommerce-manager' ) );
+				$movement    = get_post( $movement_id );
+				$quantity    = absint( get_post_meta( $sale_id, '_lc_sale_quantity', true ) );
+
+				if (
+					! $product_id
+					|| ! $movement
+					|| 'lc_stock_movement' !== $movement->post_type
+					|| 'sale' !== get_post_meta( $movement_id, '_lc_stock_movement_type', true )
+					|| $product_id !== absint( get_post_meta( $movement_id, '_lc_stock_movement_product_id', true ) )
+					|| 0 >= $quantity
+					|| $quantity !== absint( get_post_meta( $movement_id, '_lc_stock_movement_quantity', true ) )
+					|| -$quantity !== (int) get_post_meta( $movement_id, '_lc_stock_movement_delta', true )
+				) {
+					return new WP_Error( 'sale_stock_history_missing', __( 'Le mouvement de stock d’origine est introuvable ou incohérent. La vente reste active.', 'localcommerce-manager' ) );
 				}
+
 				$threshold = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
-				$result = LocalCommerce_Stock::instance()->apply_stock_operation(
+				$result    = LocalCommerce_Stock::instance()->apply_stock_operation(
 					$product_id,
 					'sale_reversal',
-					(string) absint( get_post_meta( $sale_id, '_lc_sale_quantity', true ) ),
+					(string) $quantity,
 					(string) $threshold,
 					sprintf( __( 'Annulation de la vente #%d', 'localcommerce-manager' ), $sale_id )
 				);
@@ -291,12 +384,13 @@ final class LocalCommerce_Sales {
 				}
 				update_post_meta( $sale_id, '_lc_sale_stock_reversal_movement_id', absint( $result['movement_id'] ) );
 			}
+
 			update_post_meta( $sale_id, '_lc_sale_status', 'cancelled' );
 			update_post_meta( $sale_id, '_lc_sale_cancelled_at', current_time( 'mysql' ) );
 			update_post_meta( $sale_id, '_lc_sale_cancelled_by', get_current_user_id() );
 			return true;
 		} finally {
-			delete_post_meta( $sale_id, '_lc_sale_cancel_lock' );
+			$this->release_sale_lock( $lock );
 		}
 	}
 
