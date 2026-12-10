@@ -21,7 +21,7 @@ jobs:
       plugin_version: ${{ steps.versions.outputs.plugin }}
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lire les versions
         id: versions
