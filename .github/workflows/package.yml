@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Lire les versions
         id: versions
@@ -32,6 +34,10 @@ jobs:
           theme_version="$(sed -n 's/^Version:[[:space:]]*//p' wp-content/themes/localcommerce-theme/style.css | head -n 1)"
           test -n "$plugin_version"
           test -n "$theme_version"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$plugin_version" ]]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version du plugin v$plugin_version."
+            exit 1
+          fi
           echo "plugin=$plugin_version" >> "$GITHUB_OUTPUT"
           echo "theme=$theme_version" >> "$GITHUB_OUTPUT"
 
