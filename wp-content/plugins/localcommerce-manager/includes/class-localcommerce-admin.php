@@ -283,20 +283,29 @@ final class LocalCommerce_Admin {
 	}
 
 	/**
-	 * Affiche une carte d'action.
+	 * Affiche une carte d'action du tableau de bord.
 	 *
 	 * @param string $title Titre.
 	 * @param string $description Description.
 	 * @param string $url URL.
 	 * @param string $label Libellé du lien.
+	 * @param string $icon Icône Dashicons.
 	 * @return void
 	 */
-	private function render_action_card( $title, $description, $url, $label ) {
+	private function render_action_card( $title, $description, $url, $label, $icon = 'admin-generic' ) {
 		?>
-		<section class="lc-card">
-			<h2><?php echo esc_html( $title ); ?></h2>
-			<p><?php echo esc_html( $description ); ?></p>
-			<a class="button button-primary" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+		<section class="lc-card lc-action-card">
+			<div class="lc-action-card__icon" aria-hidden="true">
+				<span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>"></span>
+			</div>
+			<div class="lc-action-card__content">
+				<h3><?php echo esc_html( $title ); ?></h3>
+				<p><?php echo esc_html( $description ); ?></p>
+			</div>
+			<a class="lc-action-card__link" href="<?php echo esc_url( $url ); ?>">
+				<span><?php echo esc_html( $label ); ?></span>
+				<span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>
+			</a>
 		</section>
 		<?php
 	}
@@ -311,96 +320,157 @@ final class LocalCommerce_Admin {
 			wp_die( esc_html__( 'Vous ne disposez pas des droits nécessaires.', 'localcommerce-manager' ) );
 		}
 
-		$profile       = get_option( 'localcommerce_business_profile', array() );
-		$business_name = isset( $profile['name'] ) && $profile['name'] ? $profile['name'] : __( 'Votre commerce', 'localcommerce-manager' );
-		$page_counts   = wp_count_posts( 'page' );
-		$page_count    = isset( $page_counts->publish ) ? (int) $page_counts->publish : 0;
-		$offer_counts  = wp_count_posts( 'lc_offer' );
-		$offer_count   = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
+		$profile        = get_option( 'localcommerce_business_profile', array() );
+		$business_name  = isset( $profile['name'] ) && $profile['name'] ? $profile['name'] : __( 'Votre commerce', 'localcommerce-manager' );
+		$page_counts    = wp_count_posts( 'page' );
+		$page_count     = isset( $page_counts->publish ) ? (int) $page_counts->publish : 0;
+		$offer_counts   = wp_count_posts( 'lc_offer' );
+		$offer_count    = isset( $offer_counts->publish ) ? (int) $offer_counts->publish : 0;
 		$loss_counts    = wp_count_posts( 'lc_loss' );
 		$loss_count     = isset( $loss_counts->private ) ? (int) $loss_counts->private : 0;
 		$inquiry_counts = wp_count_posts( 'lc_inquiry' );
 		$inquiry_count  = isset( $inquiry_counts->private ) ? (int) $inquiry_counts->private : 0;
-		$product_count  = 0;
 		$product_counts = wp_count_posts( 'lc_product' );
 		$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
 		?>
-		<div class="wrap lc-admin">
-			<header class="lc-page-header">
-				<div>
+		<div class="wrap lc-admin lc-dashboard">
+			<header class="lc-page-header lc-dashboard-header">
+				<div class="lc-dashboard-header__intro">
 					<p class="lc-eyebrow"><?php esc_html_e( 'ESPACE COMMERÇANT', 'localcommerce-manager' ); ?></p>
 					<h1><?php echo esc_html( sprintf( __( 'Bienvenue chez %s', 'localcommerce-manager' ), $business_name ) ); ?></h1>
-					<p><?php esc_html_e( 'Gérez les contenus et les informations de votre boutique depuis un seul endroit.', 'localcommerce-manager' ); ?></p>
+					<p><?php esc_html_e( 'Retrouvez ici les actions essentielles pour gérer votre activité et faire vivre votre site.', 'localcommerce-manager' ); ?></p>
 				</div>
-				<a class="button" href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Voir le site', 'localcommerce-manager' ); ?></a>
+				<div class="lc-dashboard-header__actions">
+					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inquiries' ) ); ?>">
+						<span class="dashicons dashicons-email-alt" aria-hidden="true"></span>
+						<?php esc_html_e( 'Voir les demandes', 'localcommerce-manager' ); ?>
+					</a>
+					<a class="button" href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" rel="noopener noreferrer">
+						<span class="dashicons dashicons-external" aria-hidden="true"></span>
+						<?php esc_html_e( 'Voir mon site', 'localcommerce-manager' ); ?>
+					</a>
+				</div>
 			</header>
 
-			<div class="lc-stats">
-				<div class="lc-stat"><span><?php esc_html_e( 'Pages publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $page_count ); ?></strong></div>
-				<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $product_count ); ?></strong></div>
-				<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $offer_count ); ?></strong></div>
-				<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $loss_count ); ?></strong></div>
-				<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( (string) $inquiry_count ); ?></strong></div>
-			</div>
+			<section class="lc-dashboard-overview" aria-labelledby="lc-dashboard-overview-title">
+				<div class="lc-dashboard-section__heading">
+					<h2 id="lc-dashboard-overview-title"><?php esc_html_e( 'Vue d’ensemble', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Les principaux contenus actuellement publiés ou enregistrés.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<div class="lc-stats">
+					<div class="lc-stat"><span><?php esc_html_e( 'Pages publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $page_count ) ); ?></strong></div>
+					<div class="lc-stat"><span><?php esc_html_e( 'Produits publiés', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $product_count ) ); ?></strong></div>
+					<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $offer_count ) ); ?></strong></div>
+					<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $loss_count ) ); ?></strong></div>
+					<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $inquiry_count ) ); ?></strong></div>
+				</div>
+			</section>
 
-			<div class="lc-card-grid">
-				<?php
-				$this->render_action_card(
-					__( 'Assistant de démarrage', 'localcommerce-manager' ),
-					__( 'Renseignez les informations de base et générez les premières pages de votre site.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-setup' ),
-					__( 'Configurer mon site', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Pages du site', 'localcommerce-manager' ),
-					__( 'Créez une page ou modifiez vos textes, images et sections avec l’éditeur visuel WordPress.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-pages' ),
-					__( 'Gérer les pages', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Créer une page avec un modèle', 'localcommerce-manager' ),
-					__( 'Démarrez une page à partir d’une composition adaptée à votre activité.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-page-patterns' ),
-					__( 'Choisir un modèle', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Catalogue produits', 'localcommerce-manager' ),
-					__( 'Ajoutez vos produits, photos, descriptions et catégories.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-products' ),
-					__( 'Gérer les produits', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Offres et promotions', 'localcommerce-manager' ),
-					__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-offers' ),
-					__( 'Gérer les offres', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Demandes clients', 'localcommerce-manager' ),
-					__( 'Consultez les demandes envoyées depuis le formulaire de contact de votre site.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-inquiries' ),
-					__( 'Consulter les demandes', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Suivi des pertes', 'localcommerce-manager' ),
-					__( 'Enregistrez les produits jetés, leur coût et les recettes récupérées grâce aux remises.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-losses' ),
-					__( 'Consulter les pertes', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Photos et documents', 'localcommerce-manager' ),
-					__( 'Ajoutez et organisez les images utilisées sur votre site.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-media' ),
-					__( 'Gérer les médias', 'localcommerce-manager' )
-				);
-				$this->render_action_card(
-					__( 'Informations du commerce', 'localcommerce-manager' ),
-					__( 'Renseignez le nom, le métier et les coordonnées de votre établissement.', 'localcommerce-manager' ),
-					admin_url( 'admin.php?page=localcommerce-profile' ),
-					__( 'Modifier les informations', 'localcommerce-manager' )
-				);
-				?>
-			</div>
+			<section class="lc-dashboard-section" aria-labelledby="lc-dashboard-activity-title">
+				<div class="lc-dashboard-section__heading">
+					<h2 id="lc-dashboard-activity-title"><?php esc_html_e( 'Gérer mon activité', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Accédez directement aux outils utilisés au quotidien dans votre commerce.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<div class="lc-card-grid">
+					<?php
+					$this->render_action_card(
+						__( 'Produits', 'localcommerce-manager' ),
+						__( 'Ajoutez vos produits, leurs photos, leurs prix et leurs caractéristiques.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-products' ),
+						__( 'Gérer le catalogue', 'localcommerce-manager' ),
+						'products'
+					);
+					$this->render_action_card(
+						__( 'Offres et promotions', 'localcommerce-manager' ),
+						__( 'Publiez vos promotions et vos offres anti-gaspillage.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-offers' ),
+						__( 'Gérer les offres', 'localcommerce-manager' ),
+						'tag'
+					);
+					$this->render_action_card(
+						__( 'Demandes clients', 'localcommerce-manager' ),
+						__( 'Consultez les messages et les demandes de réservation envoyés depuis votre site.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-inquiries' ),
+						__( 'Traiter les demandes', 'localcommerce-manager' ),
+						'email-alt'
+					);
+					$this->render_action_card(
+						__( 'Stock', 'localcommerce-manager' ),
+						__( 'Suivez les quantités, enregistrez les entrées et sorties et repérez les ruptures.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-stock' ),
+						__( 'Gérer le stock', 'localcommerce-manager' ),
+						'archive'
+					);
+					$this->render_action_card(
+						__( 'Ventes', 'localcommerce-manager' ),
+						__( 'Enregistrez les ventes réalisées en magasin et consultez les totaux déclarés.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-sales' ),
+						__( 'Suivre les ventes', 'localcommerce-manager' ),
+						'cart'
+					);
+					$this->render_action_card(
+						__( 'Pertes et invendus', 'localcommerce-manager' ),
+						__( 'Déclarez les pertes, leur coût et les recettes récupérées.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-losses' ),
+						__( 'Suivre les pertes', 'localcommerce-manager' ),
+						'chart-bar'
+					);
+					?>
+				</div>
+			</section>
+
+			<section class="lc-dashboard-section" aria-labelledby="lc-dashboard-site-title">
+				<div class="lc-dashboard-section__heading">
+					<h2 id="lc-dashboard-site-title"><?php esc_html_e( 'Créer et améliorer mon site', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Préparez vos pages, personnalisez votre vitrine et vérifiez le résultat publié.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<div class="lc-card-grid">
+					<?php
+					$this->render_action_card(
+						__( 'Configurer mon site', 'localcommerce-manager' ),
+						__( 'Renseignez les informations de base et préparez les premières pages de votre site.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-setup' ),
+						__( 'Ouvrir l’assistant', 'localcommerce-manager' ),
+						'admin-tools'
+					);
+					$this->render_action_card(
+						__( 'Pages du site', 'localcommerce-manager' ),
+						__( 'Créez une page ou modifiez vos textes, images et sections avec Gutenberg.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-pages' ),
+						__( 'Gérer les pages', 'localcommerce-manager' ),
+						'admin-page'
+					);
+					$this->render_action_card(
+						__( 'Modèles de pages', 'localcommerce-manager' ),
+						__( 'Démarrez une page à partir d’une composition adaptée à votre activité.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-page-patterns' ),
+						__( 'Choisir un modèle', 'localcommerce-manager' ),
+						'layout'
+					);
+					$this->render_action_card(
+						__( 'Démonstrations par métier', 'localcommerce-manager' ),
+						__( 'Découvrez les six vitrines exemples et lancez la présentation commerciale.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-demos' ),
+						__( 'Voir les démonstrations', 'localcommerce-manager' ),
+						'welcome-view-site'
+					);
+					$this->render_action_card(
+						__( 'Photos et documents', 'localcommerce-manager' ),
+						__( 'Ajoutez et organisez les images utilisées sur votre site.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-media' ),
+						__( 'Gérer les médias', 'localcommerce-manager' ),
+						'images-alt2'
+					);
+					$this->render_action_card(
+						__( 'Mon établissement', 'localcommerce-manager' ),
+						__( 'Mettez à jour le nom, les coordonnées, les horaires et les réseaux sociaux.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-profile' ),
+						__( 'Modifier le profil', 'localcommerce-manager' ),
+						'store'
+					);
+					?>
+				</div>
+			</section>
 		</div>
 		<?php
 	}
