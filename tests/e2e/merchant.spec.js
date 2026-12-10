@@ -75,7 +75,7 @@ test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, tes
 
   const titleInput = page.frameLocator('iframe').getByRole('textbox', { name: 'Add title' });
   await expect(titleInput).toBeVisible({ timeout: 20000 });
-  await expect(titleInput).toHaveValue(PRODUCT_TITLE);
+  await expect(titleInput).toHaveText(PRODUCT_TITLE);
 
   await page.screenshot({
     path: testInfo.outputPath('product-editor.png'),
