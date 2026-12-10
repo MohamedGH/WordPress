@@ -67,18 +67,13 @@ test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, tes
   await productRow.locator('a.row-title').click();
 
   const welcomeDialog = page.getByRole('dialog', { name: 'Welcome to the editor' });
-  const titleInput = page.locator('.editor-post-title__input');
-
-  const editorState = await Promise.race([
-    welcomeDialog.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'welcome'),
-    titleInput.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'editor')
-  ]);
-
-  if (editorState === 'welcome') {
+  await welcomeDialog.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+  if (await welcomeDialog.isVisible().catch(() => false)) {
     await welcomeDialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(welcomeDialog).toBeHidden();
   }
 
+  const titleInput = page.frameLocator('iframe').getByRole('textbox', { name: 'Add title' });
   await expect(titleInput).toBeVisible({ timeout: 20000 });
   await expect(titleInput).toHaveValue(PRODUCT_TITLE);
 
