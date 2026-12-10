@@ -1,0 +1,33 @@
+# Politique de sécurité LocalCommerce
+
+## Versions prises en charge
+
+La version publiée la plus récente de LocalCommerce Manager est la seule version couverte par les correctifs de sécurité. Mets à jour le plugin et le thème depuis les archives publiées par le dépôt avant de signaler un problème.
+
+## Signaler une vulnérabilité
+
+Ne publie pas de preuve de concept exploitable, de données personnelles, de jetons ou de secrets dans une issue publique.
+
+Utilise la fonction **Report a vulnerability** de l'onglet **Security** du dépôt GitHub lorsqu'elle est activée. Si elle n'est pas disponible, contacte les mainteneurs de manière privée sur GitHub pour convenir d'un canal de transmission. Fournis la version concernée, les prérequis, l'impact observé et des étapes de reproduction minimales. N'inclus pas de données réelles de clients.
+
+## Mesures de protection intégrées
+
+- Les actions d'administration LocalCommerce contrôlent les capacités WordPress et valident les nonces avant les modifications.
+- Les demandes publiques utilisent un nonce WordPress, un champ honeypot et un quota temporaire de cinq soumissions par formulaire et adresse source sur quinze minutes. L'adresse source est transformée en HMAC avec le sel WordPress ; elle n'est pas stockée en clair.
+- Les demandes clients, les ventes, les pertes et les mouvements de stock sont enregistrés dans des contenus privés.
+- Les exports CSV neutralisent les valeurs qui pourraient être interprétées comme des formules par les tableurs.
+- Les tests GitHub Actions contrôlent la syntaxe PHP, JavaScript, JSON, YAML, le JavaScript embarqué du présentateur et les scénarios d'intégration WordPress.
+
+Ces mesures ne remplacent pas la sécurité de l'hébergement ni les protections réseau.
+
+## Recommandations de déploiement
+
+- Utilise HTTPS sur le site et l'administration.
+- Maintiens WordPress, PHP, les extensions, le thème et les actions GitHub à jour.
+- Attribue le rôle Commerçant uniquement aux personnes autorisées et réserve les comptes Administrateur à la maintenance.
+- Protège les comptes privilégiés avec l'authentification multifacteur.
+- Configure les proxys de confiance au niveau de l'hébergement ; ne fais pas confiance à un en-tête X-Forwarded-For fourni directement par un visiteur.
+- Effectue des sauvegardes testées de la base et des fichiers avant chaque mise à jour.
+- Ne stocke aucun mot de passe, clé API ou secret d'hébergement dans le dépôt Git.
+- Publie une politique de confidentialité et définis une durée de conservation des demandes clients.
+- Sur les sites à trafic élevé, ajoute une limitation de débit au niveau du CDN/WAF et surveille les volumes de soumissions et d'e-mails.
