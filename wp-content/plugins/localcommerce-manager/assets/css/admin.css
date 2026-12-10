@@ -637,3 +637,472 @@
 	color: #59665f;
 	font-size: 12px;
 }
+
+
+/* LocalCommerce administration: consistent spacing, controls and responsive layout. */
+.lc-admin {
+	max-width: 1440px;
+	padding-right: 12px;
+}
+
+.lc-admin .description {
+	max-width: 80ch;
+	line-height: 1.6;
+}
+
+.lc-admin :is(input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea) {
+	box-sizing: border-box;
+	max-width: 100%;
+	min-height: 40px;
+	border: 1px solid #c8d3cb;
+	border-radius: 7px;
+	background-color: #fff;
+	color: #202820;
+	box-shadow: none;
+}
+
+.lc-admin :is(input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea):focus {
+	border-color: #245b4a;
+	outline: 2px solid rgba(36, 91, 74, .16);
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.lc-admin textarea {
+	min-height: 88px;
+	padding: 9px 11px;
+}
+
+.lc-admin label {
+	line-height: 1.45;
+}
+
+.lc-admin .button {
+	min-height: 36px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 4px 13px;
+	border-radius: 7px;
+	font-weight: 600;
+}
+
+.lc-admin .button:focus-visible,
+.lc-admin a:focus-visible,
+.lc-admin summary:focus-visible {
+	outline: 3px solid #d9a441;
+	outline-offset: 3px;
+}
+
+.lc-admin .lc-page-header {
+	border-radius: 16px;
+	box-shadow: 0 4px 18px rgba(27, 49, 37, .035);
+}
+
+.lc-admin .lc-table-wrap {
+	max-width: 100%;
+	overscroll-behavior-x: contain;
+}
+
+.lc-admin .lc-table-wrap .widefat th {
+	color: #34483b;
+	font-weight: 700;
+}
+
+.lc-admin .lc-table-wrap .widefat th,
+.lc-admin .lc-table-wrap .widefat td {
+	padding: 12px 14px;
+	vertical-align: middle;
+}
+
+.lc-admin .lc-table-wrap .widefat tbody tr:hover {
+	background: #f5f8f5;
+}
+
+.lc-admin details > summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 10px;
+	border: 1px solid #cbd9ce;
+	border-radius: 7px;
+	background: #f8fbf8;
+	color: #245b4a;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.lc-admin details[open] > summary {
+	margin-bottom: 10px;
+	background: #edf5ef;
+}
+
+.lc-admin .lc-form-grid > p {
+	min-width: 0;
+	margin: 0 0 14px;
+}
+
+.lc-admin .lc-form-grid label {
+	display: grid;
+	gap: 6px;
+}
+
+.lc-admin .lc-form-grid input,
+.lc-admin .lc-form-grid select,
+.lc-admin .lc-form-grid textarea {
+	width: 100%;
+}
+
+.lc-admin .lc-form-card,
+.lc-admin .lc-card {
+	box-shadow: 0 4px 18px rgba(27, 49, 37, .035);
+}
+
+.lc-admin .lc-form-card h2 {
+	margin-top: 0;
+}
+
+/* Merchant dashboard: clearer grouping and stronger action hierarchy. */
+.lc-dashboard {
+	max-width: 1480px;
+}
+
+.lc-dashboard .lc-dashboard-header {
+	align-items: center;
+	gap: 28px;
+	margin-top: 26px;
+	padding: clamp(22px, 3vw, 36px);
+	border-color: #dce8df;
+	background: linear-gradient(115deg, #f8fbf7 0%, #fff 70%);
+}
+
+.lc-dashboard-header__intro {
+	min-width: 0;
+}
+
+.lc-dashboard .lc-page-header h1 {
+	font-size: clamp(25px, 3vw, 34px);
+	font-weight: 750;
+	letter-spacing: -.025em;
+}
+
+.lc-dashboard .lc-page-header .lc-eyebrow {
+	margin-bottom: 8px;
+}
+
+.lc-dashboard-header__actions {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	gap: 9px;
+}
+
+.lc-dashboard-header__actions .dashicons {
+	width: 17px;
+	height: 17px;
+	font-size: 17px;
+}
+
+.lc-dashboard-section,
+.lc-dashboard-overview {
+	margin-top: 30px;
+}
+
+.lc-dashboard-section__heading {
+	margin-bottom: 14px;
+}
+
+.lc-dashboard-section__heading h2 {
+	margin: 0 0 5px;
+	color: #202820;
+	font-size: 20px;
+	font-weight: 750;
+	letter-spacing: -.015em;
+}
+
+.lc-dashboard-section__heading p {
+	margin: 0;
+	color: #647169;
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.lc-dashboard .lc-stats {
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 12px;
+	margin: 14px 0 0;
+}
+
+.lc-dashboard .lc-stat {
+	min-width: 0;
+	padding: 17px 18px;
+	border-color: #e3ebe5;
+	border-radius: 12px;
+	box-shadow: 0 3px 12px rgba(27, 49, 37, .025);
+}
+
+.lc-dashboard .lc-stat span {
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.lc-dashboard .lc-stat strong {
+	margin-top: 7px;
+	font-size: clamp(24px, 2.2vw, 30px);
+	font-variant-numeric: tabular-nums;
+}
+
+.lc-dashboard .lc-card-grid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	margin-top: 0;
+}
+
+.lc-dashboard .lc-action-card {
+	display: flex;
+	min-width: 0;
+	min-height: 205px;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 11px;
+	padding: 19px;
+	border-color: #e1e9e3;
+	border-radius: 13px;
+	box-shadow: 0 3px 14px rgba(27, 49, 37, .035);
+	transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.lc-dashboard .lc-action-card:hover {
+	transform: translateY(-2px);
+	border-color: #bfd2c4;
+	box-shadow: 0 10px 24px rgba(27, 49, 37, .075);
+}
+
+.lc-action-card__icon {
+	display: grid;
+	width: 42px;
+	height: 42px;
+	flex: 0 0 auto;
+	place-items: center;
+	border-radius: 11px;
+	background: #edf5ef;
+	color: #245b4a;
+}
+
+.lc-action-card__icon .dashicons {
+	width: 22px;
+	height: 22px;
+	font-size: 22px;
+}
+
+.lc-action-card__content {
+	min-width: 0;
+}
+
+.lc-action-card__content h3 {
+	margin: 0 0 5px;
+	color: #202820;
+	font-size: 16px;
+	font-weight: 750;
+	line-height: 1.35;
+}
+
+.lc-action-card__content p {
+	min-height: 0;
+	margin: 0;
+	color: #647169;
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.lc-action-card__link {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid #edf1ed;
+	color: #245b4a;
+	font-size: 13px;
+	font-weight: 750;
+	text-decoration: none;
+}
+
+.lc-action-card__link:hover {
+	color: #173f33;
+}
+
+.lc-action-card__link .dashicons {
+	width: 17px;
+	height: 17px;
+	font-size: 17px;
+	transition: transform .18s ease;
+}
+
+.lc-action-card__link:hover .dashicons {
+	transform: translateX(3px);
+}
+
+.lc-stock-admin {
+	max-width: 1440px;
+}
+
+.lc-stock-summary {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin: 18px 0;
+}
+
+.lc-stock-summary__card {
+	min-width: 0;
+	padding: 16px 18px;
+	border: 1px solid #e2e8e4;
+	border-radius: 12px;
+	background: #fff;
+}
+
+.lc-stock-summary__card > strong {
+	color: #59665f;
+	font-size: 12px;
+}
+
+.lc-stock-admin .lc-stock-summary__number {
+	margin: 7px 0 0;
+	color: #1e3e32;
+	font-size: 27px;
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+}
+
+.lc-stock-operation-form {
+	min-width: 240px;
+	padding: 8px 0;
+}
+
+.lc-stock-operation-form p {
+	margin: 0 0 10px;
+}
+
+.lc-stock-operation-form label {
+	display: grid;
+	gap: 5px;
+}
+
+.lc-stock-operation-form input,
+.lc-stock-operation-form select,
+.lc-stock-operation-form textarea {
+	width: 100%;
+}
+
+.lc-sale-estimate {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px 12px;
+	margin: 16px 0 18px;
+	padding: 15px 17px;
+	border: 1px solid #dce8dd;
+	border-radius: 11px;
+	background: #f4f8f3;
+}
+
+.lc-sale-estimate span {
+	color: #425348;
+	font-size: 13px;
+	font-weight: 650;
+}
+
+.lc-sale-estimate strong {
+	color: #245b4a;
+	font-size: 23px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+
+.lc-sale-estimate small {
+	flex-basis: 100%;
+	color: #647169;
+	font-size: 12px;
+}
+
+@media (max-width: 1200px) {
+	.lc-dashboard .lc-stats {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.lc-dashboard .lc-card-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 782px) {
+	.lc-dashboard .lc-page-header {
+		align-items: stretch;
+	}
+
+	.lc-dashboard-header__actions {
+		width: 100%;
+	}
+
+	.lc-dashboard-header__actions .button {
+		flex: 1 1 180px;
+	}
+
+	.lc-dashboard .lc-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.lc-dashboard .lc-card-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.lc-dashboard .lc-action-card {
+		min-height: 0;
+	}
+
+	.lc-stock-summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 480px) {
+	.lc-dashboard .lc-stats {
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+
+	.lc-dashboard .lc-stat {
+		padding: 13px;
+	}
+
+	.lc-dashboard .lc-dashboard-header {
+		padding: 18px;
+	}
+
+	.lc-dashboard-header__actions {
+		flex-direction: column;
+	}
+
+	.lc-dashboard-header__actions .button {
+		width: 100%;
+	}
+
+	.lc-stock-summary {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lc-dashboard .lc-action-card,
+	.lc-action-card__link .dashicons {
+		transition: none;
+	}
+
+	.lc-dashboard .lc-action-card:hover {
+		transform: none;
+	}
+}
