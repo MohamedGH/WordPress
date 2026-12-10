@@ -817,9 +817,13 @@ final class LocalCommerce_Stock {
 		);
 
 		?>
-		<div class="wrap">
-			<div class="lc-stock-page-header">
-				<h1><?php esc_html_e( 'Stock et mouvements', 'localcommerce-manager' ); ?></h1>
+		<div class="wrap lc-admin lc-stock-admin">
+			<header class="lc-page-header lc-stock-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'PILOTAGE DU COMMERCE', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Stock et mouvements', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Consultez les quantités disponibles, repérez les alertes et enregistrez chaque mouvement de stock.', 'localcommerce-manager' ); ?></p>
+				</div>
 				<?php
 				$stock_export_url = wp_nonce_url(
 					admin_url( 'admin-post.php?action=lc_export_stock_movements_csv' ),
@@ -827,7 +831,7 @@ final class LocalCommerce_Stock {
 				);
 				?>
 				<a class="button" href="<?php echo esc_url( $stock_export_url ); ?>"><?php esc_html_e( 'Exporter les mouvements CSV', 'localcommerce-manager' ); ?></a>
-			</div>
+			</header>
 
 			<?php if ( isset( $_GET['stock_status'] ) && 'updated' === sanitize_key( wp_unslash( $_GET['stock_status'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Le stock a été mis à jour et le mouvement enregistré.', 'localcommerce-manager' ); ?></p></div>
@@ -837,27 +841,29 @@ final class LocalCommerce_Stock {
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le mouvement n’a pas pu être enregistré. Le stock du produit n’a pas été modifié.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="lc-stock-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0;">
-				<div class="postbox" style="padding:14px;margin:0;">
+			<div class="lc-stock-summary">
+				<div class="lc-stock-summary__card">
 					<strong><?php esc_html_e( 'Produits suivis', 'localcommerce-manager' ); ?></strong>
 					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $tracked_count ) ); ?></p>
 				</div>
-				<div class="postbox" style="padding:14px;margin:0;">
+				<div class="lc-stock-summary__card">
 					<strong><?php esc_html_e( 'Stock bas', 'localcommerce-manager' ); ?></strong>
 					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $low_count ) ); ?></p>
 				</div>
-				<div class="postbox" style="padding:14px;margin:0;">
+				<div class="lc-stock-summary__card">
 					<strong><?php esc_html_e( 'Ruptures', 'localcommerce-manager' ); ?></strong>
 					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $out_count ) ); ?></p>
 				</div>
-				<div class="postbox" style="padding:14px;margin:0;">
+				<div class="lc-stock-summary__card">
 					<strong><?php esc_html_e( 'Non suivis', 'localcommerce-manager' ); ?></strong>
 					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $untracked_count ) ); ?></p>
 				</div>
 			</div>
 
+			<h2><?php esc_html_e( 'État des produits', 'localcommerce-manager' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Le stock est un suivi interne. Il n’est pas publié sur le site et ne bloque pas automatiquement les commandes ou les demandes de réservation.', 'localcommerce-manager' ); ?></p>
 
+			<div class="lc-table-wrap">
 			<table class="widefat striped">
 				<thead>
 					<tr>
@@ -903,7 +909,7 @@ final class LocalCommerce_Stock {
 							<td>
 								<details>
 									<summary><?php echo $tracked ? esc_html__( 'Modifier le stock', 'localcommerce-manager' ) : esc_html__( 'Activer le suivi', 'localcommerce-manager' ); ?></summary>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="min-width:220px;padding:10px 0;">
+									<form class="lc-stock-operation-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 										<input type="hidden" name="action" value="lc_update_stock">
 										<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product->ID ); ?>">
 										<?php wp_nonce_field( 'lc_update_stock_' . $product->ID ); ?>
@@ -954,8 +960,10 @@ final class LocalCommerce_Stock {
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			</div>
 
 			<h2><?php esc_html_e( 'Historique des mouvements récents', 'localcommerce-manager' ); ?></h2>
+			<div class="lc-table-wrap">
 			<table class="widefat striped">
 				<thead>
 					<tr>
@@ -1013,6 +1021,7 @@ final class LocalCommerce_Stock {
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			</div>
 		</div>
 		<?php
 	}
