@@ -2702,8 +2702,8 @@ final class LocalCommerce_Admin {
 								);
 								?>
 								<tr>
-									<td><?php echo esc_html( get_the_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $inquiry ) ); ?></td>
-									<td>
+									<td data-label="<?php esc_attr_e( 'Date', 'localcommerce-manager' ); ?>"><?php echo esc_html( get_the_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $inquiry ) ); ?></td>
+									<td data-label="<?php esc_attr_e( 'Contact', 'localcommerce-manager' ); ?>">
 										<strong><?php echo esc_html( $name ); ?></strong>
 										<?php if ( is_email( $email ) ) : ?>
 											<br><a href="<?php echo esc_url( 'mailto:' . $email ); ?>"><?php echo esc_html( $email ); ?></a>
@@ -2712,7 +2712,7 @@ final class LocalCommerce_Admin {
 											<br><?php echo esc_html( $phone ); ?>
 										<?php endif; ?>
 									</td>
-									<td><?php if ( 'reservation' === $request_type ) : ?>
+									<td data-label="<?php esc_attr_e( 'Objet', 'localcommerce-manager' ); ?>"><?php if ( 'reservation' === $request_type ) : ?>
 												<p><strong class="lc-inquiry-type-badge"><?php esc_html_e( 'Réservation / retrait à confirmer', 'localcommerce-manager' ); ?></strong></p>
 												<?php if ( is_string( $reservation_product ) && '' !== $reservation_product ) : ?>
 													<p><?php esc_html_e( 'Produit :', 'localcommerce-manager' ); ?> <?php echo esc_html( $reservation_product ); ?></p>
@@ -2740,7 +2740,7 @@ final class LocalCommerce_Admin {
 												</p>
 											<?php endif; ?>
 											<?php echo esc_html( $subject ); ?></td>
-									<td>
+									<td data-label="<?php esc_attr_e( 'Statut', 'localcommerce-manager' ); ?>">
 										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 											<input type="hidden" name="action" value="lc_update_inquiry_status">
 											<input type="hidden" name="inquiry_id" value="<?php echo esc_attr( (string) $inquiry->ID ); ?>">
@@ -2753,7 +2753,7 @@ final class LocalCommerce_Admin {
 											<button type="submit" class="button button-small"><?php esc_html_e( 'Enregistrer', 'localcommerce-manager' ); ?></button>
 										</form>
 									</td>
-									<td>
+									<td data-label="<?php esc_attr_e( 'Message et suivi', 'localcommerce-manager' ); ?>">
 										<details>
 											<summary><?php esc_html_e( 'Lire le message', 'localcommerce-manager' ); ?></summary>
 											<div class="lc-inquiry-message"><?php echo wp_kses_post( wpautop( esc_html( $inquiry->post_content ) ) ); ?></div>
@@ -2825,7 +2825,7 @@ final class LocalCommerce_Admin {
 											<button type="submit" class="button button-small"><?php esc_html_e( 'Enregistrer le suivi', 'localcommerce-manager' ); ?></button>
 										</form>
 									</td>
-									<td><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette demande dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
+									<td data-label="<?php esc_attr_e( 'Action', 'localcommerce-manager' ); ?>"><a class="lc-delete-link" href="<?php echo esc_url( $delete_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Envoyer cette demande dans la corbeille ?', 'localcommerce-manager' ) ); ?>');"><?php esc_html_e( 'Supprimer', 'localcommerce-manager' ); ?></a></td>
 								</tr>
 							<?php endforeach; ?>
 						<?php else : ?>
