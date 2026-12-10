@@ -307,6 +307,44 @@ jobs:
             exit(1);
           }
           $csv_admin = LocalCommerce_Admin::instance();
+          $rate_limit_method = new ReflectionMethod("LocalCommerce_Admin", "is_public_submission_rate_limited");
+          $rate_limit_method->setAccessible(true);
+          $original_remote_addr = isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : null;
+          $_SERVER["REMOTE_ADDR"] = "203.0.113.42";
+          $rate_limit_key = "lc_public_submission_" . substr(hash_hmac("sha256", "inquiry|203.0.113.42", wp_salt("auth")), 0, 40);
+          delete_transient($rate_limit_key);
+          for ($attempt = 1; $attempt <= 5; $attempt++) {
+            if ($rate_limit_method->invoke($csv_admin, "inquiry")) {
+              fwrite(STDERR, "Le limiteur bloque une demande publique avant cinq soumissions." . PHP_EOL);
+              exit(1);
+            }
+          }
+          if (!$rate_limit_method->invoke($csv_admin, "inquiry")) {
+            fwrite(STDERR, "Le limiteur n'arrête pas la sixième demande publique." . PHP_EOL);
+            exit(1);
+          }
+          if ($rate_limit_method->invoke($csv_admin, "reservation")) {
+            fwrite(STDERR, "Le quota des demandes de contact bloque à tort les réservations." . PHP_EOL);
+            exit(1);
+          }
+          $_SERVER["REMOTE_ADDR"] = "203.0.113.43";
+          if ($rate_limit_method->invoke($csv_admin, "inquiry")) {
+            fwrite(STDERR, "Le quota d'une autre adresse source est partagé à tort." . PHP_EOL);
+            exit(1);
+          }
+          delete_transient($rate_limit_key);
+          $reservation_rate_key = "lc_public_submission_" . substr(hash_hmac("sha256", "reservation|203.0.113.42", wp_salt("auth")), 0, 40);
+          delete_transient($reservation_rate_key);
+          if (null === $original_remote_addr) {
+            unset($_SERVER["REMOTE_ADDR"]);
+          } else {
+            $_SERVER["REMOTE_ADDR"] = $original_remote_addr;
+          }
+          if (!$rate_limit_method->invoke($csv_admin, "unknown-form")) {
+            fwrite(STDERR, "Un type de formulaire inconnu doit être bloqué par défaut." . PHP_EOL);
+            exit(1);
+          }
+          delete_transient($reservation_rate_key);
           if (!has_action("admin_post_lc_export_catalog_csv", array($csv_admin, "export_catalog_csv"))) {
             fwrite(STDERR, "L’export CSV du catalogue n’est pas enregistré." . PHP_EOL);
             exit(1);
