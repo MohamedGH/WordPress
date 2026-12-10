@@ -107,6 +107,10 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
 
   let requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
   await expect(requestRow).toBeVisible();
+  await expect(requestRow.locator('td[data-label="Contact"]')).toBeVisible();
+  if (testInfo.project.name === 'mobile-390') {
+    await expect(page.locator('.lc-inquiries-table')).toHaveCSS('display', 'block');
+  }
   const statusForm = requestRow.locator('form').first();
   await statusForm.locator('select[name="inquiry_status"]').selectOption('in_progress');
   await statusForm.getByRole('button', { name: 'Enregistrer' }).click();
@@ -132,8 +136,12 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
   await expect(page.getByRole('heading', { name: 'Stock et mouvements' })).toBeVisible();
 
-  let productRow = page.locator('.lc-table-wrap table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  let productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(productRow).toBeVisible();
+  await expect(productRow.locator('td[data-label="Produit"]')).toBeVisible();
+  if (testInfo.project.name === 'mobile-390') {
+    await expect(page.locator('.lc-stock-products-table')).toHaveCSS('display', 'block');
+  }
   await productRow.locator('details > summary').click();
 
   const operationForm = productRow.locator('form.lc-stock-operation-form');
@@ -145,8 +153,8 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await expect(page).toHaveURL(/stock_status=updated/);
   await expect(page.getByText('Le stock a été mis à jour et le mouvement enregistré.')).toBeVisible();
 
-  productRow = page.locator('.lc-table-wrap table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
-  await expect(productRow.locator('td').nth(2)).toHaveText('7');
+  productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText('7');
   await captureScreen(page, testInfo, 'stock.png');
 });
 
@@ -166,9 +174,12 @@ test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({
   await expect(page.getByText('La vente a été enregistrée.')).toBeVisible();
   await expect(page.getByText('La quantité vendue a été retirée du stock.')).toBeVisible();
 
-  const saleRow = page.locator('.lc-loss-history tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  const saleRow = page.locator('.lc-sales-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(saleRow).toBeVisible();
-  await expect(saleRow).toContainText(/7[.,]00\s*€/);
+  await expect(saleRow.locator('td[data-label="Total"]')).toContainText(/7[.,]00\s*€/);
+  if (testInfo.project.name === 'mobile-390') {
+    await expect(page.locator('.lc-sales-table')).toHaveCSS('display', 'block');
+  }
 
   await captureScreen(page, testInfo, 'sales.png');
 });
