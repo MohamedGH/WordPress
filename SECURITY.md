@@ -17,16 +17,17 @@ Utilise la fonction **Report a vulnerability** de l'onglet **Security** du dép�
 - Les demandes clients, les ventes, les pertes et les mouvements de stock sont enregistrés dans des contenus privés.
 - Les exports CSV neutralisent les valeurs qui pourraient être interprétées comme des formules par les tableurs.
 - Les tests GitHub Actions contrôlent la syntaxe PHP, JavaScript, JSON, YAML, le JavaScript embarqué du présentateur, les scénarios d'intégration WordPress et l'absence de capacités d'administration sensibles sur le rôle Commerçant.
-- CodeQL analyse automatiquement le PHP et le JavaScript avec les requêtes de sécurité étendues à chaque push/PR sur `main` et chaque semaine.
+- CodeQL analyse JavaScript/TypeScript et les workflows GitHub Actions avec les requêtes de sécurité étendues. Semgrep analyse le PHP avec les règles communautaires PHP et security-audit ; les résultats SARIF sont publiés dans GitHub code scanning. Ces analyses se lancent à chaque push/PR sur `main` et chaque semaine.
 
 Ces mesures ne remplacent pas la sécurité de l'hébergement ni les protections réseau.
 
 ## Recommandations de déploiement
 
 - Utilise HTTPS sur le site et l'administration.
-- Maintiens WordPress, PHP, les extensions, le thème et les actions GitHub à jour.
+- Maintiens WordPress, PHP, les extensions, le thème et les actions GitHub à jour. Au 10 décembre 2026, PHP 8.1 est arrivé en fin de vie le 31 décembre 2025 et PHP 8.2 ne reçoit des correctifs de sécurité que jusqu'au 31 décembre 2026 ; privilégie une branche PHP encore maintenue (8.3 ou ultérieure) et applique chaque correctif de sécurité. Le minimum PHP déclaré par le plugin décrit sa compatibilité, pas une version serveur recommandée.
 - Attribue le rôle Commerçant uniquement aux personnes autorisées et réserve les comptes Administrateur à la maintenance.
 - Protège les comptes privilégiés avec l'authentification multifacteur.
+- Protège la branche `main` par une règle ou un ruleset : exiger une PR, les contrôles `WordPress checks` et `CodeQL / Semgrep`, empêcher les force-push et suppressions, et exiger une revue lorsque plusieurs mainteneurs interviennent.
 - Configure les proxys de confiance au niveau de l'hébergement ; ne fais pas confiance à un en-tête X-Forwarded-For fourni directement par un visiteur.
 - Effectue des sauvegardes testées de la base et des fichiers avant chaque mise à jour.
 - Ne stocke aucun mot de passe, clé API ou secret d'hébergement dans le dépôt Git.
