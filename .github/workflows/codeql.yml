@@ -1,4 +1,4 @@
-name: CodeQL Security Analysis
+name: CodeQL and PHP security analysis
 
 on:
   push:
@@ -14,12 +14,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  group: security-analysis-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  analyze:
-    name: Analyze PHP and JavaScript
+  codeql:
+    name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -29,20 +29,50 @@ jobs:
       fail-fast: false
       matrix:
         language:
-          - javascript
-          - php
+          - javascript-typescript
+          - actions
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+
+  php-security:
+    name: Semgrep PHP security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/requirements-security.txt
+
+      - name: Install pinned Semgrep CLI
+        run: python -m pip install --disable-pip-version-check --requirement .github/requirements-security.txt
+
+      - name: Scan PHP with community security rules
+        run: semgrep scan --config=p/php --config=p/security-audit --metrics=off --sarif --output=semgrep.sarif
+
+      - name: Upload PHP findings to GitHub code scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep/php
