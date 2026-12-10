@@ -1643,6 +1643,45 @@ final class LocalCommerce_Admin {
 	}
 
 	/**
+	 * Applique une limite de fréquence aux formulaires publics.
+	 *
+	 * L'adresse IP n'est jamais stockée en clair : la clé est un HMAC
+	 * avec le sel WordPress et le compteur expire automatiquement.
+	 *
+	 * @param string $form_type Type de formulaire autorisé.
+	 * @return bool Vrai lorsque la limite est atteinte.
+	 */
+	private function is_public_submission_rate_limited( $form_type ) {
+		if ( ! in_array( $form_type, array( 'inquiry', 'reservation' ), true ) ) {
+			return true;
+		}
+
+		$remote_address = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+
+		if ( ! filter_var( $remote_address, FILTER_VALIDATE_IP ) ) {
+			$remote_address = 'unknown';
+		}
+
+		$signature = hash_hmac( 'sha256', $form_type . '|' . $remote_address, wp_salt( 'auth' ) );
+		$key       = 'lc_public_submission_' . substr( $signature, 0, 40 );
+		$state     = get_transient( $key );
+		$count     = is_array( $state ) && isset( $state['count'] ) && is_numeric( $state['count'] )
+			? max( 0, absint( $state['count'] ) )
+			: 0;
+
+		// Five submissions per form and source IP during a rolling 15-minute window.
+		if ( 5 <= $count ) {
+			return true;
+		}
+
+		set_transient( $key, array( 'count' => $count + 1 ), 15 * MINUTE_IN_SECONDS );
+
+		return false;
+	}
+
+	/**
 	 * Enregistre une demande envoyée depuis le formulaire public.
 	 *
 	 * @return void
@@ -1664,6 +1703,11 @@ final class LocalCommerce_Admin {
 		if ( '' !== $honeypot ) {
 			// Les robots qui remplissent le champ piège reçoivent une confirmation neutre.
 			$this->redirect_inquiry_form( 'sent' );
+		}
+
+		if ( $this->is_public_submission_rate_limited( 'inquiry' ) ) {
+			header( 'Retry-After: 900' );
+			$this->redirect_inquiry_form( 'rate_limited' );
 		}
 
 		$name    = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
@@ -1792,6 +1836,11 @@ final class LocalCommerce_Admin {
 		$honeypot = $this->sanitize_inquiry_input( $submitted, 'website', 'sanitize_text_field' );
 		if ( '' !== $honeypot ) {
 			$this->redirect_reservation_form( 'sent' );
+		}
+
+		if ( $this->is_public_submission_rate_limited( 'reservation' ) ) {
+			header( 'Retry-After: 900' );
+			$this->redirect_reservation_form( 'rate_limited' );
 		}
 
 		$name             = $this->sanitize_inquiry_input( $submitted, 'name', 'sanitize_text_field' );
