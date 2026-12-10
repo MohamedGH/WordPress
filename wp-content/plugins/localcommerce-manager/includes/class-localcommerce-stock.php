@@ -864,7 +864,7 @@ final class LocalCommerce_Stock {
 			<p class="description"><?php esc_html_e( 'Le stock est un suivi interne. Il n’est pas publié sur le site et ne bloque pas automatiquement les commandes ou les demandes de réservation.', 'localcommerce-manager' ); ?></p>
 
 			<div class="lc-table-wrap">
-			<table class="widefat striped">
+			<table class="widefat striped lc-stock-products-table">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></th>
@@ -892,11 +892,11 @@ final class LocalCommerce_Stock {
 						);
 						?>
 						<tr>
-							<td>
+							<td data-label="<?php esc_attr_e( 'Produit', 'localcommerce-manager' ); ?>">
 								<strong><a href="<?php echo esc_url( get_edit_post_link( $product->ID ) ); ?>"><?php echo esc_html( get_the_title( $product ) ); ?></a></strong>
 								<br><small><?php echo esc_html( $product->post_status ); ?></small>
 							</td>
-							<td>
+							<td data-label="<?php esc_attr_e( 'État', 'localcommerce-manager' ); ?>">
 								<?php if ( 'out' === $status ) : ?>
 									<span class="dashicons dashicons-warning" aria-hidden="true"></span>
 								<?php elseif ( 'low' === $status ) : ?>
@@ -904,9 +904,9 @@ final class LocalCommerce_Stock {
 								<?php endif; ?>
 								<?php echo esc_html( $status_labels[ $status ] ); ?>
 							</td>
-							<td><?php echo $tracked ? esc_html( number_format_i18n( $quantity ) ) : '—'; ?></td>
-							<td><?php echo $tracked ? esc_html( number_format_i18n( $threshold ) ) : '—'; ?></td>
-							<td>
+							<td data-label="<?php esc_attr_e( 'Stock actuel', 'localcommerce-manager' ); ?>"><?php echo $tracked ? esc_html( number_format_i18n( $quantity ) ) : '—'; ?></td>
+							<td data-label="<?php esc_attr_e( 'Seuil d’alerte', 'localcommerce-manager' ); ?>"><?php echo $tracked ? esc_html( number_format_i18n( $threshold ) ) : '—'; ?></td>
+							<td data-label="<?php esc_attr_e( 'Action', 'localcommerce-manager' ); ?>">
 								<details>
 									<summary><?php echo $tracked ? esc_html__( 'Modifier le stock', 'localcommerce-manager' ) : esc_html__( 'Activer le suivi', 'localcommerce-manager' ); ?></summary>
 									<form class="lc-stock-operation-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
