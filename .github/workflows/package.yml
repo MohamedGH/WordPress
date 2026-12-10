@@ -70,7 +70,7 @@ jobs:
           test -f "dist/localcommerce-site-kit-${{ steps.versions.outputs.plugin }}.zip"
 
       - name: Publier les archives comme artefacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: localcommerce-installers-${{ steps.versions.outputs.plugin }}
           path: |
