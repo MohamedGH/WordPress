@@ -13,8 +13,12 @@ concurrency:
 
 jobs:
   lint:
-    name: Vérifier PHP, JavaScript et JSON
+    name: Vérifier PHP, JavaScript et JSON (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ["8.1", "8.5"]
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7
@@ -24,7 +28,7 @@ jobs:
       - name: Installer PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php-version }}
 
       - name: Installer Node.js
         uses: actions/setup-node@v7
