@@ -66,6 +66,11 @@ test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, tes
   await expect(productRow).toBeVisible();
   await productRow.locator('a.row-title').click();
 
+  const welcomeDialog = page.getByRole('dialog', { name: 'Welcome to the editor' });
+  if (await welcomeDialog.count()) {
+    await welcomeDialog.getByRole('button', { name: 'Close' }).click();
+  }
+
   const titleInput = page.locator('.editor-post-title__input');
   await expect(titleInput).toBeVisible();
   await expect(titleInput).toHaveValue(PRODUCT_TITLE);
@@ -163,7 +168,7 @@ test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({
 
   const saleRow = page.locator('.lc-loss-history tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(saleRow).toBeVisible();
-  await expect(saleRow).toContainText('7,00');
+  await expect(saleRow).toContainText(/7[.,]00\s*€/);
 
   await captureScreen(page, testInfo, 'sales.png');
 });
