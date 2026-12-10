@@ -1660,7 +1660,15 @@ final class LocalCommerce_Admin {
 			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
 			: '';
 
-		if ( ! filter_var( $remote_address, FILTER_VALIDATE_IP ) ) {
+		/**
+		 * Let the site resolve a client address only when its proxy/CDN trust chain is configured.
+		 * Never read X-Forwarded-For directly here because visitors can spoof that header.
+		 *
+		 * @param string $remote_address Validated REMOTE_ADDR value.
+		 */
+		$remote_address = apply_filters( 'localcommerce_public_submission_source_ip', $remote_address );
+
+		if ( ! is_string( $remote_address ) || ! filter_var( $remote_address, FILTER_VALIDATE_IP ) ) {
 			$remote_address = 'unknown';
 		}
 
