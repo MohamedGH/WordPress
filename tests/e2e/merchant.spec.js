@@ -1,0 +1,169 @@
+const { test, expect } = require('@playwright/test');
+
+const PRODUCT_TITLE = 'Produit E2E LocalCommerce';
+const CONTACT_PAGE_ID = process.env.LC_E2E_CONTACT_PAGE_ID;
+
+async function signInAsAdmin(page) {
+  await page.goto('/wp-login.php');
+  await page.locator('#user_login').fill('admin');
+  await page.locator('#user_pass').fill('password');
+  await page.locator('#wp-submit').click();
+  await expect(page).toHaveURL(/\/wp-admin\//);
+}
+
+async function assertLocalCommerceFitsViewport(page) {
+  const root = page.locator('.lc-admin').first();
+  if (!(await root.count())) return;
+
+  const metrics = await root.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      viewportWidth: window.innerWidth,
+      rightEdge: rect.right,
+      horizontalOverflow: element.scrollWidth - element.clientWidth
+    };
+  });
+
+  expect(metrics.rightEdge, 'Le conteneur LocalCommerce dépasse du viewport.').toBeLessThanOrEqual(metrics.viewportWidth + 2);
+  expect(metrics.horizontalOverflow, 'Le conteneur LocalCommerce déborde horizontalement.').toBeLessThanOrEqual(2);
+}
+
+async function captureScreen(page, testInfo, filename) {
+  await assertLocalCommerceFitsViewport(page);
+  await page.screenshot({
+    path: testInfo.outputPath(filename),
+    fullPage: true,
+    animations: 'disabled'
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await signInAsAdmin(page);
+});
+
+test('tableau de bord commerçant et accès rapides', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-manager');
+
+  await expect(page.getByRole('heading', { name: 'Bienvenue chez LocalCommerce QA' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vue d’ensemble' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gérer mon activité' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Gérer le catalogue' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Gérer le stock' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Suivre les ventes' })).toBeVisible();
+
+  await captureScreen(page, testInfo, 'dashboard.png');
+});
+
+test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-manager');
+  await page.getByRole('link', { name: 'Gérer le catalogue' }).click();
+  await expect(page).toHaveURL(/page=localcommerce-products/);
+
+  await page.getByRole('link', { name: 'Ouvrir le catalogue' }).click();
+  await expect(page).toHaveURL(/edit\.php\?post_type=lc_product/);
+
+  const productRow = page.locator('#the-list tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(productRow).toBeVisible();
+  await productRow.locator('a.row-title').click();
+
+  const titleInput = page.locator('.editor-post-title__input');
+  await expect(titleInput).toBeVisible();
+  await expect(titleInput).toHaveValue(PRODUCT_TITLE);
+
+  await page.screenshot({
+    path: testInfo.outputPath('product-editor.png'),
+    fullPage: true,
+    animations: 'disabled'
+  });
+});
+
+test('formulaire public puis traitement d’une demande client', async ({ page }, testInfo) => {
+  expect(CONTACT_PAGE_ID, 'La page de contact E2E doit être créée avant Playwright.').toBeTruthy();
+
+  await page.goto('/?page_id=' + CONTACT_PAGE_ID);
+  await expect(page.locator('.localcommerce-contact-form__form')).toBeVisible();
+
+  const requestName = 'QA ' + testInfo.project.name;
+  await page.getByLabel('Votre nom').fill(requestName);
+  await page.getByLabel('Adresse e-mail').fill(testInfo.project.name + '@example.test');
+  await page.getByLabel('Objet de votre demande').fill('Question sur un produit');
+  await page.getByLabel('Votre message').fill('Je souhaite obtenir des informations sur ce produit de démonstration.');
+  await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
+
+  await expect(page.locator('.localcommerce-contact-form__notice--success')).toContainText('Votre demande a bien été transmise au commerce.');
+  await page.screenshot({
+    path: testInfo.outputPath('public-contact-form.png'),
+    fullPage: true,
+    animations: 'disabled'
+  });
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-inquiries');
+  await expect(page.getByRole('heading', { name: 'Demandes clients' })).toBeVisible();
+
+  let requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
+  await expect(requestRow).toBeVisible();
+  const statusForm = requestRow.locator('form').first();
+  await statusForm.locator('select[name="inquiry_status"]').selectOption('in_progress');
+  await statusForm.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page.getByText('Le statut de la demande a été mis à jour.')).toBeVisible();
+  requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
+
+  const activityForm = requestRow.locator('form.lc-inquiry-activity-form');
+  await activityForm.locator('textarea[name="inquiry_note"]').fill('Note interne ajoutée pendant la recette navigateur.');
+  await activityForm.locator('input[name="inquiry_follow_up"]').fill('2027-01-15');
+  await activityForm.getByRole('button', { name: 'Enregistrer le suivi' }).click();
+
+  await expect(page.getByText('Le suivi de la demande a été enregistré.')).toBeVisible();
+  requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
+  await requestRow.locator('details.lc-inquiry-notes > summary').click();
+  await expect(requestRow.getByText('Note interne ajoutée pendant la recette navigateur.')).toBeVisible();
+  await expect(requestRow.getByText(/À relancer le/)).toBeVisible();
+
+  await captureScreen(page, testInfo, 'customer-requests.png');
+});
+
+test('stock : enregistrer une réception et vérifier le nouveau solde', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
+  await expect(page.getByRole('heading', { name: 'Stock et mouvements' })).toBeVisible();
+
+  let productRow = page.locator('.lc-table-wrap table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(productRow).toBeVisible();
+  await productRow.locator('details > summary').click();
+
+  const operationForm = productRow.locator('form.lc-stock-operation-form');
+  await operationForm.locator('select[name="stock_mode"]').selectOption('stock_in');
+  await operationForm.locator('input[name="quantity"]').fill('2');
+  await operationForm.locator('textarea[name="reason"]').fill('Réception de deux unités pendant la recette E2E.');
+  await operationForm.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page).toHaveURL(/stock_status=updated/);
+  await expect(page.getByText('Le stock a été mis à jour et le mouvement enregistré.')).toBeVisible();
+
+  productRow = page.locator('.lc-table-wrap table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(productRow.locator('td').nth(2)).toHaveText('7');
+  await captureScreen(page, testInfo, 'stock.png');
+});
+
+test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-sales');
+  await expect(page.getByRole('heading', { name: 'Ventes et chiffre d’affaires' })).toBeVisible();
+
+  await page.locator('#lc-sale-product').selectOption({ label: PRODUCT_TITLE });
+  await page.locator('#lc-sale-quantity').fill('2');
+  await page.locator('#lc-sale-unit-price').fill('3.50');
+  await expect(page.locator('#lc-sale-estimated-total')).toContainText('7,00');
+
+  const saleForm = page.locator('form').filter({ has: page.locator('#lc-sale-product') });
+  await saleForm.getByRole('button', { name: 'Enregistrer la vente' }).click();
+
+  await expect(page).toHaveURL(/sale_status=saved/);
+  await expect(page.getByText('La vente a été enregistrée.')).toBeVisible();
+  await expect(page.getByText('La quantité vendue a été retirée du stock.')).toBeVisible();
+
+  const saleRow = page.locator('.lc-loss-history tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(saleRow).toBeVisible();
+  await expect(saleRow).toContainText('7,00');
+
+  await captureScreen(page, testInfo, 'sales.png');
+});
