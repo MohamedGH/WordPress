@@ -274,11 +274,19 @@ final class LocalCommerce_Admin {
 			return;
 		}
 
+		$admin_css_path    = LOCALCOMMERCE_MANAGER_PATH . 'assets/css/admin.css';
+		$admin_css_version = LOCALCOMMERCE_MANAGER_VERSION;
+
+		// Invalider le cache navigateur lorsque les styles sont mis à jour sans changer la version du plugin.
+		if ( file_exists( $admin_css_path ) ) {
+			$admin_css_version .= '.' . (string) filemtime( $admin_css_path );
+		}
+
 		wp_enqueue_style(
 			'localcommerce-admin',
 			LOCALCOMMERCE_MANAGER_URL . 'assets/css/admin.css',
 			array(),
-			LOCALCOMMERCE_MANAGER_VERSION
+			$admin_css_version
 		);
 	}
 
