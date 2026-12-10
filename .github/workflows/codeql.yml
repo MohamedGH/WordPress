@@ -74,6 +74,25 @@ jobs:
       - name: Scan PHP with community security rules
         run: semgrep scan --config=p/php --config=p/security-audit --metrics=off --sarif --output=semgrep.sarif
 
+      - name: Résumer les alertes PHP dans le rapport CI
+        if: always() && hashFiles('semgrep.sarif') != ''
+        shell: bash
+        run: |
+          {
+            echo "## Résultats Semgrep PHP"
+            jq -r '.runs[] as $run | $run.results[] | "- **\\(.ruleId)** (\\(.level // "note")) — `\\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\\(.locations[0].physicalLocation.region.startLine // 0)` — \\(.message.text // "Aucun détail")"' semgrep.sarif
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.runs[] as $run | $run.results[] | "\\($run.ruleId) \\(.ruleId) \\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\\(.locations[0].physicalLocation.region.startLine // 0) \\(.message.text // "")"' semgrep.sarif
+
+      - name: Archiver le rapport SARIF Semgrep
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-sarif-${{ github.run_id }}
+          path: semgrep.sarif
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload PHP findings to GitHub code scanning
         if: always() && hashFiles('semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
