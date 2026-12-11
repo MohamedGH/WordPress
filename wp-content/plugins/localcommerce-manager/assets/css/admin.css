@@ -1876,3 +1876,267 @@
 		box-sizing: border-box;
 	}
 }
+
+/* Physical stock counts and safe inventory reconciliation. */
+.lc-inventory-list {
+	margin: 24px 0 30px;
+}
+
+.lc-inventory-cards {
+	display: grid;
+	gap: 16px;
+}
+
+.lc-inventory-card {
+	min-width: 0;
+	padding: 20px;
+	border: 1px solid #e1e9e3;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 4px 18px rgba(27, 49, 37, .035);
+}
+
+.lc-inventory-card__header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 14px;
+}
+
+.lc-inventory-card__header h3 {
+	margin: 2px 0 5px;
+	font-size: 17px;
+}
+
+.lc-inventory-card__header .description {
+	margin: 0;
+}
+
+.lc-inventory-card__reference {
+	margin: 0;
+	color: #647169;
+	font-size: 11px;
+	font-weight: 750;
+	letter-spacing: .08em;
+}
+
+.lc-inventory-status {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	padding: 6px 10px;
+	border-radius: 999px;
+	background: #edf5ef;
+	color: #245b4a;
+	font-size: 12px;
+	font-weight: 750;
+}
+
+.lc-inventory-status--completed {
+	background: #e8f4ec;
+	color: #1e6a3b;
+}
+
+.lc-inventory-status--cancelled {
+	background: #f1f2f1;
+	color: #626b65;
+}
+
+.lc-inventory-progress {
+	height: 8px;
+	margin-top: 16px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: #edf1ed;
+}
+
+.lc-inventory-progress > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: #34795b;
+	transition: width .2s ease;
+}
+
+.lc-inventory-progress__label {
+	margin: 6px 0 14px;
+	color: #647169;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.lc-inventory-lines {
+	display: grid;
+	gap: 10px;
+}
+
+.lc-inventory-line {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(230px, .7fr);
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	padding: 13px 14px;
+	border: 1px solid #e7ece8;
+	border-radius: 10px;
+	background: #fbfcfb;
+}
+
+.lc-inventory-line.is-conflict {
+	border-color: #e6c58e;
+	background: #fffaf1;
+}
+
+.lc-inventory-line.is-applied {
+	border-color: #d7e8dc;
+	background: #f6faf7;
+}
+
+.lc-inventory-line__details {
+	min-width: 0;
+}
+
+.lc-inventory-line__details > strong {
+	display: block;
+	color: #202820;
+	overflow-wrap: anywhere;
+}
+
+.lc-inventory-line__details p {
+	margin: 5px 0 0;
+	color: #647169;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.lc-inventory-line__details .lc-inventory-warning {
+	color: #8a5700;
+	font-weight: 700;
+}
+
+.lc-inventory-line__details .lc-inventory-success {
+	color: #236b43;
+	font-weight: 700;
+}
+
+.lc-inventory-line__details .lc-inventory-counted {
+	color: #245b4a;
+	font-weight: 650;
+}
+
+.lc-inventory-count-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: end;
+	gap: 8px;
+	min-width: 0;
+}
+
+.lc-inventory-count-form label {
+	grid-column: 1 / -1;
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.lc-inventory-count-form input {
+	width: 100%;
+	min-width: 0;
+}
+
+.lc-inventory-count-form .button,
+.lc-inventory-refresh-form .button {
+	min-height: 42px;
+}
+
+.lc-inventory-refresh-form {
+	grid-column: 1 / -1;
+	justify-self: start;
+}
+
+.lc-inventory-card__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+	margin-top: 14px;
+	padding-top: 14px;
+	border-top: 1px solid #edf0ed;
+}
+
+.lc-inventory-card__footer form,
+.lc-inventory-card__footer p {
+	margin: 0;
+}
+
+.lc-inventory-card__footer > .description {
+	flex-basis: 100%;
+}
+
+.lc-inventory-header > .button,
+.lc-inventory-create form > .button {
+	min-height: 44px;
+}
+
+.lc-inventory-create {
+	max-width: 760px;
+	margin-top: 24px;
+}
+
+.lc-inventory-create form > p {
+	max-width: 420px;
+}
+
+.lc-inventory-create label {
+	display: grid;
+	gap: 6px;
+	font-weight: 650;
+}
+
+.lc-inventory-create select {
+	width: 100%;
+}
+
+@media (max-width: 782px) {
+	.lc-inventory-card {
+		padding: 14px;
+	}
+
+	.lc-inventory-card__header {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.lc-inventory-line {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+		padding: 12px;
+	}
+
+	.lc-inventory-count-form {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.lc-inventory-count-form label {
+		grid-column: auto;
+	}
+
+	.lc-inventory-count-form .button,
+	.lc-inventory-refresh-form .button,
+	.lc-inventory-card__footer form .button {
+		width: 100%;
+		min-height: 44px;
+	}
+
+	.lc-inventory-refresh-form {
+		width: 100%;
+	}
+
+	.lc-inventory-card__footer {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.lc-inventory-card__footer form {
+		width: 100%;
+	}
+}

@@ -410,6 +410,13 @@ final class LocalCommerce_Admin {
 						'archive'
 					);
 					$this->render_action_card(
+						__( 'Inventaires physiques', 'localcommerce-manager' ),
+						__( 'Comptez les produits, identifiez les écarts et ajustez le stock avec un historique vérifiable.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-inventories' ),
+						__( 'Réaliser un inventaire', 'localcommerce-manager' ),
+						'clipboard'
+					);
+					$this->render_action_card(
 						__( 'Approvisionnement', 'localcommerce-manager' ),
 						__( 'Préparez vos commandes fournisseurs et enregistrez les livraisons, même partielles.', 'localcommerce-manager' ),
 						admin_url( 'admin.php?page=localcommerce-purchase-orders' ),

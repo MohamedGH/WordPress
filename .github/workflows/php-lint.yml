@@ -48,6 +48,7 @@ jobs:
             php -l "$file"
           done
           php -l tests/e2e/seed.php
+          php -l tests/e2e/inventory-smoke.php
 
       - name: Vérifier la syntaxe JavaScript
         shell: bash
@@ -96,6 +97,7 @@ jobs:
 
           const requiredAdminPaths = [
             "admin.php?page=localcommerce-stock",
+            "admin.php?page=localcommerce-inventories",
             "admin.php?page=localcommerce-sales",
             "admin.php?page=localcommerce-demos"
           ];
@@ -162,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           php_script="$(cat <<'PHP'
-          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry", "lc_stock_movement", "lc_sale", "lc_purchase_order");
+          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry", "lc_stock_movement", "lc_sale", "lc_purchase_order", "lc_inventory");
           foreach ($required_types as $type) {
             if (!post_type_exists($type)) {
               fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
@@ -1141,6 +1143,13 @@ jobs:
           PHP
           )"
           npx wp-env run cli wp eval "$php_script"
+
+      - name: Tester les inventaires physiques et les conflits de stock
+        shell: bash
+        run: |
+          set -euo pipefail
+          inventory_script="$(cat tests/e2e/inventory-smoke.php)"
+          npx wp-env run cli wp eval "$inventory_script"
 
       - name: Préparer les données de recette navigateur
         shell: bash

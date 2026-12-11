@@ -309,6 +309,66 @@ final class LocalCommerce_Stock {
 	}
 
 	/**
+	 * Applique un comptage physique sous verrou après comparaison avec le stock de départ.
+	 *
+	 * Si la quantité actuelle correspond déjà au comptage, l'opération est considérée
+	 * comme terminée : cela permet de reprendre une clôture interrompue sans doublon.
+	 *
+	 * @param int    $product_id Identifiant du produit.
+	 * @param mixed  $expected_quantity_raw Stock théorique au début du comptage.
+	 * @param mixed  $counted_quantity_raw Quantité physique relevée.
+	 * @param mixed  $threshold_raw Seuil d'alerte conservé.
+	 * @param string $reason Motif de l'ajustement.
+	 * @return array|WP_Error
+	 */
+	public function apply_inventory_count( $product_id, $expected_quantity_raw, $counted_quantity_raw, $threshold_raw, $reason = '' ) {
+		$product_id = absint( $product_id );
+		$product    = get_post( $product_id );
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) ) {
+			return new WP_Error( 'stock_forbidden', __( 'Vous ne pouvez pas rapprocher le stock de ce produit.', 'localcommerce-manager' ) );
+		}
+
+		$expected  = $this->parse_non_negative_integer( $expected_quantity_raw );
+		$counted   = $this->parse_non_negative_integer( $counted_quantity_raw );
+		$threshold = $this->parse_non_negative_integer( $threshold_raw, 100000 );
+		if ( false === $expected || false === $counted || false === $threshold ) {
+			return new WP_Error( 'stock_inventory_invalid', __( 'Les quantités de cet inventaire sont invalides.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_product_stock_lock( $product_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'stock_busy', __( 'Une autre opération modifie actuellement le stock de ce produit. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			if ( ! get_post_meta( $product_id, '_lc_stock_tracked', true ) ) {
+				return new WP_Error( 'stock_inventory_untracked', __( 'Le suivi du stock a été désactivé pour ce produit.', 'localcommerce-manager' ) );
+			}
+
+			$current = absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) );
+			if ( $current === $counted ) {
+				return array(
+					'movement_id'     => 0,
+					'quantity'        => $current,
+					'threshold'       => absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) ),
+					'type'            => 'adjustment',
+					'delta'           => 0,
+					'unchanged'       => true,
+					'already_applied' => $current !== $expected,
+				);
+			}
+
+			if ( $current !== $expected ) {
+				return new WP_Error( 'stock_inventory_conflict', __( 'Le stock a changé depuis le début du comptage. Actualisez la ligne et recomptez le produit.', 'localcommerce-manager' ) );
+			}
+
+			return $this->apply_stock_operation_locked( $product_id, 'adjustment', $counted, $threshold, $reason );
+		} finally {
+			$this->release_product_stock_lock( $lock );
+		}
+	}
+
+	/**
 	 * Acquiert un verrou atomique pour toutes les opérations d'un produit.
 	 *
 	 * add_option() s'appuie sur l'unicité de option_name dans wp_options. Un

@@ -1,0 +1,880 @@
+<?php
+/**
+ * Inventaires physiques et rapprochement des quantités de stock.
+ *
+ * @package LocalCommerce_Manager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Gestion des sessions d'inventaire physique.
+ */
+final class LocalCommerce_Inventory {
+
+	/**
+	 * Instance unique.
+	 *
+	 * @var LocalCommerce_Inventory|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Retourne l'instance du module.
+	 *
+	 * @return LocalCommerce_Inventory
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Enregistre les hooks du module.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		add_action( 'init', array( $this, 'register_post_type' ), 26 );
+		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 46 );
+		add_action( 'admin_post_lc_create_inventory', array( $this, 'handle_create' ) );
+		add_action( 'admin_post_lc_save_inventory_count', array( $this, 'handle_save_count' ) );
+		add_action( 'admin_post_lc_refresh_inventory_line', array( $this, 'handle_refresh_line' ) );
+		add_action( 'admin_post_lc_finalize_inventory', array( $this, 'handle_finalize' ) );
+		add_action( 'admin_post_lc_cancel_inventory', array( $this, 'handle_cancel' ) );
+	}
+
+	/**
+	 * Enregistre le journal privé des inventaires.
+	 *
+	 * @return void
+	 */
+	public function register_post_type() {
+		register_post_type(
+			'lc_inventory',
+			array(
+				'labels' => array(
+					'name'          => __( 'Inventaires', 'localcommerce-manager' ),
+					'singular_name' => __( 'Inventaire', 'localcommerce-manager' ),
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'show_ui'             => false,
+				'show_in_rest'        => false,
+				'supports'            => array( 'title', 'author' ),
+				'capability_type'     => 'post',
+				'map_meta_cap'        => true,
+			)
+		);
+	}
+
+	/**
+	 * Ajoute l'écran des inventaires.
+	 *
+	 * @return void
+	 */
+	public function register_admin_menu() {
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Inventaires physiques', 'localcommerce-manager' ),
+			__( 'Inventaires', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-inventories',
+			array( $this, 'render_admin_page' )
+		);
+	}
+
+	/**
+	 * Acquiert un verrou atomique pour une session d'inventaire.
+	 *
+	 * @param int $inventory_id Identifiant de la session.
+	 * @return array|false
+	 */
+	private function acquire_lock( $inventory_id ) {
+		global $wpdb;
+
+		$option_name = '_lc_inventory_lock_' . absint( $inventory_id );
+		$lock_value  = time() . '|' . wp_generate_uuid4();
+
+		if ( add_option( $option_name, $lock_value, '', false ) ) {
+			return array(
+				'option_name' => $option_name,
+				'lock_value'  => $lock_value,
+			);
+		}
+
+		$existing = get_option( $option_name, false );
+		if ( is_string( $existing ) ) {
+			$parts      = explode( '|', $existing, 2 );
+			$created_at = isset( $parts[0] ) && ctype_digit( $parts[0] ) ? (int) $parts[0] : 0;
+			if ( 0 >= $created_at || time() - $created_at >= 180 ) {
+				$deleted = $wpdb->delete(
+					$wpdb->options,
+					array(
+						'option_name'  => $option_name,
+						'option_value' => $existing,
+					),
+					array( '%s', '%s' )
+				);
+				if ( 1 === (int) $deleted ) {
+					wp_cache_delete( $option_name, 'options' );
+					if ( add_option( $option_name, $lock_value, '', false ) ) {
+						return array(
+							'option_name' => $option_name,
+							'lock_value'  => $lock_value,
+						);
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Libère uniquement le verrou détenu par cette requête.
+	 *
+	 * @param array $lock Verrou acquis.
+	 * @return void
+	 */
+	private function release_lock( $lock ) {
+		global $wpdb;
+
+		if ( empty( $lock['option_name'] ) || empty( $lock['lock_value'] ) ) {
+			return;
+		}
+
+		$deleted = $wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $lock['option_name'],
+				'option_value' => $lock['lock_value'],
+			),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 === (int) $deleted ) {
+			wp_cache_delete( $lock['option_name'], 'options' );
+		}
+	}
+
+	/**
+	 * Crée un instantané des produits suivis, éventuellement limité à une catégorie.
+	 *
+	 * @param int $category_id Catégorie facultative.
+	 * @return int|WP_Error
+	 */
+	public function create_inventory( $category_id = 0 ) {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			return new WP_Error( 'inventory_forbidden', __( 'Vous ne pouvez pas créer un inventaire.', 'localcommerce-manager' ) );
+		}
+
+		$category_id = absint( $category_id );
+		if ( $category_id ) {
+			if ( ! taxonomy_exists( 'lc_product_category' ) ) {
+				return new WP_Error( 'inventory_invalid_category', __( 'La catégorie sélectionnée est invalide.', 'localcommerce-manager' ) );
+			}
+			$term = get_term( $category_id, 'lc_product_category' );
+			if ( ! $term || is_wp_error( $term ) ) {
+				return new WP_Error( 'inventory_invalid_category', __( 'La catégorie sélectionnée est invalide.', 'localcommerce-manager' ) );
+			}
+		}
+
+		$query = array(
+			'post_type'              => 'lc_product',
+			'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+			'posts_per_page'         => 501,
+			'orderby'                => 'title',
+			'order'                  => 'ASC',
+			'perm'                   => 'editable',
+			'meta_query'             => array(
+				array(
+					'key'     => '_lc_stock_tracked',
+					'value'   => '1',
+					'compare' => '=',
+				),
+			),
+			'update_post_meta_cache' => true,
+			'update_post_term_cache' => false,
+		);
+
+		if ( $category_id ) {
+			$query['tax_query'] = array(
+				array(
+					'taxonomy' => 'lc_product_category',
+					'field'    => 'term_id',
+					'terms'    => $category_id,
+				),
+			);
+		}
+
+		$products = get_posts( $query );
+		if ( ! $products ) {
+			return new WP_Error( 'inventory_no_products', __( 'Aucun produit avec suivi de stock actif ne correspond à ce périmètre.', 'localcommerce-manager' ) );
+		}
+		if ( 500 < count( $products ) ) {
+			return new WP_Error( 'inventory_too_many_products', __( 'Un inventaire est limité à 500 produits. Choisissez une catégorie pour répartir le comptage.', 'localcommerce-manager' ) );
+		}
+
+		$items = array();
+		foreach ( $products as $product ) {
+			$product_id = absint( $product->ID );
+			if ( ! current_user_can( 'edit_post', $product_id ) ) {
+				continue;
+			}
+
+			$items[] = array(
+				'product_id'       => $product_id,
+				'product_name'     => sanitize_text_field( get_the_title( $product ) ),
+				'system_quantity'  => absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) ),
+				'threshold'        => absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) ),
+				'counted_quantity' => null,
+				'applied'          => false,
+			);
+		}
+
+		if ( ! $items ) {
+			return new WP_Error( 'inventory_no_products', __( 'Aucun produit modifiable avec suivi de stock actif.', 'localcommerce-manager' ) );
+		}
+
+		$inventory_id = wp_insert_post(
+			array(
+				'post_type'   => 'lc_inventory',
+				'post_status' => 'private',
+				'post_title'  => sprintf(
+					/* translators: %s: inventory creation date. */
+					__( 'Inventaire du %s', 'localcommerce-manager' ),
+					current_time( 'd/m/Y H:i' )
+				),
+				'post_author' => get_current_user_id(),
+			),
+			true
+		);
+
+		if ( is_wp_error( $inventory_id ) || ! $inventory_id ) {
+			return new WP_Error( 'inventory_create_failed', __( 'La session d’inventaire n’a pas pu être créée.', 'localcommerce-manager' ) );
+		}
+
+		update_post_meta( $inventory_id, '_lc_inventory_category_id', $category_id );
+		update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+		update_post_meta( $inventory_id, '_lc_inventory_status', 'open' );
+		update_post_meta( $inventory_id, '_lc_inventory_created_at', current_time( 'mysql' ) );
+
+		return absint( $inventory_id );
+	}
+
+	/**
+	 * Enregistre une quantité comptée pour une ligne.
+	 *
+	 * @param int   $inventory_id Session.
+	 * @param int   $product_id Produit.
+	 * @param mixed $quantity_raw Quantité physique.
+	 * @return array|WP_Error
+	 */
+	public function save_counted_quantity( $inventory_id, $product_id, $quantity_raw ) {
+		$inventory_id = absint( $inventory_id );
+		$product_id   = absint( $product_id );
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! is_scalar( $quantity_raw ) ) {
+			return new WP_Error( 'inventory_forbidden', __( 'Vous ne pouvez pas modifier ce comptage.', 'localcommerce-manager' ) );
+		}
+
+		$quantity_text = trim( (string) $quantity_raw );
+		if ( ! preg_match( '/^(0|[1-9][0-9]{0,6})$/D', $quantity_text ) || 1000000 < (int) $quantity_text ) {
+			return new WP_Error( 'inventory_invalid_count', __( 'La quantité comptée doit être un entier compris entre 0 et 1 000 000.', 'localcommerce-manager' ) );
+		}
+
+		$inventory = get_post( $inventory_id );
+		if ( ! $inventory || 'lc_inventory' !== $inventory->post_type ) {
+			return new WP_Error( 'inventory_not_found', __( 'Session d’inventaire introuvable.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_lock( $inventory_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'inventory_busy', __( 'Une autre opération modifie cet inventaire. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			if ( 'open' !== get_post_meta( $inventory_id, '_lc_inventory_status', true ) ) {
+				return new WP_Error( 'inventory_invalid_status', __( 'Cet inventaire n’est plus ouvert au comptage.', 'localcommerce-manager' ) );
+			}
+
+			$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+			if ( ! is_array( $items ) ) {
+				return new WP_Error( 'inventory_invalid_items', __( 'Les lignes de cet inventaire sont illisibles.', 'localcommerce-manager' ) );
+			}
+
+			foreach ( $items as $index => $item ) {
+				if ( ! isset( $item['product_id'] ) || absint( $item['product_id'] ) !== $product_id ) {
+					continue;
+				}
+				if ( ! empty( $item['applied'] ) ) {
+					return new WP_Error( 'inventory_line_applied', __( 'Cette ligne a déjà été rapprochée du stock et ne peut plus être modifiée.', 'localcommerce-manager' ) );
+				}
+				$product = get_post( $product_id );
+				if ( ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) || ! get_post_meta( $product_id, '_lc_stock_tracked', true ) ) {
+					return new WP_Error( 'inventory_product_unavailable', __( 'Ce produit n’est plus disponible pour un inventaire.', 'localcommerce-manager' ) );
+				}
+
+				$items[ $index ]['counted_quantity'] = (int) $quantity_text;
+				$items[ $index ]['counted_at']       = current_time( 'mysql' );
+				$items[ $index ]['counted_by']       = get_current_user_id();
+				unset( $items[ $index ]['last_error'] );
+				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+
+				return array(
+					'product_id'       => $product_id,
+					'counted_quantity' => (int) $quantity_text,
+					'delta'            => (int) $quantity_text - absint( $items[ $index ]['system_quantity'] ),
+				);
+			}
+
+			return new WP_Error( 'inventory_product_not_found', __( 'Ce produit ne fait pas partie de cet inventaire.', 'localcommerce-manager' ) );
+		} finally {
+			$this->release_lock( $lock );
+		}
+	}
+
+	/**
+	 * Actualise le stock de référence et impose un nouveau comptage physique.
+	 *
+	 * @param int $inventory_id Session.
+	 * @param int $product_id Produit.
+	 * @return int|WP_Error Nouveau stock de référence.
+	 */
+	public function refresh_inventory_line( $inventory_id, $product_id ) {
+		$inventory_id = absint( $inventory_id );
+		$product_id   = absint( $product_id );
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			return new WP_Error( 'inventory_forbidden', __( 'Vous ne pouvez pas actualiser cette ligne.', 'localcommerce-manager' ) );
+		}
+
+		$inventory = get_post( $inventory_id );
+		if ( ! $inventory || 'lc_inventory' !== $inventory->post_type ) {
+			return new WP_Error( 'inventory_not_found', __( 'Session d’inventaire introuvable.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_lock( $inventory_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'inventory_busy', __( 'Une autre opération modifie cet inventaire. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			if ( 'open' !== get_post_meta( $inventory_id, '_lc_inventory_status', true ) ) {
+				return new WP_Error( 'inventory_invalid_status', __( 'Seul un inventaire ouvert peut être actualisé.', 'localcommerce-manager' ) );
+			}
+
+			$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+			if ( ! is_array( $items ) ) {
+				return new WP_Error( 'inventory_invalid_items', __( 'Les lignes de cet inventaire sont illisibles.', 'localcommerce-manager' ) );
+			}
+
+			foreach ( $items as $index => $item ) {
+				if ( ! isset( $item['product_id'] ) || absint( $item['product_id'] ) !== $product_id ) {
+					continue;
+				}
+				if ( ! empty( $item['applied'] ) ) {
+					return new WP_Error( 'inventory_line_applied', __( 'Cette ligne est déjà rapprochée du stock.', 'localcommerce-manager' ) );
+				}
+				$product = get_post( $product_id );
+				if ( ! $product || 'lc_product' !== $product->post_type || ! current_user_can( 'edit_post', $product_id ) || ! get_post_meta( $product_id, '_lc_stock_tracked', true ) ) {
+					return new WP_Error( 'inventory_product_unavailable', __( 'Ce produit n’est plus disponible pour un inventaire.', 'localcommerce-manager' ) );
+				}
+
+				$current_quantity = absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) );
+				$items[ $index ]['system_quantity']  = $current_quantity;
+				$items[ $index ]['threshold']        = absint( get_post_meta( $product_id, '_lc_stock_alert_threshold', true ) );
+				$items[ $index ]['counted_quantity'] = null;
+				unset( $items[ $index ]['counted_at'], $items[ $index ]['counted_by'], $items[ $index ]['last_error'] );
+				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+
+				return $current_quantity;
+			}
+
+			return new WP_Error( 'inventory_product_not_found', __( 'Ce produit ne fait pas partie de cet inventaire.', 'localcommerce-manager' ) );
+		} finally {
+			$this->release_lock( $lock );
+		}
+	}
+
+	/**
+	 * Clôture le comptage et rapproche les écarts avec le journal de stock.
+	 *
+	 * Les lignes déjà rapprochées sont ignorées pour permettre une reprise sûre.
+	 *
+	 * @param int $inventory_id Session.
+	 * @return array|WP_Error
+	 */
+	public function finalize_inventory( $inventory_id ) {
+		$inventory_id = absint( $inventory_id );
+		$inventory    = get_post( $inventory_id );
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! $inventory || 'lc_inventory' !== $inventory->post_type ) {
+			return new WP_Error( 'inventory_forbidden', __( 'Inventaire introuvable ou accès refusé.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_lock( $inventory_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'inventory_busy', __( 'Une opération est déjà en cours pour cet inventaire. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			if ( 'open' !== get_post_meta( $inventory_id, '_lc_inventory_status', true ) ) {
+				return new WP_Error( 'inventory_invalid_status', __( 'Cet inventaire n’est pas ouvert ou a déjà été clôturé.', 'localcommerce-manager' ) );
+			}
+
+			$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+			if ( ! is_array( $items ) || ! $items ) {
+				return new WP_Error( 'inventory_invalid_items', __( 'Les lignes de cet inventaire sont illisibles.', 'localcommerce-manager' ) );
+			}
+
+			foreach ( $items as $item ) {
+				if ( empty( $item['applied'] ) && ( ! array_key_exists( 'counted_quantity', $item ) || null === $item['counted_quantity'] ) ) {
+					return new WP_Error( 'inventory_not_all_counted', __( 'Enregistrez le comptage de chaque produit avant de clôturer.', 'localcommerce-manager' ) );
+				}
+			}
+
+			$adjusted_count  = 0;
+			$unchanged_count = 0;
+			foreach ( $items as $index => $item ) {
+				if ( ! empty( $item['applied'] ) ) {
+					continue;
+				}
+
+				$product_id   = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
+				$stock_result = LocalCommerce_Stock::instance()->apply_inventory_count(
+					$product_id,
+					isset( $item['system_quantity'] ) ? absint( $item['system_quantity'] ) : 0,
+					(int) $item['counted_quantity'],
+					isset( $item['threshold'] ) ? absint( $item['threshold'] ) : 0,
+					sprintf(
+						/* translators: %d: inventory ID. */
+						__( 'Inventaire physique LC-INV-%06d', 'localcommerce-manager' ),
+						$inventory_id
+					)
+				);
+
+				if ( is_wp_error( $stock_result ) ) {
+					$items[ $index ]['last_error'] = $stock_result->get_error_code();
+					update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+					update_post_meta( $inventory_id, '_lc_inventory_last_error', $stock_result->get_error_code() );
+					update_post_meta( $inventory_id, '_lc_inventory_error_product_id', $product_id );
+					return $stock_result;
+				}
+
+				$items[ $index ]['applied']    = true;
+				$items[ $index ]['applied_at'] = current_time( 'mysql' );
+				$items[ $index ]['applied_by'] = get_current_user_id();
+				$items[ $index ]['delta']      = (int) $item['counted_quantity'] - absint( $item['system_quantity'] );
+				unset( $items[ $index ]['last_error'] );
+				if ( ! empty( $stock_result['unchanged'] ) ) {
+					++$unchanged_count;
+				} else {
+					++$adjusted_count;
+				}
+				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+			}
+
+			update_post_meta( $inventory_id, '_lc_inventory_status', 'completed' );
+			update_post_meta( $inventory_id, '_lc_inventory_completed_at', current_time( 'mysql' ) );
+			update_post_meta( $inventory_id, '_lc_inventory_completed_by', get_current_user_id() );
+			delete_post_meta( $inventory_id, '_lc_inventory_last_error' );
+			delete_post_meta( $inventory_id, '_lc_inventory_error_product_id' );
+
+			return array(
+				'adjusted'  => $adjusted_count,
+				'unchanged' => $unchanged_count,
+				'lines'     => count( $items ),
+			);
+		} finally {
+			$this->release_lock( $lock );
+		}
+	}
+
+	/**
+	 * Annule un inventaire qui n'a encore appliqué aucun écart.
+	 *
+	 * @param int $inventory_id Session.
+	 * @return true|WP_Error
+	 */
+	public function cancel_inventory( $inventory_id ) {
+		$inventory_id = absint( $inventory_id );
+		$inventory    = get_post( $inventory_id );
+		if ( ! current_user_can( 'manage_localcommerce' ) || ! $inventory || 'lc_inventory' !== $inventory->post_type ) {
+			return new WP_Error( 'inventory_forbidden', __( 'Inventaire introuvable ou accès refusé.', 'localcommerce-manager' ) );
+		}
+
+		$lock = $this->acquire_lock( $inventory_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'inventory_busy', __( 'Une opération est déjà en cours pour cet inventaire. Réessayez.', 'localcommerce-manager' ) );
+		}
+
+		try {
+			if ( 'open' !== get_post_meta( $inventory_id, '_lc_inventory_status', true ) ) {
+				return new WP_Error( 'inventory_invalid_status', __( 'Seul un inventaire ouvert peut être annulé.', 'localcommerce-manager' ) );
+			}
+			$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+			if ( is_array( $items ) ) {
+				foreach ( $items as $item ) {
+					if ( ! empty( $item['applied'] ) ) {
+						return new WP_Error( 'inventory_already_applied', __( 'Cet inventaire contient déjà des ajustements. Il ne peut plus être annulé.', 'localcommerce-manager' ) );
+					}
+				}
+			}
+			update_post_meta( $inventory_id, '_lc_inventory_status', 'cancelled' );
+			update_post_meta( $inventory_id, '_lc_inventory_cancelled_at', current_time( 'mysql' ) );
+			return true;
+		} finally {
+			$this->release_lock( $lock );
+		}
+	}
+
+	/**
+	 * Traite la création d'un inventaire.
+	 *
+	 * @return void
+	 */
+	public function handle_create() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas créer un inventaire.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'lc_create_inventory', 'lc_inventory_nonce' );
+		$category_id = isset( $_POST['category_id'] ) && is_scalar( $_POST['category_id'] ) ? absint( wp_unslash( $_POST['category_id'] ) ) : 0;
+		$result = $this->create_inventory( $category_id );
+		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'created', is_wp_error( $result ) ? 0 : $result, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * Traite l'enregistrement d'une quantité comptée.
+	 *
+	 * @return void
+	 */
+	public function handle_save_count() {
+		$inventory_id = isset( $_POST['inventory_id'] ) && is_scalar( $_POST['inventory_id'] ) ? absint( $_POST['inventory_id'] ) : 0;
+		$product_id   = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+		$quantity     = isset( $_POST['counted_quantity'] ) && is_scalar( $_POST['counted_quantity'] ) ? wp_unslash( $_POST['counted_quantity'] ) : '';
+		check_admin_referer( 'lc_save_inventory_count_' . $inventory_id . '_' . $product_id );
+		$result = $this->save_counted_quantity( $inventory_id, $product_id, $quantity );
+		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'count_saved', $inventory_id, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * Actualise le stock de référence d'une ligne.
+	 *
+	 * @return void
+	 */
+	public function handle_refresh_line() {
+		$inventory_id = isset( $_POST['inventory_id'] ) && is_scalar( $_POST['inventory_id'] ) ? absint( $_POST['inventory_id'] ) : 0;
+		$product_id   = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+		check_admin_referer( 'lc_refresh_inventory_line_' . $inventory_id . '_' . $product_id );
+		$result = $this->refresh_inventory_line( $inventory_id, $product_id );
+		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'line_refreshed', $inventory_id, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * Traite la clôture d'un inventaire.
+	 *
+	 * @return void
+	 */
+	public function handle_finalize() {
+		$inventory_id = isset( $_POST['inventory_id'] ) && is_scalar( $_POST['inventory_id'] ) ? absint( $_POST['inventory_id'] ) : 0;
+		check_admin_referer( 'lc_finalize_inventory_' . $inventory_id );
+		$result = $this->finalize_inventory( $inventory_id );
+		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'completed', $inventory_id, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * Traite l'annulation d'un inventaire.
+	 *
+	 * @return void
+	 */
+	public function handle_cancel() {
+		$inventory_id = isset( $_POST['inventory_id'] ) && is_scalar( $_POST['inventory_id'] ) ? absint( $_POST['inventory_id'] ) : 0;
+		check_admin_referer( 'lc_cancel_inventory_' . $inventory_id );
+		$result = $this->cancel_inventory( $inventory_id );
+		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'cancelled', $inventory_id, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * Redirige vers l'écran des inventaires.
+	 *
+	 * @param string $notice Code de retour.
+	 * @param int    $inventory_id Session concernée.
+	 * @param string $error_code Erreur métier.
+	 * @return void
+	 */
+	private function redirect_admin( $notice, $inventory_id = 0, $error_code = '' ) {
+		$args = array(
+			'page'             => 'localcommerce-inventories',
+			'inventory_notice' => sanitize_key( $notice ),
+		);
+		if ( $inventory_id ) {
+			$args['inventory_id'] = absint( $inventory_id );
+		}
+		if ( $error_code ) {
+			$args['inventory_error'] = sanitize_key( $error_code );
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Affiche une notification de retour.
+	 *
+	 * @return void
+	 */
+	private function render_notice() {
+		$notice = isset( $_GET['inventory_notice'] ) && is_string( $_GET['inventory_notice'] ) ? sanitize_key( wp_unslash( $_GET['inventory_notice'] ) ) : '';
+		$error  = isset( $_GET['inventory_error'] ) && is_string( $_GET['inventory_error'] ) ? sanitize_key( wp_unslash( $_GET['inventory_error'] ) ) : '';
+		$messages = array(
+			'created'        => array( 'success', __( 'Inventaire créé. Les quantités de départ sont enregistrées ; vous pouvez commencer le comptage.', 'localcommerce-manager' ) ),
+			'count_saved'    => array( 'success', __( 'Quantité comptée enregistrée.', 'localcommerce-manager' ) ),
+			'line_refreshed' => array( 'success', __( 'Stock de référence actualisé. Recomptez ce produit avant de clôturer.', 'localcommerce-manager' ) ),
+			'completed'      => array( 'success', __( 'Inventaire clôturé. Les écarts ont été intégrés au journal de stock.', 'localcommerce-manager' ) ),
+			'cancelled'      => array( 'success', __( 'Inventaire annulé sans modifier le stock.', 'localcommerce-manager' ) ),
+		);
+		if ( isset( $messages[ $notice ] ) ) {
+			printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $messages[ $notice ][0] ), esc_html( $messages[ $notice ][1] ) );
+			return;
+		}
+		if ( 'error' !== $notice ) {
+			return;
+		}
+
+		$error_messages = array(
+			'inventory_no_products'       => __( 'Aucun produit avec suivi de stock actif ne correspond à ce périmètre.', 'localcommerce-manager' ),
+			'inventory_too_many_products' => __( 'La limite de 500 produits est atteinte. Répartissez le comptage par catégorie.', 'localcommerce-manager' ),
+			'inventory_invalid_category'  => __( 'La catégorie sélectionnée est invalide.', 'localcommerce-manager' ),
+			'inventory_invalid_count'     => __( 'La quantité doit être un entier compris entre 0 et 1 000 000.', 'localcommerce-manager' ),
+			'inventory_not_all_counted'   => __( 'Tous les produits doivent être comptés avant la clôture.', 'localcommerce-manager' ),
+			'inventory_busy'              => __( 'Une autre opération est en cours sur cet inventaire. Réessayez.', 'localcommerce-manager' ),
+			'inventory_invalid_status'    => __( 'Cet inventaire n’est plus ouvert.', 'localcommerce-manager' ),
+			'inventory_line_applied'      => __( 'Cette ligne a déjà été rapprochée du stock.', 'localcommerce-manager' ),
+			'inventory_already_applied'   => __( 'Un inventaire ayant déjà appliqué des écarts ne peut pas être annulé.', 'localcommerce-manager' ),
+			'inventory_product_unavailable' => __( 'Un produit de cet inventaire n’est plus disponible ou modifiable.', 'localcommerce-manager' ),
+			'stock_inventory_conflict'    => __( 'Le stock a changé depuis le début du comptage. Actualisez cette ligne et recomptez le produit avant de relancer la clôture.', 'localcommerce-manager' ),
+			'stock_inventory_untracked'   => __( 'Le suivi de stock de ce produit a été désactivé. Vérifiez le produit avant de continuer.', 'localcommerce-manager' ),
+			'stock_busy'                  => __( 'Une opération de stock est en cours. Réessayez.', 'localcommerce-manager' ),
+			'stock_movement_failed'       => __( 'Le mouvement de stock n’a pas pu être enregistré.', 'localcommerce-manager' ),
+			'stock_forbidden'             => __( 'Vous ne disposez plus des droits nécessaires sur un produit de cet inventaire.', 'localcommerce-manager' ),
+		);
+		$message = isset( $error_messages[ $error ] ) ? $error_messages[ $error ] : __( 'L’opération n’a pas pu être effectuée. Vérifiez le comptage et réessayez.', 'localcommerce-manager' );
+		printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( $message ) );
+	}
+
+	/**
+	 * Affiche l'écran des inventaires physiques.
+	 *
+	 * @return void
+	 */
+	public function render_admin_page() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne disposez pas des droits nécessaires.', 'localcommerce-manager' ) );
+		}
+
+		$inventories = get_posts(
+			array(
+				'post_type'              => 'lc_inventory',
+				'post_status'            => 'private',
+				'posts_per_page'         => 30,
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		$categories = taxonomy_exists( 'lc_product_category' ) ? get_terms(
+			array(
+				'taxonomy'   => 'lc_product_category',
+				'hide_empty' => false,
+			)
+		) : array();
+		if ( is_wp_error( $categories ) ) {
+			$categories = array();
+		}
+		$status_labels = array(
+			'open'      => __( 'En cours', 'localcommerce-manager' ),
+			'completed' => __( 'Clôturé', 'localcommerce-manager' ),
+			'cancelled' => __( 'Annulé', 'localcommerce-manager' ),
+		);
+		?>
+		<div class="wrap lc-admin lc-inventories">
+			<header class="lc-page-header lc-inventory-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'CONTRÔLE ET FIABILITÉ DU STOCK', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Inventaires physiques', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Comparez les quantités réellement présentes aux stocks théoriques, puis enregistrez les écarts avec leur historique.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<a class="button button-primary" href="#lc-inventory-create"><?php esc_html_e( 'Démarrer un inventaire', 'localcommerce-manager' ); ?></a>
+			</header>
+
+			<?php $this->render_notice(); ?>
+
+			<section class="lc-inventory-list" aria-labelledby="lc-inventory-list-title">
+				<div class="lc-dashboard-section__heading">
+					<h2 id="lc-inventory-list-title"><?php esc_html_e( 'Comptages et historique', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Les quantités de départ sont figées au lancement. Les mouvements intervenus pendant le comptage sont détectés avant tout ajustement.', 'localcommerce-manager' ); ?></p>
+				</div>
+
+				<?php if ( $inventories ) : ?>
+					<div class="lc-inventory-cards">
+						<?php foreach ( $inventories as $inventory ) : ?>
+							<?php
+							$inventory_id = absint( $inventory->ID );
+							$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+							$items = is_array( $items ) ? $items : array();
+							$status = get_post_meta( $inventory_id, '_lc_inventory_status', true );
+							$status_label = isset( $status_labels[ $status ] ) ? $status_labels[ $status ] : __( 'Inconnu', 'localcommerce-manager' );
+							$counted_count = 0;
+							$applied_count = 0;
+							$has_drift = false;
+							foreach ( $items as $line ) {
+								if ( array_key_exists( 'counted_quantity', $line ) && null !== $line['counted_quantity'] ) {
+									++$counted_count;
+								}
+								if ( ! empty( $line['applied'] ) ) {
+									++$applied_count;
+									continue;
+								}
+								$product_id = isset( $line['product_id'] ) ? absint( $line['product_id'] ) : 0;
+								$current = $product_id && get_post( $product_id ) ? absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) ) : null;
+								if ( null === $current || $current !== absint( $line['system_quantity'] ) ) {
+									$has_drift = true;
+								}
+							}
+							$total_lines = count( $items );
+							$progress = $total_lines ? (int) round( 100 * $counted_count / $total_lines ) : 0;
+							?>
+							<article class="lc-inventory-card" id="lc-inventory-<?php echo esc_attr( (string) $inventory_id ); ?>">
+								<header class="lc-inventory-card__header">
+									<div>
+										<p class="lc-inventory-card__reference"><?php echo esc_html( sprintf( 'LC-INV-%06d', $inventory_id ) ); ?></p>
+										<h3><?php echo esc_html( get_the_title( $inventory ) ); ?></h3>
+										<p class="description"><?php echo esc_html( get_the_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $inventory ) ); ?> · <?php echo esc_html( sprintf( _n( '%s produit', '%s produits', $total_lines, 'localcommerce-manager' ), number_format_i18n( $total_lines ) ) ); ?></p>
+									</div>
+									<span class="lc-inventory-status lc-inventory-status--<?php echo esc_attr( $status ); ?>"><?php echo esc_html( $status_label ); ?></span>
+								</header>
+
+								<div class="lc-inventory-progress" role="progressbar" aria-label="<?php esc_attr_e( 'Progression du comptage', 'localcommerce-manager' ); ?>" aria-valuemin="0" aria-valuemax="<?php echo esc_attr( (string) $total_lines ); ?>" aria-valuenow="<?php echo esc_attr( (string) $counted_count ); ?>">
+									<span style="width: <?php echo esc_attr( (string) $progress ); ?>%"></span>
+								</div>
+								<p class="lc-inventory-progress__label"><?php echo esc_html( sprintf( __( '%1$s / %2$s produits comptés · %3$s rapprochés', 'localcommerce-manager' ), number_format_i18n( $counted_count ), number_format_i18n( $total_lines ), number_format_i18n( $applied_count ) ) ); ?></p>
+
+								<div class="lc-inventory-lines">
+									<?php foreach ( $items as $line ) : ?>
+										<?php
+										$product_id = isset( $line['product_id'] ) ? absint( $line['product_id'] ) : 0;
+										$product_name = isset( $line['product_name'] ) ? (string) $line['product_name'] : '';
+										$system_quantity = isset( $line['system_quantity'] ) ? absint( $line['system_quantity'] ) : 0;
+										$counted_quantity = array_key_exists( 'counted_quantity', $line ) && null !== $line['counted_quantity'] ? absint( $line['counted_quantity'] ) : null;
+										$applied = ! empty( $line['applied'] );
+										$product_exists = $product_id && get_post( $product_id );
+										$current_quantity = $product_exists ? absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) ) : null;
+										$line_drift = ! $applied && ( null === $current_quantity || $current_quantity !== $system_quantity );
+										$line_delta = null !== $counted_quantity ? $counted_quantity - $system_quantity : null;
+										?>
+										<div class="lc-inventory-line<?php echo $line_drift ? ' is-conflict' : ''; ?><?php echo $applied ? ' is-applied' : ''; ?>">
+											<div class="lc-inventory-line__details">
+												<strong><?php echo esc_html( $product_name ); ?></strong>
+												<p><?php esc_html_e( 'Stock au lancement :', 'localcommerce-manager' ); ?> <?php echo esc_html( number_format_i18n( $system_quantity ) ); ?><?php if ( null !== $current_quantity ) : ?> · <?php esc_html_e( 'Stock actuel :', 'localcommerce-manager' ); ?> <?php echo esc_html( number_format_i18n( $current_quantity ) ); ?><?php endif; ?></p>
+												<?php if ( ! $product_exists ) : ?>
+													<p class="lc-inventory-warning"><?php esc_html_e( 'Ce produit a été supprimé ou n’est plus accessible. Vérifiez le catalogue avant de continuer.', 'localcommerce-manager' ); ?></p>
+												<?php elseif ( $line_drift ) : ?>
+													<p class="lc-inventory-warning"><?php esc_html_e( 'Le stock a changé depuis le lancement. Actualisez la référence puis recomptez ce produit.', 'localcommerce-manager' ); ?></p>
+												<?php elseif ( $applied ) : ?>
+													<p class="lc-inventory-success"><?php echo esc_html( sprintf( __( 'Compté : %1$s · Écart appliqué : %2$s', 'localcommerce-manager' ), number_format_i18n( $counted_quantity ), ( $line_delta > 0 ? '+' : '' ) . number_format_i18n( $line_delta ) ) ); ?></p>
+												<?php elseif ( null !== $counted_quantity ) : ?>
+													<p class="lc-inventory-counted"><?php echo esc_html( sprintf( __( 'Comptage enregistré : %s · Écart à appliquer : %s', 'localcommerce-manager' ), number_format_i18n( $counted_quantity ), ( $line_delta > 0 ? '+' : '' ) . number_format_i18n( $line_delta ) ) ); ?></p>
+												<?php endif; ?>
+											</div>
+
+											<?php if ( 'open' === $status && ! $applied && $product_exists && ! $line_drift ) : ?>
+												<form class="lc-inventory-count-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+													<input type="hidden" name="action" value="lc_save_inventory_count">
+													<input type="hidden" name="inventory_id" value="<?php echo esc_attr( (string) $inventory_id ); ?>">
+													<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>">
+													<?php wp_nonce_field( 'lc_save_inventory_count_' . $inventory_id . '_' . $product_id ); ?>
+													<label for="lc-inventory-count-<?php echo esc_attr( $inventory_id . '-' . $product_id ); ?>"><?php esc_html_e( 'Quantité réellement présente', 'localcommerce-manager' ); ?></label>
+													<input id="lc-inventory-count-<?php echo esc_attr( $inventory_id . '-' . $product_id ); ?>" type="number" name="counted_quantity" min="0" max="1000000" step="1" value="<?php echo null !== $counted_quantity ? esc_attr( (string) $counted_quantity ) : ''; ?>" required>
+													<button type="submit" class="button"><?php esc_html_e( 'Enregistrer', 'localcommerce-manager' ); ?></button>
+												</form>
+											<?php elseif ( 'open' === $status && ! $applied && $line_drift && $product_exists ) : ?>
+												<form class="lc-inventory-refresh-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+													<input type="hidden" name="action" value="lc_refresh_inventory_line">
+													<input type="hidden" name="inventory_id" value="<?php echo esc_attr( (string) $inventory_id ); ?>">
+													<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>">
+													<?php wp_nonce_field( 'lc_refresh_inventory_line_' . $inventory_id . '_' . $product_id ); ?>
+													<button type="submit" class="button"><?php esc_html_e( 'Actualiser et recompter', 'localcommerce-manager' ); ?></button>
+												</form>
+											<?php endif; ?>
+										</div>
+									<?php endforeach; ?>
+								</div>
+
+								<footer class="lc-inventory-card__footer">
+									<?php if ( 'open' === $status ) : ?>
+										<?php if ( $counted_count === $total_lines && $total_lines > 0 && ! $has_drift ) : ?>
+											<form class="lc-inventory-finalize-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+												<input type="hidden" name="action" value="lc_finalize_inventory">
+												<input type="hidden" name="inventory_id" value="<?php echo esc_attr( (string) $inventory_id ); ?>">
+												<?php wp_nonce_field( 'lc_finalize_inventory_' . $inventory_id ); ?>
+												<button type="submit" class="button button-primary"><?php esc_html_e( 'Clôturer et appliquer les écarts', 'localcommerce-manager' ); ?></button>
+											</form>
+										<?php elseif ( $has_drift ) : ?>
+											<p class="lc-inventory-warning"><?php esc_html_e( 'Actualisez les lignes signalées et recomptez-les avant de clôturer.', 'localcommerce-manager' ); ?></p>
+										<?php else : ?>
+											<p><?php echo esc_html( sprintf( __( 'Il reste %s produit(s) à compter avant la clôture.', 'localcommerce-manager' ), number_format_i18n( max( 0, $total_lines - $counted_count ) ) ) ); ?></p>
+										<?php endif; ?>
+										<?php if ( 0 === $applied_count ) : ?>
+											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Annuler cet inventaire sans modifier le stock ?', 'localcommerce-manager' ) ); ?>');">
+												<input type="hidden" name="action" value="lc_cancel_inventory">
+												<input type="hidden" name="inventory_id" value="<?php echo esc_attr( (string) $inventory_id ); ?>">
+												<?php wp_nonce_field( 'lc_cancel_inventory_' . $inventory_id ); ?>
+												<button type="submit" class="button"><?php esc_html_e( 'Annuler cet inventaire', 'localcommerce-manager' ); ?></button>
+											</form>
+										<?php else : ?>
+											<p class="description"><?php esc_html_e( 'Certaines lignes ont déjà été rapprochées. Terminez les lignes restantes pour conserver une trace complète.', 'localcommerce-manager' ); ?></p>
+										<?php endif; ?>
+									<?php elseif ( 'completed' === $status ) : ?>
+										<p class="lc-inventory-success"><?php esc_html_e( 'Inventaire clôturé ; les ajustements figurent dans les mouvements de stock.', 'localcommerce-manager' ); ?></p>
+									<?php else : ?>
+										<p class="description"><?php esc_html_e( 'Inventaire annulé. Aucun ajustement n’a été appliqué.', 'localcommerce-manager' ); ?></p>
+									<?php endif; ?>
+								</footer>
+							</article>
+						<?php endforeach; ?>
+					</div>
+				<?php else : ?>
+					<div class="lc-empty-state">
+						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+						<h3><?php esc_html_e( 'Aucun inventaire enregistré', 'localcommerce-manager' ); ?></h3>
+						<p><?php esc_html_e( 'Démarrez un inventaire pour comparer votre stock théorique aux quantités réellement disponibles.', 'localcommerce-manager' ); ?></p>
+					</div>
+				<?php endif; ?>
+			</section>
+
+			<section class="lc-form-card lc-inventory-create" id="lc-inventory-create" aria-labelledby="lc-inventory-create-title">
+				<h2 id="lc-inventory-create-title"><?php esc_html_e( 'Démarrer un nouvel inventaire', 'localcommerce-manager' ); ?></h2>
+				<p><?php esc_html_e( 'L’instantané inclut les produits dont le suivi de stock est actif. Vous pouvez compter tout le catalogue ou limiter l’opération à une catégorie.', 'localcommerce-manager' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="lc_create_inventory">
+					<?php wp_nonce_field( 'lc_create_inventory', 'lc_inventory_nonce' ); ?>
+					<p>
+						<label for="lc-inventory-category"><?php esc_html_e( 'Périmètre du comptage', 'localcommerce-manager' ); ?></label>
+						<select id="lc-inventory-category" name="category_id">
+							<option value="0"><?php esc_html_e( 'Tous les produits suivis', 'localcommerce-manager' ); ?></option>
+							<?php foreach ( $categories as $category ) : ?>
+								<option value="<?php echo esc_attr( (string) $category->term_id ); ?>"><?php echo esc_html( $category->name ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Créer l’inventaire', 'localcommerce-manager' ); ?></button>
+				</form>
+			</section>
+		</div>
+		<?php
+	}
+}

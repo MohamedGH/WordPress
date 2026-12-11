@@ -78,6 +78,7 @@ test('tableau de bord commerçant et accès rapides', async ({ page }, testInfo)
   await expect(page.getByRole('link', { name: 'Gérer le catalogue' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Gérer le stock' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Gérer les commandes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Réaliser un inventaire' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Suivre les ventes' })).toBeVisible();
 
   if (testInfo.project.name.startsWith('mobile-')) {
@@ -343,3 +344,53 @@ test('approvisionnement : créer une commande, réceptionner partiellement puis 
 
   await captureScreen(page, testInfo, 'purchase-orders.png');
 });
+
+test('inventaires physiques : compter les produits et rapprocher les écarts', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
+  const stockRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(stockRow).toBeVisible();
+  const stockBefore = Number((await stockRow.locator('td[data-label="Stock actuel"]').innerText()).trim());
+  expect(Number.isFinite(stockBefore)).toBeTruthy();
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-inventories');
+  await expect(page.getByRole('heading', { name: 'Inventaires physiques' })).toBeVisible();
+  const createForm = page.locator('.lc-inventory-create form');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(createForm.getByRole('button', { name: 'Créer l’inventaire' }));
+  }
+  await createForm.getByRole('button', { name: 'Créer l’inventaire' }).click();
+
+  await expect(page).toHaveURL(/inventory_notice=created/);
+  let inventoryCard = page.locator('.lc-inventory-card').first();
+  await expect(inventoryCard).toContainText(PRODUCT_TITLE);
+  const countForm = inventoryCard.locator('.lc-inventory-count-form');
+  const countInput = countForm.locator('input[name="counted_quantity"]');
+  await countInput.fill(String(stockBefore + 3));
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(countForm.getByRole('button', { name: 'Enregistrer' }));
+  }
+  await countForm.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page).toHaveURL(/inventory_notice=count_saved/);
+  inventoryCard = page.locator('.lc-inventory-card').first();
+  await expect(inventoryCard.locator('.lc-inventory-count-form input[name="counted_quantity"]')).toHaveValue(String(stockBefore + 3));
+  const finalizeForm = inventoryCard.locator('.lc-inventory-finalize-form');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(finalizeForm.getByRole('button', { name: 'Clôturer et appliquer les écarts' }));
+  }
+  await finalizeForm.getByRole('button', { name: 'Clôturer et appliquer les écarts' }).click();
+
+  await expect(page).toHaveURL(/inventory_notice=completed/);
+  await expect(page.getByText('Inventaire clôturé. Les écarts ont été intégrés au journal de stock.')).toBeVisible();
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
+  const updatedStockRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(updatedStockRow.locator('td[data-label="Stock actuel"]')).toHaveText(String(stockBefore + 3));
+  await expect(page.locator('.lc-stock-movements-table tbody tr').first().locator('td[data-label="Mouvement"]')).toContainText('Ajustement de stock');
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-inventories');
+  inventoryCard = page.locator('.lc-inventory-card').first();
+  await expect(inventoryCard).toContainText('Écart appliqué : +3');
+  await captureScreen(page, testInfo, 'inventory.png');
+});
+
