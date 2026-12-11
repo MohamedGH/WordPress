@@ -66,6 +66,17 @@ test('tableau de bord commerçant et accès rapides', async ({ page }, testInfo)
   await expect(page.getByRole('link', { name: 'Gérer le stock' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Suivre les ventes' })).toBeVisible();
 
+  if (testInfo.project.name.startsWith('mobile-')) {
+    const actionHeights = await page.locator('.lc-dashboard-header__actions .button').evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().height)
+    );
+    expect(actionHeights).toHaveLength(2);
+    for (const height of actionHeights) {
+      expect(height, 'Un raccourci du tableau de bord est anormalement haut sur mobile.').toBeLessThanOrEqual(60);
+      expect(height, 'Un raccourci du tableau de bord est trop petit pour le tactile.').toBeGreaterThanOrEqual(40);
+    }
+  }
+
   await captureScreen(page, testInfo, 'dashboard.png');
 });
 
@@ -104,7 +115,22 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
   expect(CONTACT_PAGE_ID, 'La page de contact E2E doit être créée avant Playwright.').toBeTruthy();
 
   await page.goto('/?page_id=' + CONTACT_PAGE_ID);
-  await expect(page.locator('.localcommerce-contact-form__form')).toBeVisible();
+  const contactForm = page.locator('.localcommerce-contact-form__form');
+  await expect(contactForm).toBeVisible();
+  await expect(contactForm).toHaveCSS('display', 'grid');
+
+  const firstContactField = page.locator('.localcommerce-contact-form__field').first();
+  const firstContactControl = firstContactField.locator('input');
+  const contactFieldMetrics = await firstContactField.evaluate((field) => ({
+    fieldWidth: field.getBoundingClientRect().width,
+    controlWidth: field.querySelector('input').getBoundingClientRect().width
+  }));
+  expect(
+    contactFieldMetrics.controlWidth,
+    'Le champ de saisie du formulaire public ne remplit pas sa colonne.'
+  ).toBeGreaterThanOrEqual(contactFieldMetrics.fieldWidth - 2);
+  await expect(firstContactControl).toHaveCSS('box-sizing', 'border-box');
+  await expect(page.locator('.localcommerce-contact-form__submit')).toHaveCSS('min-height', '48px');
 
   const requestName = 'QA ' + testInfo.project.name;
   await page.getByLabel('Votre nom').fill(requestName);
