@@ -1495,3 +1495,72 @@
 		padding: 8px 13px;
 	}
 }
+
+
+/* Consistent touch targets and stacked controls on narrow phones. */
+@media (max-width: 480px) {
+	.lc-dashboard .lc-action-card__link {
+		min-height: 44px;
+		align-items: center;
+	}
+
+	.lc-sales-admin .lc-page-header__actions {
+		display: flex;
+		width: 100%;
+	}
+
+	.lc-sales-admin .lc-page-header__actions > .button {
+		width: 100%;
+		min-height: 44px;
+	}
+
+	.lc-sales-admin .lc-loss-filter {
+		align-items: stretch;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.lc-sales-admin .lc-loss-filter select,
+	.lc-sales-admin .lc-loss-filter button {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		min-height: 44px;
+	}
+
+	.lc-sale-form-card .submit {
+		width: 100%;
+		margin-top: 12px;
+	}
+
+	.lc-sale-form-card .submit .button {
+		display: flex;
+		width: 100%;
+		min-height: 48px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.lc-stock-page-header > .button {
+		width: 100%;
+		min-height: 44px;
+	}
+
+	.lc-stock-products-table details > summary {
+		min-height: 44px;
+	}
+
+	.lc-stock-operation-form button[type="submit"],
+	.lc-inquiry-activity-form button[type="submit"] {
+		width: 100%;
+		min-height: 44px;
+	}
+
+	.lc-inquiries-table td[data-label="Action"] .lc-delete-link,
+	.lc-sales-table td[data-label="Action"] a {
+		display: inline-flex;
+		min-height: 44px;
+		align-items: center;
+		padding: 6px 12px;
+	}
+}
