@@ -162,7 +162,7 @@ jobs:
         run: |
           set -euo pipefail
           php_script="$(cat <<'PHP'
-          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry", "lc_stock_movement", "lc_sale");
+          $required_types = array("lc_product", "lc_offer", "lc_loss", "lc_inquiry", "lc_stock_movement", "lc_sale", "lc_purchase_order");
           foreach ($required_types as $type) {
             if (!post_type_exists($type)) {
               fwrite(STDERR, "Type de contenu manquant: " . $type . PHP_EOL);
@@ -863,6 +863,54 @@ jobs:
           $recovered_stock_operation = $stock_manager->apply_stock_operation($test_product_id, "threshold", "0", "2", "Récupération du verrou expiré");
           if (is_wp_error($recovered_stock_operation)) {
             fwrite(STDERR, "Le verrou de stock expiré n'a pas été récupéré : " . $recovered_stock_operation->get_error_message() . PHP_EOL);
+            exit(1);
+          }
+
+          $purchase_manager = LocalCommerce_Purchase_Orders::instance();
+          if (!post_type_exists("lc_purchase_order") || !has_action("admin_post_lc_create_purchase_order", array($purchase_manager, "handle_create")) || !has_action("admin_post_lc_receive_purchase_order_item", array($purchase_manager, "handle_receive"))) {
+            fwrite(STDERR, "Le module de commandes fournisseurs ou ses actions ne sont pas enregistrés." . PHP_EOL);
+            exit(1);
+          }
+          $purchase_order_id = $purchase_manager->create_purchase_order(array(
+            "supplier_name" => "Fournisseur Smoke Test",
+            "supplier_email" => "achats@example.test",
+            "supplier_phone" => "0102030405",
+            "expected_delivery" => current_datetime()->modify("+7 days")->format("Y-m-d"),
+            "note" => "Commande de validation du réapprovisionnement.",
+            "items" => array(array("product_id" => $test_product_id, "quantity" => "5", "unit_cost" => "2.25"))
+          ));
+          if (is_wp_error($purchase_order_id) || "draft" !== get_post_meta($purchase_order_id, "_lc_po_status", true) || "11.25" !== get_post_meta($purchase_order_id, "_lc_po_total", true)) {
+            fwrite(STDERR, "La création du bon de commande fournisseur ou le calcul de son total a échoué." . PHP_EOL);
+            exit(1);
+          }
+          $purchase_sent = $purchase_manager->mark_order_sent($purchase_order_id);
+          if (is_wp_error($purchase_sent) || "sent" !== get_post_meta($purchase_order_id, "_lc_po_status", true)) {
+            fwrite(STDERR, "Le passage d'une commande fournisseur à envoyée a échoué." . PHP_EOL);
+            exit(1);
+          }
+          $stock_before_purchase_receipt = (int) get_post_meta($test_product_id, "_lc_stock_quantity", true);
+          $partial_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "2");
+          if (is_wp_error($partial_purchase_receipt) || "partially_received" !== $partial_purchase_receipt["status"] || 2 !== (int) $partial_purchase_receipt["received_quantity"] || $stock_before_purchase_receipt + 2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "La réception partielle n'a pas actualisé le stock et le reliquat de commande." . PHP_EOL);
+            exit(1);
+          }
+          $rejected_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "4");
+          if (!is_wp_error($rejected_purchase_receipt) || $stock_before_purchase_receipt + 2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "Une réception supérieure au reliquat a été acceptée ou a modifié le stock." . PHP_EOL);
+            exit(1);
+          }
+          $final_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "3");
+          if (is_wp_error($final_purchase_receipt) || "received" !== $final_purchase_receipt["status"] || 5 !== (int) $final_purchase_receipt["received_quantity"] || $stock_before_purchase_receipt + 5 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "La réception finale n'a pas clôturé la commande ni mis à jour le stock." . PHP_EOL);
+            exit(1);
+          }
+          if (!is_wp_error($purchase_manager->cancel_order($purchase_order_id))) {
+            fwrite(STDERR, "Une commande entièrement reçue a été annulée alors qu'elle doit rester historisée." . PHP_EOL);
+            exit(1);
+          }
+          $purchase_receipt_history = get_post_meta($purchase_order_id, "_lc_po_receipts", true);
+          if (!is_array($purchase_receipt_history) || 2 !== count($purchase_receipt_history)) {
+            fwrite(STDERR, "L'historique des réceptions fournisseurs est incomplet." . PHP_EOL);
             exit(1);
           }
 
