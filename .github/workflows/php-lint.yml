@@ -903,9 +903,15 @@ jobs:
             fwrite(STDERR, "Le passage d'une commande fournisseur à envoyée a échoué." . PHP_EOL);
             exit(1);
           }
-          $partial_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "2");
+          $receipt_request_id = "33333333-3333-4333-8333-333333333333";
+          $partial_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "2", $receipt_request_id);
           if (is_wp_error($partial_purchase_receipt) || "partially_received" !== $partial_purchase_receipt["status"] || 2 !== (int) $partial_purchase_receipt["received_quantity"] || 6 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
             fwrite(STDERR, "La réception partielle n'a pas actualisé le stock et le reliquat de commande." . PHP_EOL);
+            exit(1);
+          }
+          $duplicate_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "2", $receipt_request_id);
+          if (!is_wp_error($duplicate_purchase_receipt) || 6 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "Une soumission de réception déjà traitée a été appliquée deux fois." . PHP_EOL);
             exit(1);
           }
           $rejected_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "4");
