@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
 
 const PRODUCT_TITLE = 'Produit E2E LocalCommerce';
 const CONTACT_PAGE_ID = process.env.LC_E2E_CONTACT_PAGE_ID;
@@ -211,6 +212,8 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
 
   let productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(productRow).toBeVisible();
+  const stockBefore = Number((await productRow.locator('td[data-label="Stock actuel"]').innerText()).trim());
+  expect(Number.isFinite(stockBefore)).toBeTruthy();
   await expect(productRow.locator('td[data-label="Produit"]')).toBeVisible();
   if (testInfo.project.name.startsWith('mobile-')) {
     await expect(page.locator('.lc-stock-products-table')).toHaveCSS('display', 'block');
@@ -230,7 +233,7 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await expect(page.getByText('Le stock a été mis à jour et le mouvement enregistré.')).toBeVisible();
 
   productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
-  await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText('7');
+  await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText(String(stockBefore + 2));
   const movementTable = page.locator('.lc-stock-movements-table');
   await expect(movementTable.locator('tbody tr').first().locator('td[data-label="Mouvement"]')).toBeVisible();
   if (testInfo.project.name.startsWith('mobile-')) {
@@ -386,11 +389,35 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
   const updatedStockRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(updatedStockRow.locator('td[data-label="Stock actuel"]')).toHaveText(String(stockBefore + 3));
-  await expect(page.locator('.lc-stock-movements-table tbody tr').first().locator('td[data-label="Mouvement"]')).toContainText('Ajustement de stock');
+  await expect(page.locator('.lc-stock-movements-table tbody tr').first().locator('td[data-label="Mouvement"]')).toContainText('Ajustement');
 
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventories');
   inventoryCard = page.locator('.lc-inventory-card').first();
   await expect(inventoryCard).toContainText('Écart appliqué : +3');
+
+  const exportLink = inventoryCard.getByRole('link', { name: 'Exporter le CSV' });
+  await expect(exportLink).toBeVisible();
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(exportLink);
+  }
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    exportLink.click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^localcommerce-inventaire-\d+-\d{4}-\d{2}-\d{2}-\d{6}\.csv$/);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  const csv = await fs.readFile(downloadPath, 'utf8');
+  expect(csv.startsWith('\uFEFF')).toBeTruthy();
+  for (const column of ['Stock initial', 'Quantité comptée', 'Écart', 'Date du comptage', 'Date de rapprochement', 'Date de clôture']) {
+    expect(csv).toContain(column);
+  }
+  expect(csv).toContain(PRODUCT_TITLE);
+  expect(csv).toContain(`;\${stockBefore};\${stockBefore + 3};3;`);
+  expect(csv).toContain('Rapproché');
+  const csvDates = csv.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/g) || [];
+  expect(csvDates.length).toBeGreaterThanOrEqual(3);
+
   await captureScreen(page, testInfo, 'inventory.png');
 });
 

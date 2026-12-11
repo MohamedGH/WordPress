@@ -12,7 +12,7 @@ Les parcours sont joués sur Chromium avec quatre tailles d'écran : bureau (144
 - Stock : réception de quantités et vérification du nouveau solde.
 - Ventes : calcul du total en direct, enregistrement et vérification de l'historique.
 - Approvisionnement : création d'une commande fournisseur, passage au statut envoyée, réception partielle, réception finale et contrôle du stock.
-- Inventaires : création d'un instantané, saisie du comptage, clôture, vérification de l'ajustement et de son mouvement dans l'historique.
+- Inventaires : création d'un instantané, saisie du comptage, clôture, vérification de l'ajustement dans l'historique et téléchargement du CSV avec contrôle des stocks initiaux, quantités comptées, écarts signés et dates.
 
 Les parcours mobiles contrôlent également la taille des principales cibles tactiles (actions de cartes, suivi client, stock, filtres et validation des ventes). Les captures d'écran sont conservées dans l'artefact GitHub Actions localcommerce-browser-evidence. Les traces Playwright sont conservées en cas d'échec. Les données utilisées sont créées dans la base WordPress temporaire de la CI et ne touchent pas un site marchand réel.
 

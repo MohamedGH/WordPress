@@ -91,6 +91,32 @@ if ( ! is_wp_error( $inventory_manager->finalize_inventory( $inventory_id ) ) ) 
 	exit( 1 );
 }
 
+if ( ! has_action( 'admin_post_lc_export_inventory_csv', array( $inventory_manager, 'export_inventory_csv' ) ) ) {
+	fwrite( STDERR, "L'action d'export CSV des inventaires n'est pas enregistrée." . PHP_EOL );
+	exit( 1 );
+}
+$export_rows_method = new ReflectionMethod( 'LocalCommerce_Inventory', 'get_inventory_export_rows' );
+$export_rows_method->setAccessible( true );
+$export_rows = $export_rows_method->invoke( $inventory_manager, $inventory_id );
+if ( is_wp_error( $export_rows ) || 1 !== count( $export_rows ) ) {
+	fwrite( STDERR, "L'export CSV ne retourne pas une ligne pour le produit inventorié." . PHP_EOL );
+	exit( 1 );
+}
+$export_row = $export_rows[0];
+if ( 'LC-INV-' . sprintf( '%06d', $inventory_id ) !== $export_row[0] || 'Clôturé' !== $export_row[1] || 'LocalCommerce Inventory Smoke Product' !== $export_row[3] || '6' !== (string) $export_row[4] || '0' !== (string) $export_row[5] || '-6' !== (string) $export_row[6] || '' === $export_row[7] || '' === $export_row[9] || '' === $export_row[11] || 'Rapproché' !== $export_row[12] ) {
+	fwrite( STDERR, "L'export CSV ne conserve pas les stocks, l'écart signé ou les dates de rapprochement." . PHP_EOL );
+	exit( 1 );
+}
+
+$unsafe_inventory_items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+$unsafe_inventory_items[0]['product_name'] = '=HYPERLINK("https://example.test","formule")';
+update_post_meta( $inventory_id, '_lc_inventory_items', $unsafe_inventory_items );
+$unsafe_export_rows = $export_rows_method->invoke( $inventory_manager, $inventory_id );
+if ( is_wp_error( $unsafe_export_rows ) || "'=HYPERLINK" !== substr( $unsafe_export_rows[0][3], 0, 11 ) || '-6' !== (string) $unsafe_export_rows[0][6] ) {
+	fwrite( STDERR, "L'export CSV n'a pas neutralisé la formule ou a transformé l'écart négatif en texte." . PHP_EOL );
+	exit( 1 );
+}
+
 $cancel_inventory_id = $inventory_manager->create_inventory( (int) $inventory_category['term_id'] );
 if ( is_wp_error( $cancel_inventory_id ) ) {
 	fwrite( STDERR, "Impossible de créer le second inventaire de test." . PHP_EOL );

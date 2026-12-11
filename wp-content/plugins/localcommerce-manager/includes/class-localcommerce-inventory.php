@@ -46,6 +46,7 @@ final class LocalCommerce_Inventory {
 		add_action( 'admin_post_lc_refresh_inventory_line', array( $this, 'handle_refresh_line' ) );
 		add_action( 'admin_post_lc_finalize_inventory', array( $this, 'handle_finalize' ) );
 		add_action( 'admin_post_lc_cancel_inventory', array( $this, 'handle_cancel' ) );
+		add_action( 'admin_post_lc_export_inventory_csv', array( $this, 'export_inventory_csv' ) );
 	}
 
 	/**
@@ -622,6 +623,177 @@ final class LocalCommerce_Inventory {
 	}
 
 	/**
+	 * Neutralise les cellules textuelles susceptibles d'être exécutées comme formules.
+	 *
+	 * Les valeurs numériques négatives restent numériques afin de conserver les écarts signés.
+	 *
+	 * @param mixed $value Valeur CSV.
+	 * @return string
+	 */
+	private function sanitize_csv_cell( $value ) {
+		if ( ! is_scalar( $value ) && null !== $value ) {
+			return '';
+		}
+
+		$value = (string) $value;
+		if ( ! is_numeric( $value ) && preg_match( '/^[\x00-\x20]*[=+\-@]/u', $value ) ) {
+			$value = "'" . $value;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Construit les lignes CSV d'une session d'inventaire.
+	 *
+	 * @param int $inventory_id Identifiant de l'inventaire.
+	 * @return array|WP_Error
+	 */
+	private function get_inventory_export_rows( $inventory_id ) {
+		$inventory_id = absint( $inventory_id );
+		$inventory    = get_post( $inventory_id );
+		if ( ! $inventory || 'lc_inventory' !== $inventory->post_type ) {
+			return new WP_Error( 'inventory_not_found', __( 'Inventaire introuvable.', 'localcommerce-manager' ) );
+		}
+
+		$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+		if ( ! is_array( $items ) ) {
+			return new WP_Error( 'inventory_invalid_items', __( 'Les lignes de cet inventaire sont illisibles.', 'localcommerce-manager' ) );
+		}
+
+		$status_labels = array(
+			'open'      => __( 'En cours', 'localcommerce-manager' ),
+			'completed' => __( 'Clôturé', 'localcommerce-manager' ),
+			'cancelled' => __( 'Annulé', 'localcommerce-manager' ),
+		);
+		$status        = (string) get_post_meta( $inventory_id, '_lc_inventory_status', true );
+		$status_label  = isset( $status_labels[ $status ] ) ? $status_labels[ $status ] : __( 'Inconnu', 'localcommerce-manager' );
+		$reference     = sprintf( 'LC-INV-%06d', $inventory_id );
+		$created_at    = (string) get_post_meta( $inventory_id, '_lc_inventory_created_at', true );
+		$completed_at  = (string) get_post_meta( $inventory_id, '_lc_inventory_completed_at', true );
+		if ( '' === $created_at ) {
+			$created_at = (string) $inventory->post_date;
+		}
+
+		$rows = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+
+			$product_id       = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
+			$product_name     = isset( $item['product_name'] ) ? (string) $item['product_name'] : '';
+			$system_quantity  = isset( $item['system_quantity'] ) ? absint( $item['system_quantity'] ) : 0;
+			$counted          = array_key_exists( 'counted_quantity', $item ) && null !== $item['counted_quantity'];
+			$counted_quantity = $counted ? absint( $item['counted_quantity'] ) : '';
+			$applied          = ! empty( $item['applied'] );
+			$delta            = $counted ? ( $counted_quantity - $system_quantity ) : '';
+			if ( $applied && isset( $item['delta'] ) ) {
+				$delta = (int) $item['delta'];
+			}
+
+			$product = $product_id ? get_post( $product_id ) : null;
+			if ( $applied ) {
+				$line_status = __( 'Rapproché', 'localcommerce-manager' );
+			} elseif ( ! $product || 'lc_product' !== $product->post_type || ! get_post_meta( $product_id, '_lc_stock_tracked', true ) ) {
+				$line_status = __( 'Produit indisponible', 'localcommerce-manager' );
+			} elseif ( absint( get_post_meta( $product_id, '_lc_stock_quantity', true ) ) !== $system_quantity ) {
+				$line_status = __( 'À recompter (stock modifié)', 'localcommerce-manager' );
+			} elseif ( ! $counted ) {
+				$line_status = __( 'À compter', 'localcommerce-manager' );
+			} else {
+				$line_status = __( 'À rapprocher', 'localcommerce-manager' );
+			}
+
+			$counted_user = ! empty( $item['counted_by'] ) ? get_userdata( absint( $item['counted_by'] ) ) : false;
+			$applied_user = ! empty( $item['applied_by'] ) ? get_userdata( absint( $item['applied_by'] ) ) : false;
+			$row = array(
+				$reference,
+				$status_label,
+				$created_at,
+				$product_name,
+				$system_quantity,
+				$counted_quantity,
+				$delta,
+				isset( $item['counted_at'] ) ? (string) $item['counted_at'] : '',
+				$counted_user ? $counted_user->display_name : '',
+				isset( $item['applied_at'] ) ? (string) $item['applied_at'] : '',
+				$applied_user ? $applied_user->display_name : '',
+				$completed_at,
+				$line_status,
+			);
+
+			$rows[] = array_map( array( $this, 'sanitize_csv_cell' ), $row );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Exporte une session d'inventaire en CSV UTF-8.
+	 *
+	 * @return void
+	 */
+	public function export_inventory_csv() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas exporter cet inventaire.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+
+		$inventory_id = isset( $_GET['inventory_id'] ) && is_scalar( $_GET['inventory_id'] )
+			? absint( wp_unslash( $_GET['inventory_id'] ) )
+			: 0;
+		check_admin_referer( 'lc_export_inventory_csv_' . $inventory_id );
+
+		$rows = $this->get_inventory_export_rows( $inventory_id );
+		if ( is_wp_error( $rows ) ) {
+			wp_die( esc_html( $rows->get_error_message() ), '', array( 'response' => 404 ) );
+		}
+		if ( headers_sent() ) {
+			wp_die( esc_html__( 'Le téléchargement CSV ne peut pas commencer car des données ont déjà été envoyées.', 'localcommerce-manager' ) );
+		}
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="localcommerce-inventaire-' . absint( $inventory_id ) . '-' . current_datetime()->format( 'Y-m-d-His' ) . '.csv"' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		$output = fopen( 'php://output', 'w' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Impossible de générer le fichier CSV.', 'localcommerce-manager' ) );
+		}
+
+		fwrite( $output, "\xEF\xBB\xBF" );
+		fputcsv(
+			$output,
+			array(
+				'Référence inventaire',
+				'Statut inventaire',
+				'Début de l’inventaire',
+				'Produit',
+				'Stock initial',
+				'Quantité comptée',
+				'Écart',
+				'Date du comptage',
+				'Compté par',
+				'Date de rapprochement',
+				'Rapproché par',
+				'Date de clôture',
+				'État de la ligne',
+			),
+			';',
+			'"',
+			''
+		);
+
+		foreach ( $rows as $row ) {
+			fputcsv( $output, $row, ';', '"', '' );
+		}
+
+		fclose( $output );
+		exit;
+	}
+
+	/**
 	 * Affiche une notification de retour.
 	 *
 	 * @return void
@@ -747,6 +919,16 @@ final class LocalCommerce_Inventory {
 							}
 							$total_lines = count( $items );
 							$progress = $total_lines ? (int) round( 100 * $counted_count / $total_lines ) : 0;
+							$export_url = wp_nonce_url(
+								add_query_arg(
+									array(
+										'action'       => 'lc_export_inventory_csv',
+										'inventory_id' => $inventory_id,
+									),
+									admin_url( 'admin-post.php' )
+								),
+								'lc_export_inventory_csv_' . $inventory_id
+							);
 							?>
 							<article class="lc-inventory-card" id="lc-inventory-<?php echo esc_attr( (string) $inventory_id ); ?>">
 								<header class="lc-inventory-card__header">
@@ -815,6 +997,8 @@ final class LocalCommerce_Inventory {
 								</div>
 
 								<footer class="lc-inventory-card__footer">
+									<a class="button lc-inventory-export" href="<?php echo esc_url( $export_url ); ?>"><?php esc_html_e( 'Exporter le CSV', 'localcommerce-manager' ); ?></a>
+
 									<?php if ( 'open' === $status ) : ?>
 										<?php if ( $counted_count === $total_lines && $total_lines > 0 && ! $has_drift ) : ?>
 											<form class="lc-inventory-finalize-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
