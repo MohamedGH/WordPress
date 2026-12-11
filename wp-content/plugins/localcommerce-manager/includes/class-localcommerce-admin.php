@@ -410,6 +410,13 @@ final class LocalCommerce_Admin {
 						'archive'
 					);
 					$this->render_action_card(
+						__( 'Approvisionnement', 'localcommerce-manager' ),
+						__( 'Préparez vos commandes fournisseurs et enregistrez les livraisons, même partielles.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-purchase-orders' ),
+						__( 'Gérer les commandes', 'localcommerce-manager' ),
+						'clipboard'
+					);
+					$this->render_action_card(
 						__( 'Ventes', 'localcommerce-manager' ),
 						__( 'Enregistrez les ventes réalisées en magasin et consultez les totaux déclarés.', 'localcommerce-manager' ),
 						admin_url( 'admin.php?page=localcommerce-sales' ),
