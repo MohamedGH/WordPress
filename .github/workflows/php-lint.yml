@@ -871,13 +871,28 @@ jobs:
             fwrite(STDERR, "Le module de commandes fournisseurs ou ses actions ne sont pas enregistrés." . PHP_EOL);
             exit(1);
           }
+          $purchase_test_product_id = wp_insert_post(array(
+            "post_type" => "lc_product",
+            "post_status" => "publish",
+            "post_title" => "LocalCommerce Purchase Order Smoke Product"
+          ), true);
+          if (is_wp_error($purchase_test_product_id)) {
+            fwrite(STDERR, "Impossible de créer le produit de test fournisseur." . PHP_EOL);
+            exit(1);
+          }
+          update_post_meta($purchase_test_product_id, "_lc_product_price", "3.90");
+          $purchase_opening = $stock_manager->apply_stock_operation($purchase_test_product_id, "enable", "4", "1", "Stock initial du test fournisseur");
+          if (is_wp_error($purchase_opening) || 4 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
+            fwrite(STDERR, "Impossible de préparer le stock du produit fournisseur." . PHP_EOL);
+            exit(1);
+          }
           $purchase_order_id = $purchase_manager->create_purchase_order(array(
             "supplier_name" => "Fournisseur Smoke Test",
             "supplier_email" => "achats@example.test",
             "supplier_phone" => "0102030405",
             "expected_delivery" => current_datetime()->modify("+7 days")->format("Y-m-d"),
             "note" => "Commande de validation du réapprovisionnement.",
-            "items" => array(array("product_id" => $test_product_id, "quantity" => "5", "unit_cost" => "2.25"))
+            "items" => array(array("product_id" => $purchase_test_product_id, "quantity" => "5", "unit_cost" => "2.25"))
           ));
           if (is_wp_error($purchase_order_id) || "draft" !== get_post_meta($purchase_order_id, "_lc_po_status", true) || "11.25" !== get_post_meta($purchase_order_id, "_lc_po_total", true)) {
             fwrite(STDERR, "La création du bon de commande fournisseur ou le calcul de son total a échoué." . PHP_EOL);
@@ -888,19 +903,18 @@ jobs:
             fwrite(STDERR, "Le passage d'une commande fournisseur à envoyée a échoué." . PHP_EOL);
             exit(1);
           }
-          $stock_before_purchase_receipt = (int) get_post_meta($test_product_id, "_lc_stock_quantity", true);
-          $partial_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "2");
-          if (is_wp_error($partial_purchase_receipt) || "partially_received" !== $partial_purchase_receipt["status"] || 2 !== (int) $partial_purchase_receipt["received_quantity"] || $stock_before_purchase_receipt + 2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+          $partial_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "2");
+          if (is_wp_error($partial_purchase_receipt) || "partially_received" !== $partial_purchase_receipt["status"] || 2 !== (int) $partial_purchase_receipt["received_quantity"] || 6 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
             fwrite(STDERR, "La réception partielle n'a pas actualisé le stock et le reliquat de commande." . PHP_EOL);
             exit(1);
           }
-          $rejected_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "4");
-          if (!is_wp_error($rejected_purchase_receipt) || $stock_before_purchase_receipt + 2 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+          $rejected_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "4");
+          if (!is_wp_error($rejected_purchase_receipt) || 6 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
             fwrite(STDERR, "Une réception supérieure au reliquat a été acceptée ou a modifié le stock." . PHP_EOL);
             exit(1);
           }
-          $final_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $test_product_id, "3");
-          if (is_wp_error($final_purchase_receipt) || "received" !== $final_purchase_receipt["status"] || 5 !== (int) $final_purchase_receipt["received_quantity"] || $stock_before_purchase_receipt + 5 !== (int) get_post_meta($test_product_id, "_lc_stock_quantity", true)) {
+          $final_purchase_receipt = $purchase_manager->receive_order_item($purchase_order_id, $purchase_test_product_id, "3");
+          if (is_wp_error($final_purchase_receipt) || "received" !== $final_purchase_receipt["status"] || 5 !== (int) $final_purchase_receipt["received_quantity"] || 9 !== (int) get_post_meta($purchase_test_product_id, "_lc_stock_quantity", true)) {
             fwrite(STDERR, "La réception finale n'a pas clôturé la commande ni mis à jour le stock." . PHP_EOL);
             exit(1);
           }
@@ -913,6 +927,8 @@ jobs:
             fwrite(STDERR, "L'historique des réceptions fournisseurs est incomplet." . PHP_EOL);
             exit(1);
           }
+          wp_delete_post($purchase_order_id, true);
+          wp_delete_post($purchase_test_product_id, true);
 
           $sales_manager = LocalCommerce_Sales::instance();
           if (!post_type_exists("lc_sale") || !has_action("admin_post_lc_save_sale", array($sales_manager, "handle_save_sale")) || !has_action("admin_post_lc_cancel_sale", array($sales_manager, "handle_cancel_sale"))) {
