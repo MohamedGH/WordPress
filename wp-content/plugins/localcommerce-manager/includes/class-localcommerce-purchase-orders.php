@@ -135,8 +135,6 @@ final class LocalCommerce_Purchase_Orders {
 				return new WP_Error( 'po_invalid_line', __( 'Chaque ligne doit contenir un produit et une quantité entière supérieure à zéro.', 'localcommerce-manager' ) );
 			}
 			$product_id = (int) $product_raw;
-				return new WP_Error( 'po_invalid_line', __( 'Chaque ligne doit contenir un produit et une quantité entière supérieure à zéro.', 'localcommerce-manager' ) );
-			}
 
 			if ( isset( $seen[ $product_id ] ) ) {
 				return new WP_Error( 'po_duplicate_product', __( 'Un produit ne peut apparaître qu’une seule fois dans une même commande.', 'localcommerce-manager' ) );
