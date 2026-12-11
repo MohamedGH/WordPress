@@ -52,6 +52,15 @@ async function captureScreen(page, testInfo, filename) {
   });
 }
 
+async function expectMinimumTouchHeight(locator, minimum = 44) {
+  const box = await locator.boundingBox();
+  expect(box, 'La cible tactile doit être visible.').not.toBeNull();
+  expect(
+    box.height,
+    'La cible tactile est trop petite pour une utilisation au doigt.'
+  ).toBeGreaterThanOrEqual(minimum);
+}
+
 test.beforeEach(async ({ page }) => {
   await signInAsAdmin(page);
 });
@@ -74,6 +83,11 @@ test('tableau de bord commerçant et accès rapides', async ({ page }, testInfo)
     for (const height of actionHeights) {
       expect(height, 'Un raccourci du tableau de bord est anormalement haut sur mobile.').toBeLessThanOrEqual(60);
       expect(height, 'Un raccourci du tableau de bord est trop petit pour le tactile.').toBeGreaterThanOrEqual(40);
+    }
+    const cardLinks = page.locator('.lc-dashboard .lc-action-card__link');
+    await expect(cardLinks).not.toHaveCount(0);
+    for (const link of await cardLinks.all()) {
+      await expectMinimumTouchHeight(link);
     }
   }
 
@@ -164,6 +178,10 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
   requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
 
   const activityForm = requestRow.locator('form.lc-inquiry-activity-form');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(activityForm.getByRole('button', { name: 'Enregistrer le suivi' }));
+    await expectMinimumTouchHeight(requestRow.locator('td[data-label="Action"] a'));
+  }
   await activityForm.locator('textarea[name="inquiry_note"]').fill('Note interne ajoutée pendant la recette navigateur.');
   await activityForm.locator('input[name="inquiry_follow_up"]').fill('2027-01-15');
   await activityForm.getByRole('button', { name: 'Enregistrer le suivi' }).click();
@@ -181,6 +199,10 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
   await expect(page.getByRole('heading', { name: 'Stock et mouvements' })).toBeVisible();
 
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(page.locator('.lc-stock-page-header > .button'));
+  }
+
   let productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(productRow).toBeVisible();
   await expect(productRow.locator('td[data-label="Produit"]')).toBeVisible();
@@ -190,6 +212,9 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await productRow.locator('details > summary').click();
 
   const operationForm = productRow.locator('form.lc-stock-operation-form');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(operationForm.getByRole('button', { name: 'Enregistrer' }));
+  }
   await operationForm.locator('select[name="stock_mode"]').selectOption('stock_in');
   await operationForm.locator('input[name="quantity"]').fill('2');
   await operationForm.locator('textarea[name="reason"]').fill('Réception de deux unités pendant la recette E2E.');
@@ -211,6 +236,13 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
 test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({ page }, testInfo) => {
   await page.goto('/wp-admin/admin.php?page=localcommerce-sales');
   await expect(page.getByRole('heading', { name: 'Ventes et chiffre d’affaires' })).toBeVisible();
+
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(page.locator('.lc-sales-admin .lc-page-header__actions > .button'));
+    await expectMinimumTouchHeight(page.locator('.lc-sales-admin .lc-loss-filter button[type="submit"]'));
+    await expectMinimumTouchHeight(page.locator('.lc-sales-admin .lc-loss-filter select'));
+    await expectMinimumTouchHeight(page.locator('.lc-sale-form-card .submit .button'), 48);
+  }
 
   await page.locator('#lc-sale-product').selectOption({ label: PRODUCT_TITLE });
   await page.locator('#lc-sale-quantity').fill('2');
