@@ -123,15 +123,18 @@ final class LocalCommerce_Purchase_Orders {
 				continue;
 			}
 
-			$product_id = isset( $raw_item['product_id'] ) ? absint( $raw_item['product_id'] ) : 0;
+			$product_raw  = isset( $raw_item['product_id'] ) ? trim( (string) $raw_item['product_id'] ) : '';
 			$quantity_raw = isset( $raw_item['quantity'] ) ? trim( (string) $raw_item['quantity'] ) : '';
 			$cost_raw     = isset( $raw_item['unit_cost'] ) ? str_replace( ',', '.', trim( (string) $raw_item['unit_cost'] ) ) : '';
 
-			if ( 0 === $product_id && '' === $quantity_raw && '' === $cost_raw ) {
+			if ( '' === $product_raw && '' === $quantity_raw && '' === $cost_raw ) {
 				continue;
 			}
 
-			if ( ! $product_id || ! preg_match( '/^[1-9][0-9]{0,6}$/D', $quantity_raw ) ) {
+			if ( ! preg_match( '/^[1-9][0-9]{0,9}$/D', $product_raw ) || ! preg_match( '/^[1-9][0-9]{0,6}$/D', $quantity_raw ) ) {
+				return new WP_Error( 'po_invalid_line', __( 'Chaque ligne doit contenir un produit et une quantité entière supérieure à zéro.', 'localcommerce-manager' ) );
+			}
+			$product_id = (int) $product_raw;
 				return new WP_Error( 'po_invalid_line', __( 'Chaque ligne doit contenir un produit et une quantité entière supérieure à zéro.', 'localcommerce-manager' ) );
 			}
 
