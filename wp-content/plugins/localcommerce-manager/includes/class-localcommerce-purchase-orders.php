@@ -135,6 +135,9 @@ final class LocalCommerce_Purchase_Orders {
 				return new WP_Error( 'po_invalid_line', __( 'Chaque ligne doit contenir un produit et une quantité entière supérieure à zéro.', 'localcommerce-manager' ) );
 			}
 			$product_id = (int) $product_raw;
+			if ( 1000000 < (int) $quantity_raw || 50 <= count( $items ) ) {
+				return new WP_Error( 'po_invalid_line', __( 'Une commande est limitée à 50 produits et à 1 000 000 unités par ligne.', 'localcommerce-manager' ) );
+			}
 
 			if ( isset( $seen[ $product_id ] ) ) {
 				return new WP_Error( 'po_duplicate_product', __( 'Un produit ne peut apparaître qu’une seule fois dans une même commande.', 'localcommerce-manager' ) );
@@ -253,12 +256,21 @@ final class LocalCommerce_Purchase_Orders {
 		if ( ! current_user_can( 'manage_localcommerce' ) || ! $order || 'lc_purchase_order' !== $order->post_type ) {
 			return new WP_Error( 'po_forbidden', __( 'Commande fournisseur introuvable ou accès refusé.', 'localcommerce-manager' ) );
 		}
-		if ( 'draft' !== get_post_meta( $order_id, '_lc_po_status', true ) ) {
-			return new WP_Error( 'po_invalid_status', __( 'Seul un brouillon peut être marqué comme envoyé.', 'localcommerce-manager' ) );
+
+		$lock = $this->acquire_order_lock( $order_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'po_receipt_busy', __( 'Une opération est déjà en cours pour cette commande. Réessayez.', 'localcommerce-manager' ) );
 		}
-		update_post_meta( $order_id, '_lc_po_status', 'sent' );
-		update_post_meta( $order_id, '_lc_po_sent_at', current_time( 'mysql' ) );
-		return true;
+		try {
+			if ( 'draft' !== get_post_meta( $order_id, '_lc_po_status', true ) ) {
+				return new WP_Error( 'po_invalid_status', __( 'Seul un brouillon peut être marqué comme envoyé.', 'localcommerce-manager' ) );
+			}
+			update_post_meta( $order_id, '_lc_po_status', 'sent' );
+			update_post_meta( $order_id, '_lc_po_sent_at', current_time( 'mysql' ) );
+			return true;
+		} finally {
+			$this->release_order_lock( $lock );
+		}
 	}
 
 	/**
@@ -464,13 +476,22 @@ final class LocalCommerce_Purchase_Orders {
 		if ( ! current_user_can( 'manage_localcommerce' ) || ! $order || 'lc_purchase_order' !== $order->post_type ) {
 			return new WP_Error( 'po_forbidden', __( 'Commande fournisseur introuvable ou accès refusé.', 'localcommerce-manager' ) );
 		}
-		$status = get_post_meta( $order_id, '_lc_po_status', true );
-		if ( ! in_array( $status, array( 'draft', 'sent' ), true ) ) {
-			return new WP_Error( 'po_cannot_cancel', __( 'Une commande déjà réceptionnée ne peut pas être annulée ici.', 'localcommerce-manager' ) );
+
+		$lock = $this->acquire_order_lock( $order_id );
+		if ( false === $lock ) {
+			return new WP_Error( 'po_receipt_busy', __( 'Une opération est déjà en cours pour cette commande. Réessayez.', 'localcommerce-manager' ) );
 		}
-		update_post_meta( $order_id, '_lc_po_status', 'cancelled' );
-		update_post_meta( $order_id, '_lc_po_cancelled_at', current_time( 'mysql' ) );
-		return true;
+		try {
+			$status = get_post_meta( $order_id, '_lc_po_status', true );
+			if ( ! in_array( $status, array( 'draft', 'sent' ), true ) ) {
+				return new WP_Error( 'po_cannot_cancel', __( 'Une commande déjà réceptionnée ne peut pas être annulée ici.', 'localcommerce-manager' ) );
+			}
+			update_post_meta( $order_id, '_lc_po_status', 'cancelled' );
+			update_post_meta( $order_id, '_lc_po_cancelled_at', current_time( 'mysql' ) );
+			return true;
+		} finally {
+			$this->release_order_lock( $lock );
+		}
 	}
 
 	/**
