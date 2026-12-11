@@ -30,6 +30,27 @@ function localcommerce_theme_setup() {
 add_action( 'after_setup_theme', 'localcommerce_theme_setup' );
 
 /**
+ * Charge la feuille de style publique du thème bloc.
+ *
+ * Le fichier style.css contient les styles du catalogue et des blocs LocalCommerce.
+ * Le versionnement par date de modification évite de conserver un ancien CSS en cache.
+ *
+ * @return void
+ */
+function localcommerce_theme_enqueue_styles() {
+	$style_path = get_stylesheet_directory() . '/style.css';
+	$version    = file_exists( $style_path ) ? (string) filemtime( $style_path ) : wp_get_theme()->get( 'Version' );
+
+	wp_enqueue_style(
+		'localcommerce-theme-style',
+		get_stylesheet_uri(),
+		array(),
+		$version
+	);
+}
+add_action( 'wp_enqueue_scripts', 'localcommerce_theme_enqueue_styles' );
+
+/**
  * Déclare la catégorie des compositions LocalCommerce.
  *
  * @return void
