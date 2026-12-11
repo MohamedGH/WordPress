@@ -1485,3 +1485,13 @@
 		content: none;
 	}
 }
+
+
+/* Keep dashboard shortcuts compact when stacked on narrow phones. */
+@media (max-width: 480px) {
+	.lc-dashboard-header__actions .button {
+		flex: 0 0 auto;
+		min-height: 44px;
+		padding: 8px 13px;
+	}
+}
