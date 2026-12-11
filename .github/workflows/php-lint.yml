@@ -1148,7 +1148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          inventory_script="$(cat tests/e2e/inventory-smoke.php)"
+          inventory_script="$(tail -n +2 tests/e2e/inventory-smoke.php)"
           npx wp-env run cli wp eval "$inventory_script"
 
       - name: Préparer les données de recette navigateur
