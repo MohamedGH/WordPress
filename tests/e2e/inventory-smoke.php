@@ -158,13 +158,13 @@ foreach ( $comparison_products as $candidate ) {
 		break;
 	}
 }
-if ( ! is_array( $comparison_product ) || 2 !== count( $comparison_product['sessions'] ) ) {
+if ( ! is_array( $comparison_product ) || 3 !== count( $comparison_product['sessions'] ) ) {
 	fwrite( STDERR, "Le comparateur ne regroupe pas les deux sessions du même produit." . PHP_EOL );
 	exit( 1 );
 }
 $first_comparison = $comparison_product['sessions'][0];
 $second_comparison = $comparison_product['sessions'][1];
-if ( (int) $first_comparison['inventory_id'] !== (int) $inventory_id || 6 !== (int) $first_comparison['system_quantity'] || 0 !== (int) $first_comparison['counted_quantity'] || -6 !== (int) $first_comparison['delta'] || (int) $second_comparison['inventory_id'] !== (int) $comparison_inventory_id || 4 !== (int) $second_comparison['system_quantity'] || 6 !== (int) $second_comparison['counted_quantity'] || 2 !== (int) $second_comparison['delta'] ) {
+if ( (int) $first_comparison['inventory_id'] !== (int) $inventory_id || 6 !== (int) $first_comparison['system_quantity'] || 0 !== (int) $first_comparison['counted_quantity'] || -6 !== (int) $first_comparison['delta'] || (int) $second_comparison['inventory_id'] !== (int) $comparison_inventory_id || 4 !== (int) $second_comparison['system_quantity'] || 6 !== (int) $second_comparison['counted_quantity'] || 2 !== (int) $second_comparison['delta'] || (int) $comparison_product['sessions'][2]['inventory_id'] !== (int) $cancel_inventory_id || null !== $comparison_product['sessions'][2]['counted_quantity'] || null !== $comparison_product['sessions'][2]['delta'] ) {
 	fwrite( STDERR, "Les séries du comparateur ne conservent pas les stocks théoriques, comptés ou écarts signés." . PHP_EOL );
 	exit( 1 );
 }

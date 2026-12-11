@@ -2211,3 +2211,5 @@
 	.lc-inventory-comparison__picker-actions { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-inventory-comparison *, .lc-inventory-comparison *::before, .lc-inventory-comparison *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+.lc-inventory-comparison__empty[hidden] { display: none; }

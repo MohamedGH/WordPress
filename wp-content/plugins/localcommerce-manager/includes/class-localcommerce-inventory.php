@@ -876,7 +876,7 @@ final class LocalCommerce_Inventory {
 			'post_status'            => 'private',
 			'posts_per_page'         => -1,
 			'fields'                 => 'ids',
-			'orderby'                => 'date',
+			'orderby'                => array( 'date' => 'ASC', 'ID' => 'ASC' ),
 			'order'                  => 'ASC',
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => false,
