@@ -4,13 +4,14 @@ Cette suite Playwright s'exécute dans le workflow WordPress checks, sur une ins
 
 ## Couverture
 
-Les parcours sont joués sur Chromium avec quatre tailles d'écran : bureau (1440 px), tablette (820 px), mobile courant (390 px) et petit mobile (320 px). Chaque parcours vérifie aussi l'absence de débordement horizontal de la page et du conteneur LocalCommerce ; les vues mobiles contrôlent le rendu en cartes des tableaux.
+Les parcours sont joués sur Chromium avec quatre tailles d'écran : bureau (1440 px), tablette (820 px), mobile courant (390 px) et petit mobile (320 px). Les six parcours représentent 24 exécutions par commit. Chaque parcours vérifie aussi l'absence de débordement horizontal de la page et du conteneur LocalCommerce ; les vues mobiles contrôlent le rendu en cartes des tableaux.
 
 - Tableau de bord : navigation, hiérarchie et accès rapides.
 - Catalogue : accès à la liste puis ouverture d'une fiche produit.
 - Demandes : envoi du formulaire public, changement de statut, note interne et date de relance.
 - Stock : réception de quantités et vérification du nouveau solde.
 - Ventes : calcul du total en direct, enregistrement et vérification de l'historique.
+- Approvisionnement : création d'une commande fournisseur, passage au statut envoyée, réception partielle, réception finale et contrôle du stock.
 
 Les parcours mobiles contrôlent également la taille des principales cibles tactiles (actions de cartes, suivi client, stock, filtres et validation des ventes). Les captures d'écran sont conservées dans l'artefact GitHub Actions localcommerce-browser-evidence. Les traces Playwright sont conservées en cas d'échec. Les données utilisées sont créées dans la base WordPress temporaire de la CI et ne touchent pas un site marchand réel.
 
