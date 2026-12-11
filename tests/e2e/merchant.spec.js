@@ -418,6 +418,31 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   const csvDates = csv.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/g) || [];
   expect(csvDates.length).toBeGreaterThanOrEqual(3);
 
+
+  const globalExportForm = page.locator('.lc-inventory-export-all form');
+  await expect(globalExportForm).toBeVisible();
+  await globalExportForm.locator('input[name="date_from"]').fill('2000-01-01');
+  await globalExportForm.locator('input[name="date_to"]').fill('2099-12-31');
+  await globalExportForm.locator('select[name="status"]').selectOption('completed');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(globalExportForm.getByRole('button', { name: 'Exporter l’historique CSV' }));
+  }
+  const inventoryReference = `LC-INV-${inventoryCard.getAttribute('id').replace('lc-inventory-', '').padStart(6, '0')}`;
+  const [globalDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    globalExportForm.getByRole('button', { name: 'Exporter l’historique CSV' }).click()
+  ]);
+  expect(globalDownload.suggestedFilename()).toMatch(/^localcommerce-inventaires-globaux-\d{4}-\d{2}-\d{2}-\d{6}\.csv$/);
+  const globalDownloadPath = await globalDownload.path();
+  expect(globalDownloadPath).toBeTruthy();
+  const globalCsv = await fs.readFile(globalDownloadPath, 'utf8');
+  expect(globalCsv.startsWith('\uFEFF')).toBeTruthy();
+  expect(globalCsv).toContain('Identifiant produit');
+  expect(globalCsv).toContain(inventoryReference);
+  expect(globalCsv).toContain(PRODUCT_TITLE);
+  expect(globalCsv).toContain('Quantité comptée');
+  expect(globalCsv).toContain('État de la ligne');
+
   await captureScreen(page, testInfo, 'inventory.png');
 });
 

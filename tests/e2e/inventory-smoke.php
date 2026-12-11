@@ -7,7 +7,7 @@ wp_set_current_user( 1 );
 
 $inventory_manager = LocalCommerce_Inventory::instance();
 $stock_manager     = LocalCommerce_Stock::instance();
-if ( ! post_type_exists( 'lc_inventory' ) || ! has_action( 'admin_post_lc_create_inventory', array( $inventory_manager, 'handle_create' ) ) || ! has_action( 'admin_post_lc_finalize_inventory', array( $inventory_manager, 'handle_finalize' ) ) ) {
+if ( ! post_type_exists( 'lc_inventory' ) || ! has_action( 'admin_post_lc_create_inventory', array( $inventory_manager, 'handle_create' ) ) || ! has_action( 'admin_post_lc_finalize_inventory', array( $inventory_manager, 'handle_finalize' ) ) || ! has_action( 'admin_post_lc_export_inventories_csv', array( $inventory_manager, 'export_inventories_csv' ) ) ) {
 	fwrite( STDERR, "Le module d'inventaires physiques ou ses actions ne sont pas enregistrés." . PHP_EOL );
 	exit( 1 );
 }
@@ -103,7 +103,7 @@ if ( is_wp_error( $export_rows ) || 1 !== count( $export_rows ) ) {
 	exit( 1 );
 }
 $export_row = $export_rows[0];
-if ( 'LC-INV-' . sprintf( '%06d', $inventory_id ) !== $export_row[0] || 'Clôturé' !== $export_row[1] || 'LocalCommerce Inventory Smoke Product' !== $export_row[3] || '6' !== (string) $export_row[4] || '0' !== (string) $export_row[5] || '-6' !== (string) $export_row[6] || '' === $export_row[7] || '' === $export_row[9] || '' === $export_row[11] || 'Rapproché' !== $export_row[12] ) {
+if ( 'LC-INV-' . sprintf( '%06d', $inventory_id ) !== $export_row[0] || 'Clôturé' !== $export_row[1] || 'LocalCommerce Inventory Smoke Product' !== $export_row[3] || '6' !== (string) $export_row[4] || '0' !== (string) $export_row[5] || '-6' !== (string) $export_row[6] || '' === $export_row[7] || '' === $export_row[9] || '' === $export_row[11] || 'Rapproché' !== $export_row[12] || (int) $inventory_product_id !== (int) $export_row[13] ) {
 	fwrite( STDERR, "L'export CSV ne conserve pas les stocks, l'écart signé ou les dates de rapprochement." . PHP_EOL );
 	exit( 1 );
 }
@@ -125,6 +125,32 @@ if ( is_wp_error( $cancel_inventory_id ) ) {
 $cancel_result = $inventory_manager->cancel_inventory( $cancel_inventory_id );
 if ( is_wp_error( $cancel_result ) || true !== $cancel_result || 'cancelled' !== get_post_meta( $cancel_inventory_id, '_lc_inventory_status', true ) ) {
 	fwrite( STDERR, "L'annulation d'un inventaire sans ajustement a échoué." . PHP_EOL );
+	exit( 1 );
+}
+
+
+$export_ids_method = new ReflectionMethod( 'LocalCommerce_Inventory', 'get_inventory_ids_for_export' );
+$export_ids_method->setAccessible( true );
+$inventory_created_date = substr( get_post( $inventory_id )->post_date, 0, 10 );
+$all_export_ids = $export_ids_method->invoke( $inventory_manager, '', '', 'all' );
+$completed_export_ids = $export_ids_method->invoke( $inventory_manager, $inventory_created_date, $inventory_created_date, 'completed' );
+$cancelled_export_ids = $export_ids_method->invoke( $inventory_manager, $inventory_created_date, $inventory_created_date, 'cancelled' );
+$future_export_date = current_datetime()->modify( '+1 day' )->format( 'Y-m-d' );
+$future_export_ids = $export_ids_method->invoke( $inventory_manager, $future_export_date, $future_export_date, 'all' );
+if ( is_wp_error( $all_export_ids ) || ! in_array( (int) $inventory_id, $all_export_ids, true ) || ! in_array( (int) $cancel_inventory_id, $all_export_ids, true ) || 2 !== count( $all_export_ids ) ) {
+	fwrite( STDERR, "L'export global ne regroupe pas tout l'historique des inventaires." . PHP_EOL );
+	exit( 1 );
+}
+if ( is_wp_error( $completed_export_ids ) || array( (int) $inventory_id ) !== $completed_export_ids || is_wp_error( $cancelled_export_ids ) || array( (int) $cancel_inventory_id ) !== $cancelled_export_ids ) {
+	fwrite( STDERR, "Les filtres de statut ou les bornes de période de l'export global sont incorrects." . PHP_EOL );
+	exit( 1 );
+}
+if ( is_wp_error( $future_export_ids ) || ! empty( $future_export_ids ) ) {
+	fwrite( STDERR, "Le filtre de date de l'export global inclut des inventaires hors période." . PHP_EOL );
+	exit( 1 );
+}
+if ( ! is_wp_error( $export_ids_method->invoke( $inventory_manager, $future_export_date, $inventory_created_date, 'all' ) ) ) {
+	fwrite( STDERR, "L'export global accepte une période dont la date de début dépasse la date de fin." . PHP_EOL );
 	exit( 1 );
 }
 

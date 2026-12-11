@@ -47,6 +47,7 @@ final class LocalCommerce_Inventory {
 		add_action( 'admin_post_lc_finalize_inventory', array( $this, 'handle_finalize' ) );
 		add_action( 'admin_post_lc_cancel_inventory', array( $this, 'handle_cancel' ) );
 		add_action( 'admin_post_lc_export_inventory_csv', array( $this, 'export_inventory_csv' ) );
+		add_action( 'admin_post_lc_export_inventories_csv', array( $this, 'export_inventories_csv' ) );
 	}
 
 	/**
@@ -723,6 +724,7 @@ final class LocalCommerce_Inventory {
 				$line_status,
 			);
 
+			$row[]   = $product_id;
 			$rows[] = array_map( array( $this, 'sanitize_csv_cell' ), $row );
 		}
 
@@ -779,6 +781,7 @@ final class LocalCommerce_Inventory {
 				'Rapproché par',
 				'Date de clôture',
 				'État de la ligne',
+				'Identifiant produit',
 			),
 			';',
 			'"',
@@ -787,6 +790,192 @@ final class LocalCommerce_Inventory {
 
 		foreach ( $rows as $row ) {
 			fputcsv( $output, $row, ';', '"', '' );
+		}
+
+		fclose( $output );
+		exit;
+	}
+
+
+	/**
+	 * Valide un filtre de date transmis à l'export global.
+	 *
+	 * @param string $key Nom du paramètre GET.
+	 * @return string|WP_Error
+	 */
+	private function get_inventory_export_date_filter( $key ) {
+		if ( ! isset( $_GET[ $key ] ) || ! is_scalar( $_GET[ $key ] ) ) {
+			return '';
+		}
+
+		$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+		if ( '' === $value ) {
+			return '';
+		}
+
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $value ) ) {
+			return new WP_Error( 'inventory_export_invalid_date', __( 'Le format des dates doit être AAAA-MM-JJ.', 'localcommerce-manager' ) );
+		}
+
+		$date_parts = array_map( 'absint', explode( '-', $value ) );
+		if ( ! wp_checkdate( $date_parts[1], $date_parts[2], $date_parts[0], $value ) ) {
+			return new WP_Error( 'inventory_export_invalid_date', __( 'Une date sélectionnée est invalide.', 'localcommerce-manager' ) );
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Retourne tous les identifiants d'inventaire correspondant aux filtres.
+	 *
+	 * La requête est indépendante des 30 sessions affichées dans l'administration.
+	 *
+	 * @param string $date_from Date de début inclusive (AAAA-MM-JJ).
+	 * @param string $date_to Date de fin inclusive (AAAA-MM-JJ).
+	 * @param string $status Statut ou "all".
+	 * @return int[]|WP_Error
+	 */
+	private function get_inventory_ids_for_export( $date_from = '', $date_to = '', $status = 'all' ) {
+		$allowed_statuses = array( 'all', 'open', 'completed', 'cancelled' );
+		if ( ! in_array( $status, $allowed_statuses, true ) ) {
+			return new WP_Error( 'inventory_export_invalid_status', __( 'Le statut sélectionné est invalide.', 'localcommerce-manager' ) );
+		}
+		if ( '' !== $date_from && '' !== $date_to && $date_from > $date_to ) {
+			return new WP_Error( 'inventory_export_invalid_period', __( 'La date de début doit précéder ou être égale à la date de fin.', 'localcommerce-manager' ) );
+		}
+
+		$args = array(
+			'post_type'              => 'lc_inventory',
+			'post_status'            => 'private',
+			'posts_per_page'         => -1,
+			'fields'                 => 'ids',
+			'orderby'                => 'date',
+			'order'                  => 'ASC',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+
+		if ( '' !== $date_from || '' !== $date_to ) {
+			$date_query = array( 'inclusive' => true );
+			if ( '' !== $date_from ) {
+				$date_query['after'] = $date_from;
+			}
+			if ( '' !== $date_to ) {
+				$date_query['before'] = $date_to;
+			}
+			$args['date_query'] = array( $date_query );
+		}
+
+		if ( 'all' !== $status ) {
+			$args['meta_query'] = array(
+				array(
+					'key'     => '_lc_inventory_status',
+					'value'   => $status,
+					'compare' => '=',
+				),
+			);
+		}
+
+		$inventory_ids = get_posts( $args );
+		return array_map( 'absint', $inventory_ids );
+	}
+
+	/**
+	 * Exporte l'ensemble des inventaires en un seul CSV chronologique.
+	 *
+	 * @return void
+	 */
+	public function export_inventories_csv() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas exporter les inventaires.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'lc_export_inventories_csv' );
+
+		$date_from = $this->get_inventory_export_date_filter( 'date_from' );
+		$date_to   = $this->get_inventory_export_date_filter( 'date_to' );
+		if ( is_wp_error( $date_from ) || is_wp_error( $date_to ) ) {
+			$error = is_wp_error( $date_from ) ? $date_from : $date_to;
+			wp_die( esc_html( $error->get_error_message() ), '', array( 'response' => 400 ) );
+		}
+
+		$status = isset( $_GET['status'] ) && is_scalar( $_GET['status'] )
+			? sanitize_key( wp_unslash( $_GET['status'] ) )
+			: 'all';
+		if ( ! in_array( $status, array( 'all', 'open', 'completed', 'cancelled' ), true ) ) {
+			wp_die( esc_html__( 'Le statut sélectionné est invalide.', 'localcommerce-manager' ), '', array( 'response' => 400 ) );
+		}
+
+		$inventory_ids = $this->get_inventory_ids_for_export( $date_from, $date_to, $status );
+		if ( is_wp_error( $inventory_ids ) ) {
+			wp_die( esc_html( $inventory_ids->get_error_message() ), '', array( 'response' => 400 ) );
+		}
+		if ( headers_sent() ) {
+			wp_die( esc_html__( 'Le téléchargement CSV ne peut pas commencer car des données ont déjà été envoyées.', 'localcommerce-manager' ) );
+		}
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="localcommerce-inventaires-globaux-' . current_datetime()->format( 'Y-m-d-His' ) . '.csv"' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		$output = fopen( 'php://output', 'w' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Impossible de générer le fichier CSV.', 'localcommerce-manager' ) );
+		}
+
+		fwrite( $output, "\xEF\xBB\xBF" );
+		fputcsv(
+			$output,
+			array(
+				'Référence inventaire',
+				'Statut inventaire',
+				'Début de l’inventaire',
+				'Produit',
+				'Stock initial',
+				'Quantité comptée',
+				'Écart',
+				'Date du comptage',
+				'Compté par',
+				'Date de rapprochement',
+				'Rapproché par',
+				'Date de clôture',
+				'État de la ligne',
+				'Identifiant produit',
+			),
+			';',
+			'"',
+			''
+		);
+
+		foreach ( $inventory_ids as $inventory_id ) {
+			$rows = $this->get_inventory_export_rows( $inventory_id );
+			if ( is_wp_error( $rows ) ) {
+				$inventory  = get_post( $inventory_id );
+				$created_at = $inventory ? (string) $inventory->post_date : '';
+				$error_row  = array(
+					sprintf( 'LC-INV-%06d', $inventory_id ),
+					__( 'Données illisibles', 'localcommerce-manager' ),
+					$created_at,
+					'',
+					'',
+					'',
+					'',
+					'',
+					'',
+					'',
+					'',
+					'',
+					__( 'Lignes illisibles', 'localcommerce-manager' ),
+					'',
+				);
+				fputcsv( $output, array_map( array( $this, 'sanitize_csv_cell' ), $error_row ), ';', '"', '' );
+				continue;
+			}
+
+			foreach ( $rows as $row ) {
+				fputcsv( $output, $row, ';', '"', '' );
+			}
 		}
 
 		fclose( $output );
@@ -884,6 +1073,36 @@ final class LocalCommerce_Inventory {
 			</header>
 
 			<?php $this->render_notice(); ?>
+
+
+			<section class="lc-form-card lc-inventory-export-all" aria-labelledby="lc-inventory-export-all-title">
+				<h2 id="lc-inventory-export-all-title"><?php esc_html_e( 'Exporter l’historique consolidé', 'localcommerce-manager' ); ?></h2>
+				<p><?php esc_html_e( 'Regroupez les lignes de plusieurs inventaires dans un seul CSV chronologique. Les mêmes produits conservent leur identifiant pour faciliter les comparaisons entre périodes.', 'localcommerce-manager' ); ?></p>
+				<form method="get" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="lc_export_inventories_csv">
+					<?php wp_nonce_field( 'lc_export_inventories_csv' ); ?>
+					<div class="lc-inventory-export-filters">
+						<p>
+							<label for="lc-inventory-export-from"><?php esc_html_e( 'Du', 'localcommerce-manager' ); ?></label>
+							<input id="lc-inventory-export-from" type="date" name="date_from" value="">
+						</p>
+						<p>
+							<label for="lc-inventory-export-to"><?php esc_html_e( 'Au', 'localcommerce-manager' ); ?></label>
+							<input id="lc-inventory-export-to" type="date" name="date_to" value="">
+						</p>
+						<p>
+							<label for="lc-inventory-export-status"><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></label>
+							<select id="lc-inventory-export-status" name="status">
+								<option value="all"><?php esc_html_e( 'Tous les inventaires', 'localcommerce-manager' ); ?></option>
+								<option value="open"><?php esc_html_e( 'En cours', 'localcommerce-manager' ); ?></option>
+								<option value="completed"><?php esc_html_e( 'Clôturés', 'localcommerce-manager' ); ?></option>
+								<option value="cancelled"><?php esc_html_e( 'Annulés', 'localcommerce-manager' ); ?></option>
+							</select>
+						</p>
+					</div>
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Exporter l’historique CSV', 'localcommerce-manager' ); ?></button>
+				</form>
+			</section>
 
 			<section class="lc-inventory-list" aria-labelledby="lc-inventory-list-title">
 				<div class="lc-dashboard-section__heading">
