@@ -327,10 +327,14 @@ final class LocalCommerce_Purchase_Orders {
 	 * @param mixed $quantity_raw Quantité effectivement reçue.
 	 * @return array|WP_Error
 	 */
-	public function receive_order_item( $order_id, $product_id, $quantity_raw ) {
+	public function receive_order_item( $order_id, $product_id, $quantity_raw, $request_id = '' ) {
 		$order_id  = absint( $order_id );
 		$product_id = absint( $product_id );
 		$quantity_text = trim( (string) $quantity_raw );
+		$request_id = sanitize_key( (string) $request_id );
+		if ( '' === $request_id ) {
+			$request_id = wp_generate_uuid4();
+		}
 
 		if ( ! current_user_can( 'manage_localcommerce' ) || ! preg_match( '/^[1-9][0-9]{0,6}$/D', $quantity_text ) ) {
 			return new WP_Error( 'po_invalid_receipt', __( 'Indiquez une quantité reçue entière supérieure à zéro.', 'localcommerce-manager' ) );
@@ -355,6 +359,14 @@ final class LocalCommerce_Purchase_Orders {
 			$items = get_post_meta( $order_id, '_lc_po_items', true );
 			if ( ! is_array( $items ) ) {
 				return new WP_Error( 'po_invalid_items', __( 'Les lignes de cette commande sont illisibles.', 'localcommerce-manager' ) );
+			}
+
+			$receipts = get_post_meta( $order_id, '_lc_po_receipts', true );
+			$receipts = is_array( $receipts ) ? $receipts : array();
+			foreach ( $receipts as $existing_receipt ) {
+				if ( isset( $existing_receipt['request_id'] ) && hash_equals( (string) $existing_receipt['request_id'], $request_id ) ) {
+					return new WP_Error( 'po_duplicate_receipt', __( 'Cette réception a déjà été enregistrée.', 'localcommerce-manager' ) );
+				}
 			}
 
 			$item_index = null;
@@ -406,9 +418,8 @@ final class LocalCommerce_Purchase_Orders {
 			$items[ $item_index ]['received_quantity'] = $received + $quantity;
 			update_post_meta( $order_id, '_lc_po_items', $items );
 
-			$receipts = get_post_meta( $order_id, '_lc_po_receipts', true );
-			$receipts = is_array( $receipts ) ? $receipts : array();
 			$receipts[] = array(
+				'request_id' => $request_id,
 				'product_id' => $product_id,
 				'product_name' => isset( $item['product_name'] ) ? sanitize_text_field( $item['product_name'] ) : get_the_title( $product ),
 				'quantity'   => $quantity,
@@ -519,8 +530,9 @@ final class LocalCommerce_Purchase_Orders {
 		$order_id   = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
 		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
 		$quantity   = isset( $_POST['receive_quantity'] ) ? wp_unslash( $_POST['receive_quantity'] ) : '';
+		$request_id = isset( $_POST['receipt_request_id'] ) ? sanitize_text_field( wp_unslash( $_POST['receipt_request_id'] ) ) : '';
 		check_admin_referer( 'lc_receive_purchase_order_' . $order_id . '_' . $product_id );
-		$result = $this->receive_order_item( $order_id, $product_id, $quantity );
+		$result = $this->receive_order_item( $order_id, $product_id, $quantity, $request_id );
 		$this->redirect_admin( is_wp_error( $result ) ? 'error' : 'received', $order_id, is_wp_error( $result ) ? $result->get_error_code() : '' );
 	}
 
@@ -607,6 +619,7 @@ final class LocalCommerce_Purchase_Orders {
 				'po_invalid_receipt' => __( 'La quantité reçue doit être un entier supérieur à zéro.', 'localcommerce-manager' ),
 				'po_receipt_exceeds_order' => __( 'La quantité dépasse le reste à recevoir.', 'localcommerce-manager' ),
 				'po_receipt_busy' => __( 'Une réception est déjà en cours pour cette commande.', 'localcommerce-manager' ),
+				'po_duplicate_receipt' => __( 'Cette réception a déjà été enregistrée ; le stock n’a pas été modifié une seconde fois.', 'localcommerce-manager' ),
 				'stock_not_tracked' => __( 'Le suivi du stock n’a pas pu être activé pour ce produit.', 'localcommerce-manager' ),
 				'stock_busy' => __( 'Une opération de stock est en cours. Réessayez.', 'localcommerce-manager' ),
 				'stock_overflow' => __( 'Le stock dépasserait la limite autorisée.', 'localcommerce-manager' ),
@@ -713,6 +726,7 @@ final class LocalCommerce_Purchase_Orders {
 													<input type="hidden" name="action" value="lc_receive_purchase_order_item">
 													<input type="hidden" name="order_id" value="<?php echo esc_attr( (string) $order_id ); ?>">
 													<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>">
+									<input type="hidden" name="receipt_request_id" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
 													<?php wp_nonce_field( 'lc_receive_purchase_order_' . $order_id . '_' . $product_id ); ?>
 													<label>
 														<span><?php esc_html_e( 'Quantité reçue', 'localcommerce-manager' ); ?></span>
