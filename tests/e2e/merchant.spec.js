@@ -12,13 +12,28 @@ async function signInAsAdmin(page) {
 }
 
 async function assertLocalCommerceFitsViewport(page) {
+  const pageMetrics = await page.evaluate(() => {
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const documentWidth = Math.max(
+      document.documentElement.scrollWidth,
+      document.body ? document.body.scrollWidth : 0
+    );
+
+    return { viewportWidth, documentWidth };
+  });
+
+  expect(
+    pageMetrics.documentWidth,
+    'La page génère un débordement horizontal et une barre de défilement latérale.'
+  ).toBeLessThanOrEqual(pageMetrics.viewportWidth + 2);
+
   const root = page.locator('.lc-admin').first();
   if (!(await root.count())) return;
 
   const metrics = await root.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return {
-      viewportWidth: window.innerWidth,
+      viewportWidth: document.documentElement.clientWidth || window.innerWidth,
       rightEdge: rect.right,
       horizontalOverflow: element.scrollWidth - element.clientWidth
     };
@@ -76,6 +91,7 @@ test('catalogue produits : ouvrir la liste puis une fiche', async ({ page }, tes
   const titleInput = page.frameLocator('iframe').getByRole('textbox', { name: 'Add title' });
   await expect(titleInput).toBeVisible({ timeout: 20000 });
   await expect(titleInput).toHaveText(PRODUCT_TITLE);
+  await assertLocalCommerceFitsViewport(page);
 
   await page.screenshot({
     path: testInfo.outputPath('product-editor.png'),
@@ -98,6 +114,7 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
   await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
 
   await expect(page.locator('.localcommerce-contact-form__notice--success')).toContainText('Votre demande a bien été transmise au commerce.');
+  await assertLocalCommerceFitsViewport(page);
   await page.screenshot({
     path: testInfo.outputPath('public-contact-form.png'),
     fullPage: true,
@@ -110,7 +127,7 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
   let requestRow = page.locator('.lc-inquiries-table tbody tr').filter({ hasText: requestName }).first();
   await expect(requestRow).toBeVisible();
   await expect(requestRow.locator('td[data-label="Contact"]')).toBeVisible();
-  if (testInfo.project.name === 'mobile-390') {
+  if (testInfo.project.name.startsWith('mobile-')) {
     await expect(page.locator('.lc-inquiries-table')).toHaveCSS('display', 'block');
   }
   const statusForm = requestRow.locator('form').first();
@@ -141,7 +158,7 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   let productRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(productRow).toBeVisible();
   await expect(productRow.locator('td[data-label="Produit"]')).toBeVisible();
-  if (testInfo.project.name === 'mobile-390') {
+  if (testInfo.project.name.startsWith('mobile-')) {
     await expect(page.locator('.lc-stock-products-table')).toHaveCSS('display', 'block');
   }
   await productRow.locator('details > summary').click();
@@ -159,7 +176,7 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText('7');
   const movementTable = page.locator('.lc-stock-movements-table');
   await expect(movementTable.locator('tbody tr').first().locator('td[data-label="Mouvement"]')).toBeVisible();
-  if (testInfo.project.name === 'mobile-390') {
+  if (testInfo.project.name.startsWith('mobile-')) {
     await expect(movementTable).toHaveCSS('display', 'block');
   }
   await captureScreen(page, testInfo, 'stock.png');
@@ -184,7 +201,7 @@ test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({
   const saleRow = page.locator('.lc-sales-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
   await expect(saleRow).toBeVisible();
   await expect(saleRow.locator('td[data-label="Total"]')).toContainText(/7[.,]00\s*€/);
-  if (testInfo.project.name === 'mobile-390') {
+  if (testInfo.project.name.startsWith('mobile-')) {
     await expect(page.locator('.lc-sales-table')).toHaveCSS('display', 'block');
   }
 
