@@ -4,7 +4,7 @@ Cette suite Playwright s'exécute dans le workflow WordPress checks, sur une ins
 
 ## Couverture
 
-Les parcours sont joués sur Chromium avec trois tailles d'écran : bureau (1440 px), tablette (820 px) et mobile (390 px).
+Les parcours sont joués sur Chromium avec quatre tailles d'écran : bureau (1440 px), tablette (820 px), mobile courant (390 px) et petit mobile (320 px). Chaque parcours vérifie aussi l'absence de débordement horizontal de la page et du conteneur LocalCommerce ; les vues mobiles contrôlent le rendu en cartes des tableaux.
 
 - Tableau de bord : navigation, hiérarchie et accès rapides.
 - Catalogue : accès à la liste puis ouverture d'une fiche produit.
