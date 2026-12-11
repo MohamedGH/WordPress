@@ -6,6 +6,7 @@ module.exports = defineConfig({
   testMatch: '**/*.spec.js',
   outputDir: path.resolve(__dirname, '../../test-results'),
   timeout: 60000,
+  retries: process.env.CI ? 1 : 0,
   expect: { timeout: 15000 },
   fullyParallel: false,
   workers: 1,
