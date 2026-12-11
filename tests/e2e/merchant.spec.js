@@ -77,6 +77,7 @@ test('tableau de bord commerçant et accès rapides', async ({ page }, testInfo)
   await expect(page.getByRole('heading', { name: 'Gérer mon activité' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Gérer le catalogue' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Gérer le stock' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Gérer les commandes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Suivre les ventes' })).toBeVisible();
 
   if (testInfo.project.name.startsWith('mobile-')) {
