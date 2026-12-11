@@ -1564,3 +1564,315 @@
 		padding: 6px 12px;
 	}
 }
+
+
+/* Supplier purchase orders: compact order cards and touch-friendly receipt forms. */
+.lc-purchase-orders .lc-po-list {
+	margin: 24px 0 30px;
+}
+
+.lc-po-orders {
+	display: grid;
+	gap: 16px;
+}
+
+.lc-po-order {
+	padding: 18px;
+	border: 1px solid #e0e9e2;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 3px 14px rgba(27, 49, 37, .035);
+}
+
+.lc-po-order__header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid #edf1ed;
+}
+
+.lc-po-order__reference {
+	margin: 0 0 4px;
+	color: #68756c;
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: .08em;
+}
+
+.lc-po-order__header h3 {
+	margin: 0 0 4px;
+	color: #202820;
+	font-size: 17px;
+}
+
+.lc-po-order__contact {
+	margin: 0;
+	color: #647169;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.lc-po-order__meta {
+	display: grid;
+	justify-items: end;
+	gap: 5px;
+	text-align: right;
+}
+
+.lc-po-order__meta > strong {
+	color: #245b4a;
+	font-size: 19px;
+	font-variant-numeric: tabular-nums;
+}
+
+.lc-po-order__meta small {
+	color: #647169;
+	font-size: 11px;
+}
+
+.lc-po-status {
+	display: inline-flex;
+	min-height: 26px;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: #f0f3f1;
+	color: #46564c;
+	font-size: 11px;
+	font-weight: 750;
+}
+
+.lc-po-status--sent { background: #eaf2ff; color: #234a80; }
+.lc-po-status--partially_received { background: #fff4dc; color: #81570c; }
+.lc-po-status--received { background: #e7f5eb; color: #23613a; }
+.lc-po-status--cancelled { background: #fbeceb; color: #9c2820; }
+
+.lc-po-order__lines {
+	display: grid;
+	gap: 10px;
+	padding: 12px 0;
+}
+
+.lc-po-line-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 11px 0;
+	border-bottom: 1px solid #f0f2f0;
+}
+
+.lc-po-line-summary:last-child {
+	border-bottom: 0;
+}
+
+.lc-po-line-summary__details {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+
+.lc-po-line-summary__details strong {
+	overflow-wrap: anywhere;
+}
+
+.lc-po-line-summary__details span,
+.lc-po-line-summary__details small {
+	color: #647169;
+	font-size: 12px;
+}
+
+.lc-po-receive-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 8px;
+}
+
+.lc-po-receive-form label {
+	display: grid;
+	gap: 4px;
+	color: #59665f;
+	font-size: 11px;
+	font-weight: 650;
+}
+
+.lc-po-receive-form input {
+	width: 90px;
+	min-height: 40px;
+}
+
+.lc-po-order__note {
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: #f7faf7;
+	color: #59665f;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.lc-po-receipts {
+	margin-top: 12px;
+	color: #245b4a;
+	font-size: 12px;
+}
+
+.lc-po-receipts ul {
+	margin: 8px 0 0;
+	padding-left: 20px;
+	color: #59665f;
+}
+
+.lc-po-order__actions,
+.lc-po-create-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.lc-po-create {
+	margin-top: 28px;
+}
+
+.lc-po-create h2 {
+	margin-top: 0;
+}
+
+.lc-po-supplier-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px 18px;
+}
+
+.lc-po-supplier-grid p {
+	display: grid;
+	gap: 6px;
+	margin: 0 0 14px;
+}
+
+.lc-po-supplier-grid label,
+.lc-po-create-line label {
+	display: grid;
+	gap: 6px;
+	font-weight: 650;
+}
+
+.lc-po-supplier-grid input,
+.lc-po-supplier-grid textarea,
+.lc-po-create-line input,
+.lc-po-create-line select {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+}
+
+.lc-po-supplier-grid__wide {
+	grid-column: 1 / -1;
+}
+
+.lc-po-lines {
+	display: grid;
+	gap: 10px;
+}
+
+.lc-po-create-line {
+	display: grid;
+	grid-template-columns: minmax(0, 1.5fr) minmax(100px, .55fr) minmax(150px, .8fr) auto;
+	align-items: end;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid #e2e8e4;
+	border-radius: 10px;
+	background: #f9fbf9;
+}
+
+.lc-po-create-line p {
+	min-width: 0;
+	margin: 0;
+}
+
+.lc-po-create-line .lc-po-remove-line {
+	margin-bottom: 14px;
+}
+
+@media (max-width: 782px) {
+	.lc-po-order__header,
+	.lc-po-line-summary {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.lc-po-order__meta {
+		justify-items: start;
+		text-align: left;
+	}
+
+	.lc-po-receive-form {
+		width: 100%;
+	}
+
+	.lc-po-receive-form label,
+	.lc-po-receive-form input,
+	.lc-po-receive-form button {
+		width: 100%;
+	}
+
+	.lc-po-supplier-grid,
+	.lc-po-create-line {
+		grid-template-columns: 1fr;
+	}
+
+	.lc-po-supplier-grid__wide {
+		grid-column: auto;
+	}
+
+	.lc-po-create-line .lc-po-remove-line {
+		margin: 0;
+	}
+}
+
+@media (max-width: 480px) {
+	.lc-po-order {
+		padding: 14px;
+	}
+
+	.lc-po-order__actions,
+	.lc-po-create-actions {
+		display: grid;
+		grid-template-columns: 1fr;
+	}
+
+	.lc-po-order__actions form,
+	.lc-po-order__actions button,
+	.lc-po-create-actions button {
+		width: 100%;
+	}
+
+	.lc-po-receive-form button,
+	.lc-po-order__actions button,
+	.lc-po-create-actions button {
+		min-height: 44px;
+	}
+
+	.lc-po-receive-form input,
+	.lc-po-supplier-grid input,
+	.lc-po-supplier-grid select,
+	.lc-po-create-line input,
+	.lc-po-create-line select {
+		min-height: 44px;
+		font-size: 16px;
+	}
+}
+
+/* Bring the CRM follow-up action to the same 44 px touch target as other mobile actions. */
+@media (max-width: 782px) {
+	.lc-inquiry-activity-form button[type="submit"] {
+		height: 44px !important;
+		min-height: 44px !important;
+		box-sizing: border-box;
+	}
+}
