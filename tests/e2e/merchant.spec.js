@@ -5,10 +5,14 @@ const CONTACT_PAGE_ID = process.env.LC_E2E_CONTACT_PAGE_ID;
 
 async function signInAsAdmin(page) {
   await page.goto('/wp-login.php');
-  await page.locator('#user_login').fill('admin');
-  await page.locator('#user_pass').fill('password');
-  await page.locator('#wp-submit').click();
-  await expect(page).toHaveURL(/\/wp-admin\//);
+  const username = page.getByLabel('Username or Email Address');
+  const password = page.getByLabel('Password', { exact: true });
+  await username.fill('admin');
+  await password.fill('password');
+  await expect(username).toHaveValue('admin');
+  await expect(password).toHaveValue('password');
+  await page.getByRole('button', { name: 'Log In' }).click();
+  await expect(page).toHaveURL(/\/wp-admin\//, { timeout: 20000 });
 }
 
 async function assertLocalCommerceFitsViewport(page) {
@@ -264,4 +268,77 @@ test('ventes : calculer le total, enregistrer puis vérifier la ligne', async ({
   }
 
   await captureScreen(page, testInfo, 'sales.png');
+});
+
+test('approvisionnement : créer une commande, réceptionner partiellement puis clôturer', async ({ page }, testInfo) => {
+  await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
+  const stockRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(stockRow).toBeVisible();
+  const stockBefore = Number((await stockRow.locator('td[data-label="Stock actuel"]').innerText()).trim());
+  expect(Number.isFinite(stockBefore)).toBeTruthy();
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-purchase-orders');
+  await expect(page.getByRole('heading', { name: 'Commandes fournisseurs' })).toBeVisible();
+
+  const supplierName = 'Fournisseur QA ' + testInfo.project.name;
+  const createForm = page.locator('.lc-po-create form');
+  await createForm.locator('input[name="supplier_name"]').fill(supplierName);
+  await createForm.locator('input[name="supplier_email"]').fill('achats-' + testInfo.project.name + '@example.test');
+  await createForm.locator('input[name="expected_delivery"]').fill('2027-01-20');
+
+  const firstLine = createForm.locator('.lc-po-create-line').first();
+  await firstLine.locator('select[name="product_id[]"]').selectOption({ label: PRODUCT_TITLE });
+  await firstLine.locator('input[name="quantity[]"]').fill('4');
+  await firstLine.locator('input[name="unit_cost[]"]').fill('2.35');
+
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(createForm.getByRole('button', { name: 'Créer la commande' }));
+    await expectMinimumTouchHeight(createForm.getByRole('button', { name: 'Ajouter un produit' }));
+  }
+  await createForm.getByRole('button', { name: 'Créer la commande' }).click();
+
+  await expect(page).toHaveURL(/po_notice=created/);
+  await expect(page.getByText('La commande fournisseur a été créée en brouillon.')).toBeVisible();
+
+  let orderCard = page.locator('.lc-po-order').filter({ hasText: supplierName }).first();
+  await expect(orderCard).toBeVisible();
+  await expect(orderCard.locator('.lc-po-status')).toHaveText('Brouillon');
+  await orderCard.getByRole('button', { name: 'Marquer comme envoyée' }).click();
+
+  await expect(page).toHaveURL(/po_notice=sent/);
+  orderCard = page.locator('.lc-po-order').filter({ hasText: supplierName }).first();
+  await expect(orderCard.locator('.lc-po-status')).toHaveText('Envoyée');
+
+  let receiptForm = orderCard.locator('.lc-po-receive-form');
+  await expect(receiptForm).toBeVisible();
+  await receiptForm.locator('input[name="receive_quantity"]').fill('2');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(receiptForm.getByRole('button', { name: 'Enregistrer la réception' }));
+  }
+  await receiptForm.getByRole('button', { name: 'Enregistrer la réception' }).click();
+
+  await expect(page).toHaveURL(/po_notice=received/);
+  orderCard = page.locator('.lc-po-order').filter({ hasText: supplierName }).first();
+  await expect(orderCard.locator('.lc-po-status')).toHaveText('Partiellement reçue');
+  await expect(orderCard).toContainText('2 reçues');
+
+  receiptForm = orderCard.locator('.lc-po-receive-form');
+  await receiptForm.locator('input[name="receive_quantity"]').fill('2');
+  await receiptForm.getByRole('button', { name: 'Enregistrer la réception' }).click();
+
+  await expect(page).toHaveURL(/po_notice=received/);
+  orderCard = page.locator('.lc-po-order').filter({ hasText: supplierName }).first();
+  await expect(orderCard.locator('.lc-po-status')).toHaveText('Entièrement reçue');
+  await expect(orderCard.locator('.lc-po-receive-form')).toHaveCount(0);
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
+  const updatedStockRow = page.locator('.lc-stock-products-table tbody tr').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(updatedStockRow.locator('td[data-label="Stock actuel"]')).toHaveText(String(stockBefore + 4));
+
+  await page.goto('/wp-admin/admin.php?page=localcommerce-purchase-orders');
+  orderCard = page.locator('.lc-po-order').filter({ hasText: supplierName }).first();
+  await orderCard.locator('details.lc-po-receipts > summary').click();
+  await expect(orderCard.getByText(/2 réception/)).toBeVisible();
+
+  await captureScreen(page, testInfo, 'purchase-orders.png');
 });
