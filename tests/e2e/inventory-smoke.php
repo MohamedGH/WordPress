@@ -117,6 +117,24 @@ if ( is_wp_error( $unsafe_export_rows ) || "'=HYPERLINK" !== substr( $unsafe_exp
 	exit( 1 );
 }
 
+
+$comparison_stock_in = $stock_manager->apply_stock_operation( $inventory_product_id, 'stock_in', '4', '2', 'Entrée pour comparaison historique' );
+if ( is_wp_error( $comparison_stock_in ) || 4 !== (int) get_post_meta( $inventory_product_id, '_lc_stock_quantity', true ) ) {
+	fwrite( STDERR, "Impossible de préparer le second relevé historique." . PHP_EOL );
+	exit( 1 );
+}
+$comparison_inventory_id = $inventory_manager->create_inventory( (int) $inventory_category['term_id'] );
+if ( is_wp_error( $comparison_inventory_id ) ) {
+	fwrite( STDERR, "Impossible de créer le second inventaire de comparaison." . PHP_EOL );
+	exit( 1 );
+}
+$comparison_count = $inventory_manager->save_counted_quantity( $comparison_inventory_id, $inventory_product_id, '6' );
+$comparison_finalized = is_wp_error( $comparison_count ) ? $comparison_count : $inventory_manager->finalize_inventory( $comparison_inventory_id );
+if ( is_wp_error( $comparison_finalized ) || 6 !== (int) get_post_meta( $inventory_product_id, '_lc_stock_quantity', true ) ) {
+	fwrite( STDERR, "Le second inventaire de comparaison ne s'est pas clôturé correctement." . PHP_EOL );
+	exit( 1 );
+}
+
 $cancel_inventory_id = $inventory_manager->create_inventory( (int) $inventory_category['term_id'] );
 if ( is_wp_error( $cancel_inventory_id ) ) {
 	fwrite( STDERR, "Impossible de créer le second inventaire de test." . PHP_EOL );
@@ -129,6 +147,28 @@ if ( is_wp_error( $cancel_result ) || true !== $cancel_result || 'cancelled' !==
 }
 
 
+
+$comparison_method = new ReflectionMethod( 'LocalCommerce_Inventory', 'get_inventory_comparison_data' );
+$comparison_method->setAccessible( true );
+$comparison_products = $comparison_method->invoke( $inventory_manager );
+$comparison_product = null;
+foreach ( $comparison_products as $candidate ) {
+	if ( (int) $candidate['product_id'] === (int) $inventory_product_id ) {
+		$comparison_product = $candidate;
+		break;
+	}
+}
+if ( ! is_array( $comparison_product ) || 2 !== count( $comparison_product['sessions'] ) ) {
+	fwrite( STDERR, "Le comparateur ne regroupe pas les deux sessions du même produit." . PHP_EOL );
+	exit( 1 );
+}
+$first_comparison = $comparison_product['sessions'][0];
+$second_comparison = $comparison_product['sessions'][1];
+if ( (int) $first_comparison['inventory_id'] !== (int) $inventory_id || 6 !== (int) $first_comparison['system_quantity'] || 0 !== (int) $first_comparison['counted_quantity'] || -6 !== (int) $first_comparison['delta'] || (int) $second_comparison['inventory_id'] !== (int) $comparison_inventory_id || 4 !== (int) $second_comparison['system_quantity'] || 6 !== (int) $second_comparison['counted_quantity'] || 2 !== (int) $second_comparison['delta'] ) {
+	fwrite( STDERR, "Les séries du comparateur ne conservent pas les stocks théoriques, comptés ou écarts signés." . PHP_EOL );
+	exit( 1 );
+}
+
 $export_ids_method = new ReflectionMethod( 'LocalCommerce_Inventory', 'get_inventory_ids_for_export' );
 $export_ids_method->setAccessible( true );
 $inventory_created_date = substr( get_post( $inventory_id )->post_date, 0, 10 );
@@ -137,11 +177,11 @@ $completed_export_ids = $export_ids_method->invoke( $inventory_manager, $invento
 $cancelled_export_ids = $export_ids_method->invoke( $inventory_manager, $inventory_created_date, $inventory_created_date, 'cancelled' );
 $future_export_date = current_datetime()->modify( '+1 day' )->format( 'Y-m-d' );
 $future_export_ids = $export_ids_method->invoke( $inventory_manager, $future_export_date, $future_export_date, 'all' );
-if ( is_wp_error( $all_export_ids ) || ! in_array( (int) $inventory_id, $all_export_ids, true ) || ! in_array( (int) $cancel_inventory_id, $all_export_ids, true ) || 2 !== count( $all_export_ids ) ) {
+if ( is_wp_error( $all_export_ids ) || ! in_array( (int) $inventory_id, $all_export_ids, true ) || ! in_array( (int) $cancel_inventory_id, $all_export_ids, true ) || 3 !== count( $all_export_ids ) ) {
 	fwrite( STDERR, "L'export global ne regroupe pas tout l'historique des inventaires." . PHP_EOL );
 	exit( 1 );
 }
-if ( is_wp_error( $completed_export_ids ) || array( (int) $inventory_id ) !== $completed_export_ids || is_wp_error( $cancelled_export_ids ) || array( (int) $cancel_inventory_id ) !== $cancelled_export_ids ) {
+if ( is_wp_error( $completed_export_ids ) || array( (int) $inventory_id, (int) $comparison_inventory_id ) !== $completed_export_ids || is_wp_error( $cancelled_export_ids ) || array( (int) $cancel_inventory_id ) !== $cancelled_export_ids ) {
 	fwrite( STDERR, "Les filtres de statut ou les bornes de période de l'export global sont incorrects." . PHP_EOL );
 	exit( 1 );
 }
@@ -156,6 +196,7 @@ if ( ! is_wp_error( $export_ids_method->invoke( $inventory_manager, $future_expo
 
 wp_delete_post( $inventory_id, true );
 wp_delete_post( $cancel_inventory_id, true );
+wp_delete_post( $comparison_inventory_id, true );
 wp_delete_post( $inventory_product_id, true );
 wp_delete_term( (int) $inventory_category['term_id'], 'lc_product_category' );
 echo "LocalCommerce inventory smoke test: OK" . PHP_EOL;

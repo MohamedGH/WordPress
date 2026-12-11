@@ -2140,3 +2140,74 @@
 		width: 100%;
 	}
 }
+
+
+/* Visual inventory history comparison. */
+.lc-inventory-comparison { margin: 24px 0; }
+.lc-inventory-comparison__heading { margin-bottom: 20px; }
+.lc-inventory-comparison__heading .lc-eyebrow { margin: 0 0 6px; color: #28644f; font-size: 11px; font-weight: 750; letter-spacing: .12em; }
+.lc-inventory-comparison__heading h2 { margin: 0 0 7px; color: #202820; font-size: 21px; }
+.lc-inventory-comparison__heading p:last-child { max-width: 72ch; margin: 0; color: #647169; }
+.lc-inventory-comparison__product-filter { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); align-items: center; gap: 14px; margin: 18px 0; }
+.lc-inventory-comparison__product-filter label, .lc-inventory-comparison__picker h3 { color: #28372d; font-weight: 700; }
+.lc-inventory-comparison__product-filter select { width: 100%; max-width: 560px; min-height: 42px; }
+.lc-inventory-comparison__picker { padding: 16px; border: 1px solid #e2e8e4; border-radius: 12px; background: #fbfcfb; }
+.lc-inventory-comparison__picker-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.lc-inventory-comparison__picker-heading h3 { margin: 0 0 4px; font-size: 15px; }
+.lc-inventory-comparison__picker-heading p { margin: 0; }
+.lc-inventory-comparison__picker-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-inventory-comparison__picker-actions .button { min-height: 36px; }
+.lc-inventory-comparison__session-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 240px; padding: 2px; overflow: auto; }
+.lc-inventory-comparison__session-option { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 10px 12px; border: 1px solid #e4eae5; border-radius: 9px; background: #fff; cursor: pointer; }
+.lc-inventory-comparison__session-option:hover { border-color: #9ab8a7; background: #f7faf7; }
+.lc-inventory-comparison__session-option input { flex: 0 0 auto; margin: 3px 0 0; }
+.lc-inventory-comparison__session-option span { display: grid; gap: 2px; min-width: 0; color: #29372f; font-size: 12px; line-height: 1.4; }
+.lc-inventory-comparison__session-option strong { overflow-wrap: anywhere; font-size: 12px; }
+.lc-inventory-comparison__session-option small { color: #68756c; font-size: 11px; }
+.lc-inventory-comparison__selection-count { margin: 10px 0 0; }
+.lc-inventory-comparison__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.lc-inventory-comparison__metric { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 16px; border: 1px solid #e2e8e4; border-radius: 11px; background: #fff; }
+.lc-inventory-comparison__metric > span { color: #657269; font-size: 12px; font-weight: 650; }
+.lc-inventory-comparison__metric strong { color: #1e3e32; font-size: clamp(20px, 2.2vw, 27px); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lc-inventory-comparison__metric small { color: #68756c; font-size: 11px; line-height: 1.45; }
+.lc-inventory-comparison__charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0; }
+.lc-inventory-comparison__chart-card { min-width: 0; padding: 16px; border: 1px solid #e2e8e4; border-radius: 12px; background: #fff; }
+.lc-inventory-comparison__chart-card h3 { margin: 0 0 5px; color: #27382e; font-size: 15px; }
+.lc-inventory-comparison__chart-card > p { margin: 0; }
+.lc-inventory-comparison__chart { min-width: 0; margin-top: 12px; overflow-x: auto; overscroll-behavior-x: contain; }
+.lc-inventory-comparison__chart svg { display: block; max-width: none; height: auto; }
+.lc-inventory-comparison__legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; color: #58665d; font-size: 11px; }
+.lc-inventory-comparison__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lc-inventory-comparison__legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: #245b4a; }
+.lc-inventory-comparison__legend .is-theoretical { background: #245b4a; }
+.lc-inventory-comparison__legend .is-counted { background: #3b82a0; }
+.lc-inventory-comparison__legend .is-positive { background: #2f855a; }
+.lc-inventory-comparison__legend .is-negative { background: #c05656; }
+.lc-inventory-comparison__legend .is-cumulative { width: 16px; height: 3px; border-radius: 0; background: #4c6fb1; }
+.lc-inventory-comparison__table-wrap { margin-top: 18px; }
+.lc-inventory-comparison__table { min-width: 880px; }
+.lc-inventory-comparison__table td, .lc-inventory-comparison__table th { vertical-align: middle; font-variant-numeric: tabular-nums; }
+.lc-inventory-comparison__table td[data-column="delta"][data-sign="positive"] { color: #24734c; font-weight: 750; }
+.lc-inventory-comparison__table td[data-column="delta"][data-sign="negative"] { color: #b24646; font-weight: 750; }
+.lc-inventory-comparison__method-note { max-width: 100ch; margin: 12px 0 0; line-height: 1.55; }
+.lc-inventory-comparison__empty { margin-top: 14px; }
+@media (max-width: 960px) { .lc-inventory-comparison__charts { grid-template-columns: 1fr; } }
+@media (max-width: 782px) {
+	.lc-inventory-comparison { padding: 16px; }
+	.lc-inventory-comparison__product-filter { grid-template-columns: 1fr; gap: 7px; }
+	.lc-inventory-comparison__picker-heading { flex-direction: column; }
+	.lc-inventory-comparison__picker-actions { width: 100%; }
+	.lc-inventory-comparison__picker-actions .button { flex: 1 1 130px; min-height: 42px; }
+	.lc-inventory-comparison__session-options { grid-template-columns: 1fr; max-height: 280px; }
+	.lc-inventory-comparison__summary { grid-template-columns: 1fr 1fr; }
+	.lc-inventory-comparison__metric:last-child { grid-column: 1 / -1; }
+	.lc-inventory-comparison__charts { grid-template-columns: 1fr; }
+	.lc-inventory-comparison__chart-card { padding: 12px; }
+	.lc-inventory-comparison__table-wrap { overflow-x: auto; }
+}
+@media (max-width: 420px) {
+	.lc-inventory-comparison__summary { grid-template-columns: 1fr; }
+	.lc-inventory-comparison__metric:last-child { grid-column: auto; }
+	.lc-inventory-comparison__picker-actions { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-inventory-comparison *, .lc-inventory-comparison *::before, .lc-inventory-comparison *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }

@@ -41,6 +41,7 @@ final class LocalCommerce_Inventory {
 	public function init() {
 		add_action( 'init', array( $this, 'register_post_type' ), 26 );
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 46 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_comparison_assets' ) );
 		add_action( 'admin_post_lc_create_inventory', array( $this, 'handle_create' ) );
 		add_action( 'admin_post_lc_save_inventory_count', array( $this, 'handle_save_count' ) );
 		add_action( 'admin_post_lc_refresh_inventory_line', array( $this, 'handle_refresh_line' ) );
@@ -48,6 +49,32 @@ final class LocalCommerce_Inventory {
 		add_action( 'admin_post_lc_cancel_inventory', array( $this, 'handle_cancel' ) );
 		add_action( 'admin_post_lc_export_inventory_csv', array( $this, 'export_inventory_csv' ) );
 		add_action( 'admin_post_lc_export_inventories_csv', array( $this, 'export_inventories_csv' ) );
+	}
+
+
+	/**
+	 * Charge le script de visualisation uniquement sur l'écran des inventaires.
+	 *
+	 * @param string $hook_suffix Identifiant de l'écran WordPress.
+	 * @return void
+	 */
+	public function enqueue_comparison_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'localcommerce-inventories' ) || ! current_user_can( 'manage_localcommerce' ) ) {
+			return;
+		}
+
+		$script_path = LOCALCOMMERCE_MANAGER_PATH . 'assets/js/inventory-comparison.js';
+		$version     = LOCALCOMMERCE_MANAGER_VERSION;
+		if ( file_exists( $script_path ) ) {
+			$version .= '.' . (string) filemtime( $script_path );
+		}
+		wp_enqueue_script(
+			'localcommerce-inventory-comparison',
+			LOCALCOMMERCE_MANAGER_URL . 'assets/js/inventory-comparison.js',
+			array(),
+			$version,
+			true
+		);
 	}
 
 	/**
@@ -982,6 +1009,109 @@ final class LocalCommerce_Inventory {
 		exit;
 	}
 
+
+	/**
+	 * Construit les séries historiques par produit pour le comparateur.
+	 *
+	 * @return array
+	 */
+	private function get_inventory_comparison_data() {
+		$inventories = get_posts(
+			array(
+				'post_type'              => 'lc_inventory',
+				'post_status'            => 'private',
+				'posts_per_page'         => -1,
+				'orderby'                => 'date',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		$status_labels = array(
+			'open'      => __( 'En cours', 'localcommerce-manager' ),
+			'completed' => __( 'Clôturé', 'localcommerce-manager' ),
+			'cancelled' => __( 'Annulé', 'localcommerce-manager' ),
+		);
+		$products = array();
+
+		foreach ( $inventories as $inventory ) {
+			$inventory_id = absint( $inventory->ID );
+			$items = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+			if ( ! is_array( $items ) ) {
+				continue;
+			}
+			$status = (string) get_post_meta( $inventory_id, '_lc_inventory_status', true );
+			$status_label = isset( $status_labels[ $status ] ) ? $status_labels[ $status ] : __( 'Inconnu', 'localcommerce-manager' );
+			$created_at = (string) get_post_meta( $inventory_id, '_lc_inventory_created_at', true );
+			if ( '' === $created_at ) {
+				$created_at = (string) $inventory->post_date;
+			}
+
+			foreach ( $items as $item ) {
+				if ( ! is_array( $item ) || empty( $item['product_id'] ) ) {
+					continue;
+				}
+				$product_id = absint( $item['product_id'] );
+				$product_name = isset( $item['product_name'] ) ? sanitize_text_field( $item['product_name'] ) : '';
+				if ( ! $product_id || '' === $product_name ) {
+					continue;
+				}
+				if ( ! isset( $products[ $product_id ] ) ) {
+					$products[ $product_id ] = array(
+						'product_id'   => $product_id,
+						'product_name' => $product_name,
+						'sessions'    => array(),
+					);
+				} else {
+					$products[ $product_id ]['product_name'] = $product_name;
+				}
+
+				$has_count = array_key_exists( 'counted_quantity', $item ) && null !== $item['counted_quantity'];
+				$system_quantity = isset( $item['system_quantity'] ) ? absint( $item['system_quantity'] ) : 0;
+				$counted_quantity = $has_count ? absint( $item['counted_quantity'] ) : null;
+				$delta = $has_count ? $counted_quantity - $system_quantity : null;
+				if ( ! empty( $item['applied'] ) && isset( $item['delta'] ) ) {
+					$delta = (int) $item['delta'];
+				}
+				$line_status = ! empty( $item['applied'] )
+					? __( 'Rapproché', 'localcommerce-manager' )
+					: ( $has_count ? __( 'Compté, non rapproché', 'localcommerce-manager' ) : __( 'À compter', 'localcommerce-manager' ) );
+
+				$products[ $product_id ]['sessions'][] = array(
+					'inventory_id'     => $inventory_id,
+					'reference'        => sprintf( 'LC-INV-%06d', $inventory_id ),
+					'date'             => $created_at,
+					'status_label'     => $status_label,
+					'line_status'      => $line_status,
+					'system_quantity'  => $system_quantity,
+					'counted_quantity' => $counted_quantity,
+					'delta'            => $delta,
+				);
+			}
+		}
+
+		$products = array_values( $products );
+		foreach ( $products as &$product ) {
+			usort(
+				$product['sessions'],
+				static function ( $left, $right ) {
+					$order = strcmp( $left['date'], $right['date'] );
+					return 0 !== $order ? $order : ( $left['inventory_id'] <=> $right['inventory_id'] );
+				}
+			);
+		}
+		unset( $product );
+		usort(
+			$products,
+			static function ( $left, $right ) {
+				$order = strcasecmp( $left['product_name'], $right['product_name'] );
+				return 0 !== $order ? $order : ( $left['product_id'] <=> $right['product_id'] );
+			}
+		);
+		return $products;
+	}
+
 	/**
 	 * Affiche une notification de retour.
 	 *
@@ -1034,6 +1164,12 @@ final class LocalCommerce_Inventory {
 	public function render_admin_page() {
 		if ( ! current_user_can( 'manage_localcommerce' ) ) {
 			wp_die( esc_html__( 'Vous ne disposez pas des droits nécessaires.', 'localcommerce-manager' ) );
+		}
+
+		$comparison_data = $this->get_inventory_comparison_data();
+		$comparison_data_json = wp_json_encode( $comparison_data, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT );
+		if ( ! is_string( $comparison_data_json ) ) {
+			$comparison_data_json = '[]';
 		}
 
 		$inventories = get_posts(
@@ -1102,6 +1238,69 @@ final class LocalCommerce_Inventory {
 					</div>
 					<button type="submit" class="button button-primary"><?php esc_html_e( 'Exporter l’historique CSV', 'localcommerce-manager' ); ?></button>
 				</form>
+			</section>
+
+
+			<section class="lc-form-card lc-inventory-comparison" data-lc-inventory-comparison aria-labelledby="lc-inventory-comparison-title">
+				<div class="lc-inventory-comparison__heading">
+					<p class="lc-eyebrow"><?php esc_html_e( 'ANALYSE HISTORIQUE', 'localcommerce-manager' ); ?></p>
+					<h2 id="lc-inventory-comparison-title"><?php esc_html_e( 'Comparer les stocks par produit', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Comparez les stocks théoriques et comptés de plusieurs sessions, puis suivez les écarts individuels et cumulés.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<?php if ( $comparison_data ) : ?>
+					<div class="lc-inventory-comparison__product-filter">
+						<label for="lc-inventory-comparison-product"><?php esc_html_e( 'Produit à comparer', 'localcommerce-manager' ); ?></label>
+						<select id="lc-inventory-comparison-product" data-comparison-product>
+							<?php foreach ( $comparison_data as $comparison_product ) : ?>
+								<option value="<?php echo esc_attr( (string) $comparison_product['product_id'] ); ?>"><?php echo esc_html( $comparison_product['product_name'] ); ?> · #<?php echo esc_html( (string) $comparison_product['product_id'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="lc-inventory-comparison__picker">
+						<div class="lc-inventory-comparison__picker-heading">
+							<div><h3><?php esc_html_e( 'Sessions à comparer', 'localcommerce-manager' ); ?></h3><p class="description"><?php esc_html_e( 'Les huit sessions les plus récentes sont présélectionnées. Ajustez la sélection selon la période souhaitée.', 'localcommerce-manager' ); ?></p></div>
+							<div class="lc-inventory-comparison__picker-actions">
+								<button type="button" class="button" data-comparison-select-all><?php esc_html_e( 'Tout sélectionner', 'localcommerce-manager' ); ?></button>
+								<button type="button" class="button" data-comparison-select-none><?php esc_html_e( 'Tout désélectionner', 'localcommerce-manager' ); ?></button>
+							</div>
+						</div>
+						<div class="lc-inventory-comparison__session-options" data-comparison-sessions role="group" aria-label="<?php esc_attr_e( 'Sessions à comparer', 'localcommerce-manager' ); ?>"></div>
+						<p class="description" data-comparison-selection-count aria-live="polite"></p>
+					</div>
+					<div class="lc-inventory-comparison__summary" aria-live="polite">
+						<div class="lc-inventory-comparison__metric"><span><?php esc_html_e( 'Sessions sélectionnées', 'localcommerce-manager' ); ?></span><strong data-metric-sessions>0</strong></div>
+						<div class="lc-inventory-comparison__metric"><span><?php esc_html_e( 'Évolution des comptages', 'localcommerce-manager' ); ?></span><strong data-metric-evolution>—</strong><small data-metric-evolution-change></small></div>
+						<div class="lc-inventory-comparison__metric"><span><?php esc_html_e( 'Écart cumulé constaté', 'localcommerce-manager' ); ?></span><strong data-metric-cumulative>—</strong><small><?php esc_html_e( 'Somme des écarts des sessions sélectionnées', 'localcommerce-manager' ); ?></small></div>
+					</div>
+					<div class="lc-inventory-comparison__charts">
+						<article class="lc-inventory-comparison__chart-card">
+							<h3><?php esc_html_e( 'Évolution des quantités', 'localcommerce-manager' ); ?></h3>
+							<p class="description"><?php esc_html_e( 'Stock théorique au lancement et quantité réellement comptée.', 'localcommerce-manager' ); ?></p>
+							<div class="lc-inventory-comparison__chart" data-chart-stock></div>
+							<div class="lc-inventory-comparison__legend"><span><i class="is-theoretical" aria-hidden="true"></i><?php esc_html_e( 'Stock théorique', 'localcommerce-manager' ); ?></span><span><i class="is-counted" aria-hidden="true"></i><?php esc_html_e( 'Quantité comptée', 'localcommerce-manager' ); ?></span></div>
+						</article>
+						<article class="lc-inventory-comparison__chart-card">
+							<h3><?php esc_html_e( 'Écarts par session et cumul', 'localcommerce-manager' ); ?></h3>
+							<p class="description"><?php esc_html_e( 'Barres : écart constaté. Courbe : somme progressive des écarts.', 'localcommerce-manager' ); ?></p>
+							<div class="lc-inventory-comparison__chart" data-chart-delta></div>
+							<div class="lc-inventory-comparison__legend"><span><i class="is-positive" aria-hidden="true"></i><?php esc_html_e( 'Écart positif', 'localcommerce-manager' ); ?></span><span><i class="is-negative" aria-hidden="true"></i><?php esc_html_e( 'Écart négatif', 'localcommerce-manager' ); ?></span><span><i class="is-cumulative" aria-hidden="true"></i><?php esc_html_e( 'Écart cumulé', 'localcommerce-manager' ); ?></span></div>
+						</article>
+					</div>
+					<div class="lc-table-wrap lc-inventory-comparison__table-wrap">
+						<table class="widefat striped lc-inventory-comparison__table" data-comparison-table>
+							<thead><tr><th><?php esc_html_e( 'Date', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Inventaire', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Stock théorique', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Quantité comptée', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Écart', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Écart cumulé', 'localcommerce-manager' ); ?></th></tr></thead>
+							<tbody></tbody>
+						</table>
+					</div>
+					<p class="description lc-inventory-comparison__method-note"><?php esc_html_e( 'Le cumul additionne les écarts observés dans les sessions choisies. Il ne reconstitue pas le stock courant et ne remplace pas le journal des ventes ou des mouvements intervenus entre deux inventaires.', 'localcommerce-manager' ); ?></p>
+					<p class="lc-empty-state lc-inventory-comparison__empty" data-comparison-empty hidden><?php esc_html_e( 'Sélectionnez au moins une session pour afficher les résultats.', 'localcommerce-manager' ); ?></p>
+				<?php else : ?>
+					<div class="lc-empty-state"><span class="dashicons dashicons-chart-line" aria-hidden="true"></span><h3><?php esc_html_e( 'Historique insuffisant', 'localcommerce-manager' ); ?></h3><p><?php esc_html_e( 'Le comparateur sera disponible dès qu’un inventaire contiendra des produits suivis.', 'localcommerce-manager' ); ?></p></div>
+				<?php endif; ?>
+				<script type="application/json" id="lc-inventory-comparison-data"><?php
+					// JSON_HEX_* prevents HTML/script termination in this non-executable data block.
+					echo $comparison_data_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				?></script>
 			</section>
 
 			<section class="lc-inventory-list" aria-labelledby="lc-inventory-list-title">

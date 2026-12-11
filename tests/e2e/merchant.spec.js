@@ -443,6 +443,37 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   expect(globalCsv).toContain('Quantité comptée');
   expect(globalCsv).toContain('État de la ligne');
 
+
+  const secondInventoryForm = page.locator('.lc-inventory-create form');
+  await secondInventoryForm.getByRole('button', { name: 'Créer l’inventaire' }).click();
+  await expect(page).toHaveURL(/inventory_notice=created/);
+  let secondInventoryCard = page.locator('.lc-inventory-card').first();
+  const secondCountForm = secondInventoryCard.locator('.lc-inventory-count-form');
+  await secondCountForm.locator('input[name="counted_quantity"]').fill(String(stockBefore + 1));
+  await secondCountForm.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page).toHaveURL(/inventory_notice=count_saved/);
+  secondInventoryCard = page.locator('.lc-inventory-card').first();
+  await secondInventoryCard.locator('.lc-inventory-finalize-form').getByRole('button', { name: 'Clôturer et appliquer les écarts' }).click();
+  await expect(page).toHaveURL(/inventory_notice=completed/);
+
+  const comparison = page.locator('[data-lc-inventory-comparison]');
+  await expect(comparison).toBeVisible();
+  const productOption = comparison.locator('[data-comparison-product] option').filter({ hasText: PRODUCT_TITLE }).first();
+  await comparison.locator('[data-comparison-product]').selectOption(await productOption.getAttribute('value'));
+  const checkboxes = comparison.locator('[data-comparison-sessions] input[type="checkbox"]');
+  expect(await checkboxes.count()).toBeGreaterThanOrEqual(2);
+  const comparisonRows = comparison.locator('[data-comparison-table] tbody tr');
+  expect(await comparisonRows.count()).toBeGreaterThanOrEqual(2);
+  await expect(comparison.locator('[data-chart-stock] svg')).toBeVisible();
+  await expect(comparison.locator('[data-chart-delta] svg')).toBeVisible();
+  expect(await comparison.locator('[data-chart-stock] svg polyline').count()).toBeGreaterThanOrEqual(2);
+  expect(await comparison.locator('[data-chart-delta] svg rect').count()).toBeGreaterThanOrEqual(2);
+  const deltaTexts = await comparisonRows.locator('td[data-column="delta"]').allTextContents();
+  const expectedCumulative = deltaTexts.reduce((total, value) => total + (value.trim() === '—' ? 0 : Number.parseInt(value.replace(/\s/g, ''), 10)), 0);
+  const cumulativeText = await comparisonRows.last().locator('td[data-column="cumulative"]').innerText();
+  expect(Number.parseInt(cumulativeText.replace(/\s/g, ''), 10)).toBe(expectedCumulative);
+  await expect(comparison.locator('[data-metric-sessions]')).toHaveText(String(await checkboxes.evaluateAll(nodes => nodes.filter(node => node.checked).length)));
+
   await captureScreen(page, testInfo, 'inventory.png');
 });
 
