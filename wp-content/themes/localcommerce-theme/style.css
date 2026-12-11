@@ -824,6 +824,7 @@ Tags: full-site-editing, block-patterns, custom-colors, custom-logo, editor-styl
 
 .localcommerce-contact-form__submit {
 	justify-self: start;
+	min-height: 48px;
 	padding: .8rem 1.2rem;
 	border: 0;
 	border-radius: 6px;
