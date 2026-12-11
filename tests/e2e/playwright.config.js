@@ -21,6 +21,7 @@ module.exports = defineConfig({
   projects: [
     { name: 'desktop-1440', use: { viewport: { width: 1440, height: 1000 } } },
     { name: 'tablet-820', use: { viewport: { width: 820, height: 1180 } } },
-    { name: 'mobile-390', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } }
+    { name: 'mobile-390', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    { name: 'mobile-320', use: { viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true } }
   ]
 });
