@@ -1082,6 +1082,7 @@ final class LocalCommerce_Inventory {
 					'inventory_id'     => $inventory_id,
 					'reference'        => sprintf( 'LC-INV-%06d', $inventory_id ),
 					'date'             => $created_at,
+					'status'           => $status,
 					'status_label'     => $status_label,
 					'line_status'      => $line_status,
 					'system_quantity'  => $system_quantity,
@@ -1278,6 +1279,15 @@ final class LocalCommerce_Inventory {
     </label>
     <button type="button" class="button button-primary" data-period-apply><?php esc_html_e( 'Appliquer la période', 'localcommerce-manager' ); ?></button>
   </div>
+</div>
+<div class="lc-inventory-comparison__status-filter">
+  <label for="lc-inventory-comparison-status"><?php esc_html_e( 'Statut des inventaires', 'localcommerce-manager' ); ?></label>
+  <select id="lc-inventory-comparison-status" data-comparison-status>
+    <option value="all"><?php esc_html_e( 'Tous les statuts', 'localcommerce-manager' ); ?></option>
+    <option value="open"><?php esc_html_e( 'En cours', 'localcommerce-manager' ); ?></option>
+    <option value="completed"><?php esc_html_e( 'Clôturés', 'localcommerce-manager' ); ?></option>
+    <option value="cancelled"><?php esc_html_e( 'Annulés', 'localcommerce-manager' ); ?></option>
+  </select>
 </div>
 					<div class="lc-inventory-comparison__picker">
 						<div class="lc-inventory-comparison__picker-heading">

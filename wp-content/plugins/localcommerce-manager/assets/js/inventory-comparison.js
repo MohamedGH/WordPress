@@ -15,6 +15,7 @@
 	const periodTo = root.querySelector('[data-period-to]');
 	const periodApply = root.querySelector('[data-period-apply]');
 	const periodStatus = root.querySelector('[data-comparison-period-status]');
+	const statusSelect = root.querySelector('[data-comparison-status]');
 	if (!dataNode || !productSelect || !sessionsNode || !tableBody || !stockChart || !deltaChart) return;
 	let products;
 	try { products = JSON.parse(dataNode.textContent || '[]'); }
@@ -164,7 +165,7 @@
 		if (emptyState) {
 			emptyState.hidden = rows.length > 0 && visibleSessions.length > 0;
 			if (visibleSessions.length > 0 && !rows.length) emptyState.textContent = 'Sélectionnez au moins une session pour afficher les résultats.';
-			if (!visibleSessions.length) emptyState.textContent = 'Aucun inventaire ne correspond à cette période pour le produit choisi.';
+			if (!visibleSessions.length) emptyState.textContent = 'Aucun inventaire ne correspond aux filtres de période et de statut pour le produit choisi.';
 		}
 		drawStock(rows);
 		drawDeltas(rows);
@@ -191,18 +192,24 @@
 	function syncPeriodButtons(preset) {
 		periodButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.periodPreset === preset ? 'true' : 'false'));
 	}
+	const statusLabels = { all: 'tous les statuts', open: 'en cours', completed: 'clôturés', cancelled: 'annulés' };
 	function sessionsInPeriod(sessions) {
+		const selectedStatus = statusSelect ? statusSelect.value : 'all';
 		return sessions.filter(session => {
 			const day = String(session.date || '').slice(0, 10);
-			return (!activePeriod.from || day >= activePeriod.from) && (!activePeriod.to || day <= activePeriod.to);
+			const inPeriod = (!activePeriod.from || day >= activePeriod.from) && (!activePeriod.to || day <= activePeriod.to);
+			const hasStatus = selectedStatus === 'all' || session.status === selectedStatus;
+			return inPeriod && hasStatus;
 		});
 	}
 	function updatePeriodStatus(count) {
 		if (!periodStatus) return;
 		const from = activePeriod.from ? dateLabel(activePeriod.from) : 'début';
 		const to = activePeriod.to ? dateLabel(activePeriod.to) : 'aujourd’hui';
+		const selectedStatus = statusSelect ? statusSelect.value : 'all';
+		const statusLabel = statusLabels[selectedStatus] || statusLabels.all;
 		periodStatus.classList.remove('is-error');
-		periodStatus.textContent = count + ' inventaire(s) dans la période ' + from + ' – ' + to + '.';
+		periodStatus.textContent = count + ' inventaire(s) dans la période ' + from + ' – ' + to + ' · ' + statusLabel + '.';
 	}
 	function buildPicker() {
 		const product = products.find(item => Number(item.product_id) === Number(productSelect.value));
@@ -223,6 +230,7 @@
 			input.type = 'checkbox';
 			input.value = String(session.inventory_id);
 			input.dataset.date = String(session.date || '').slice(0, 10);
+			input.dataset.status = String(session.status || 'unknown');
 			input.checked = index >= firstSelected;
 			input.addEventListener('change', render);
 			const content = document.createElement('span'), ref = document.createElement('strong'), detail = document.createElement('small');
@@ -273,6 +281,7 @@
 		applyPeriod(from, to, preset);
 	}
 	productSelect.addEventListener('change', buildPicker);
+	if (statusSelect) statusSelect.addEventListener('change', buildPicker);
 	periodButtons.forEach(button => button.addEventListener('click', () => applyPreset(button.dataset.periodPreset)));
 	const applyCustomPeriod = () => applyPeriod(periodFrom ? periodFrom.value : '', periodTo ? periodTo.value : '', 'custom');
 	if (periodApply) periodApply.addEventListener('click', applyCustomPeriod);

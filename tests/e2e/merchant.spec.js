@@ -456,18 +456,35 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await secondInventoryCard.locator('.lc-inventory-finalize-form').getByRole('button', { name: 'Clôturer et appliquer les écarts' }).click();
   await expect(page).toHaveURL(/inventory_notice=completed/);
 
+  const openInventoryForm = page.locator('.lc-inventory-create form');
+  await openInventoryForm.getByRole('button', { name: 'Créer l’inventaire' }).click();
+  await expect(page).toHaveURL(/inventory_notice=created/);
+  const openInventoryCard = page.locator('.lc-inventory-card').first();
+  await expect(openInventoryCard.locator('.lc-inventory-status')).toHaveText('En cours');
+
+  const cancelledInventoryForm = page.locator('.lc-inventory-create form');
+  await cancelledInventoryForm.getByRole('button', { name: 'Créer l’inventaire' }).click();
+  await expect(page).toHaveURL(/inventory_notice=created/);
+  const cancelledInventoryCard = page.locator('.lc-inventory-card').first();
+  page.once('dialog', dialog => dialog.accept());
+  await cancelledInventoryCard.getByRole('button', { name: 'Annuler cet inventaire' }).click();
+  await expect(page).toHaveURL(/inventory_notice=cancelled/);
+  await expect(page.locator('.lc-inventory-card').first().locator('.lc-inventory-status')).toHaveText('Annulé');
+
   const comparison = page.locator('[data-lc-inventory-comparison]');
   await expect(comparison).toBeVisible();
   const productOption = comparison.locator('[data-comparison-product] option').filter({ hasText: PRODUCT_TITLE }).first();
   await comparison.locator('[data-comparison-product]').selectOption(await productOption.getAttribute('value'));
   const periodControls = comparison.locator('.lc-inventory-comparison__period');
   const periodStatus = periodControls.locator('[data-comparison-period-status]');
+  const statusFilter = comparison.locator('[data-comparison-status]');
   const dateFrom = periodControls.locator('[data-period-from]');
   const dateTo = periodControls.locator('[data-period-to]');
   const checkboxes = comparison.locator('[data-comparison-sessions] input[type="checkbox"]');
   if (testInfo.project.name.startsWith('mobile-')) {
     await expectMinimumTouchHeight(periodControls.locator('[data-period-preset="30d"]'));
     await expectMinimumTouchHeight(periodControls.locator('[data-period-apply]'));
+    await expectMinimumTouchHeight(statusFilter);
   }
   await periodControls.locator('[data-period-preset="30d"]').click();
   await expect(periodControls.locator('[data-period-preset="30d"]')).toHaveAttribute('aria-pressed', 'true');
@@ -477,6 +494,21 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   const recentTo = await dateTo.inputValue();
   expect(visibleDates.every(date => date >= recentFrom && date <= recentTo)).toBeTruthy();
   await expect(periodStatus).toContainText('inventaire(s)');
+  await expect(periodStatus).toContainText('tous les statuts');
+  await statusFilter.selectOption('open');
+  await expect(checkboxes).toHaveCount(1);
+  expect(await checkboxes.evaluateAll(nodes => nodes.map(node => node.dataset.status))).toEqual(['open']);
+  await expect(periodStatus).toContainText('en cours');
+  await statusFilter.selectOption('completed');
+  await expect(checkboxes).toHaveCount(2);
+  expect(await checkboxes.evaluateAll(nodes => nodes.map(node => node.dataset.status))).toEqual(['completed', 'completed']);
+  await expect(periodStatus).toContainText('clôturés');
+  await statusFilter.selectOption('cancelled');
+  await expect(checkboxes).toHaveCount(1);
+  expect(await checkboxes.evaluateAll(nodes => nodes.map(node => node.dataset.status))).toEqual(['cancelled']);
+  await expect(periodStatus).toContainText('annulés');
+  await statusFilter.selectOption('all');
+  await expect(checkboxes).toHaveCount(4);
   const latestVisibleDate = visibleDates[visibleDates.length - 1];
   await dateFrom.fill(latestVisibleDate);
   await dateTo.fill(latestVisibleDate);

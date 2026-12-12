@@ -2241,3 +2241,13 @@
   .lc-inventory-comparison__period-custom { grid-template-columns: 1fr; }
   .lc-inventory-comparison__period-custom .button { grid-column: auto; }
 }
+
+
+/* Inventory comparison status filter. */
+.lc-inventory-comparison__status-filter { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); align-items: center; gap: 14px; max-width: 560px; margin: -4px 0 18px; }
+.lc-inventory-comparison__status-filter label { color: #28372d; font-weight: 700; }
+.lc-inventory-comparison__status-filter select { width: 100%; min-height: 42px; }
+@media (max-width: 782px) {
+  .lc-inventory-comparison__status-filter { grid-template-columns: 1fr; gap: 7px; margin-top: 0; }
+  .lc-inventory-comparison__status-filter select { min-height: 44px; }
+}
