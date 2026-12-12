@@ -1241,7 +1241,7 @@ final class LocalCommerce_Inventory {
 			</section>
 
 
-			<section class="lc-form-card lc-inventory-comparison" data-lc-inventory-comparison aria-labelledby="lc-inventory-comparison-title">
+			<section class="lc-form-card lc-inventory-comparison" data-lc-inventory-comparison data-today="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>" aria-labelledby="lc-inventory-comparison-title">
 				<div class="lc-inventory-comparison__heading">
 					<p class="lc-eyebrow"><?php esc_html_e( 'ANALYSE HISTORIQUE', 'localcommerce-manager' ); ?></p>
 					<h2 id="lc-inventory-comparison-title"><?php esc_html_e( 'Comparer les stocks par produit', 'localcommerce-manager' ); ?></h2>
@@ -1256,6 +1256,29 @@ final class LocalCommerce_Inventory {
 							<?php endforeach; ?>
 						</select>
 					</div>
+<div class="lc-inventory-comparison__period" aria-label="<?php esc_attr_e( 'Filtrer les inventaires par période', 'localcommerce-manager' ); ?>">
+  <div class="lc-inventory-comparison__period-heading">
+    <h3><?php esc_html_e( 'Période des inventaires', 'localcommerce-manager' ); ?></h3>
+    <p class="description" data-comparison-period-status aria-live="polite"></p>
+  </div>
+  <div class="lc-inventory-comparison__period-presets" role="group" aria-label="<?php esc_attr_e( 'Raccourcis de période', 'localcommerce-manager' ); ?>">
+    <button type="button" class="button" data-period-preset="7d" aria-pressed="false"><?php esc_html_e( '7 jours', 'localcommerce-manager' ); ?></button>
+    <button type="button" class="button" data-period-preset="30d" aria-pressed="false"><?php esc_html_e( '30 jours', 'localcommerce-manager' ); ?></button>
+    <button type="button" class="button" data-period-preset="90d" aria-pressed="false"><?php esc_html_e( '90 jours', 'localcommerce-manager' ); ?></button>
+    <button type="button" class="button" data-period-preset="6m" aria-pressed="false"><?php esc_html_e( '6 mois', 'localcommerce-manager' ); ?></button>
+    <button type="button" class="button" data-period-preset="12m" aria-pressed="false"><?php esc_html_e( '12 mois', 'localcommerce-manager' ); ?></button>
+    <button type="button" class="button" data-period-preset="all" aria-pressed="true"><?php esc_html_e( 'Tout l’historique', 'localcommerce-manager' ); ?></button>
+  </div>
+  <div class="lc-inventory-comparison__period-custom">
+    <label for="lc-inventory-comparison-from"><?php esc_html_e( 'Du', 'localcommerce-manager' ); ?>
+      <input id="lc-inventory-comparison-from" type="date" data-period-from>
+    </label>
+    <label for="lc-inventory-comparison-to"><?php esc_html_e( 'Au', 'localcommerce-manager' ); ?>
+      <input id="lc-inventory-comparison-to" type="date" data-period-to>
+    </label>
+    <button type="button" class="button button-primary" data-period-apply><?php esc_html_e( 'Appliquer la période', 'localcommerce-manager' ); ?></button>
+  </div>
+</div>
 					<div class="lc-inventory-comparison__picker">
 						<div class="lc-inventory-comparison__picker-heading">
 							<div><h3><?php esc_html_e( 'Sessions à comparer', 'localcommerce-manager' ); ?></h3><p class="description"><?php esc_html_e( 'Les huit sessions les plus récentes sont présélectionnées. Ajustez la sélection selon la période souhaitée.', 'localcommerce-manager' ); ?></p></div>

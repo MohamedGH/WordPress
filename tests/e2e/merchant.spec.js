@@ -460,8 +460,40 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await expect(comparison).toBeVisible();
   const productOption = comparison.locator('[data-comparison-product] option').filter({ hasText: PRODUCT_TITLE }).first();
   await comparison.locator('[data-comparison-product]').selectOption(await productOption.getAttribute('value'));
+  const periodControls = comparison.locator('.lc-inventory-comparison__period');
+  const periodStatus = periodControls.locator('[data-comparison-period-status]');
+  const dateFrom = periodControls.locator('[data-period-from]');
+  const dateTo = periodControls.locator('[data-period-to]');
   const checkboxes = comparison.locator('[data-comparison-sessions] input[type="checkbox"]');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(periodControls.locator('[data-period-preset="30d"]'));
+    await expectMinimumTouchHeight(periodControls.locator('[data-period-apply]'));
+  }
+  await periodControls.locator('[data-period-preset="30d"]').click();
+  await expect(periodControls.locator('[data-period-preset="30d"]')).toHaveAttribute('aria-pressed', 'true');
+  let visibleDates = await checkboxes.evaluateAll(nodes => nodes.map(node => node.dataset.date));
+  expect(visibleDates.length).toBeGreaterThanOrEqual(2);
+  const recentFrom = await dateFrom.inputValue();
+  const recentTo = await dateTo.inputValue();
+  expect(visibleDates.every(date => date >= recentFrom && date <= recentTo)).toBeTruthy();
+  await expect(periodStatus).toContainText('inventaire(s)');
+  const latestVisibleDate = visibleDates[visibleDates.length - 1];
+  await dateFrom.fill(latestVisibleDate);
+  await dateTo.fill(latestVisibleDate);
+  await periodControls.locator('[data-period-apply]').click();
+  visibleDates = await checkboxes.evaluateAll(nodes => nodes.map(node => node.dataset.date));
+  expect(visibleDates.length).toBeGreaterThanOrEqual(1);
+  expect(visibleDates.every(date => date === latestVisibleDate)).toBeTruthy();
+  await dateFrom.fill('2099-12-31');
+  await dateTo.fill('2099-12-31');
+  await periodControls.locator('[data-period-apply]').click();
+  await expect(checkboxes).toHaveCount(0);
+  await expect(comparison.locator('[data-comparison-empty]')).toBeVisible();
+  await periodControls.locator('[data-period-preset="all"]').click();
+  await expect(periodControls.locator('[data-period-preset="all"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await checkboxes.count()).toBeGreaterThanOrEqual(2);
+  await comparison.locator('[data-comparison-select-all]').click();
+  expect(await checkboxes.evaluateAll(nodes => nodes.every(node => node.checked))).toBeTruthy();
   const comparisonRows = comparison.locator('[data-comparison-table] tbody tr');
   expect(await comparisonRows.count()).toBeGreaterThanOrEqual(2);
   await expect(comparison.locator('[data-chart-stock] svg')).toBeVisible();
@@ -473,7 +505,6 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   const cumulativeText = await comparisonRows.last().locator('td[data-column="cumulative"]').innerText();
   expect(Number.parseInt(cumulativeText.replace(/\s/g, ''), 10)).toBe(expectedCumulative);
   await expect(comparison.locator('[data-metric-sessions]')).toHaveText(String(await checkboxes.evaluateAll(nodes => nodes.filter(node => node.checked).length)));
-
   await captureScreen(page, testInfo, 'inventory.png');
 });
 

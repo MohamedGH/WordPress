@@ -10,6 +10,11 @@
 	const deltaChart = root.querySelector('[data-chart-delta]');
 	const selectionCount = root.querySelector('[data-comparison-selection-count]');
 	const emptyState = root.querySelector('[data-comparison-empty]');
+	const periodButtons = Array.from(root.querySelectorAll('[data-period-preset]'));
+	const periodFrom = root.querySelector('[data-period-from]');
+	const periodTo = root.querySelector('[data-period-to]');
+	const periodApply = root.querySelector('[data-period-apply]');
+	const periodStatus = root.querySelector('[data-comparison-period-status]');
 	if (!dataNode || !productSelect || !sessionsNode || !tableBody || !stockChart || !deltaChart) return;
 	let products;
 	try { products = JSON.parse(dataNode.textContent || '[]'); }
@@ -27,6 +32,8 @@
 	const number = value => format.format(Number(value) || 0);
 	const signed = value => (Number(value) > 0 ? '+' : '') + number(value);
 	const dateLabel = value => typeof value === 'string' && value.length >= 10 ? value.slice(0, 10).split('-').reverse().join('/') : 'Date inconnue';
+	let activePeriod = { from: '', to: '', preset: 'all' };
+	let visibleSessions = [];
 	function svg(tag, attrs, content) {
 		const node = document.createElementNS(NS, tag);
 		Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -127,7 +134,7 @@
 		const product = products.find(item => Number(item.product_id) === Number(productSelect.value));
 		if (!product) return;
 		const selected = Array.from(sessionsNode.querySelectorAll('input[type="checkbox"]:checked')).map(input => Number(input.value));
-		const rows = product.sessions.filter(item => selected.includes(Number(item.inventory_id))).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.inventory_id) - Number(b.inventory_id));
+		const rows = visibleSessions.filter(item => selected.includes(Number(item.inventory_id))).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.inventory_id) - Number(b.inventory_id));
 		let cumulative = 0;
 		const counted = [];
 		tableBody.replaceChildren();
@@ -153,27 +160,69 @@
 			if (metric.change) metric.change.textContent = counted.length > 1 ? 'Variation : ' + signed(counted[counted.length - 1] - counted[0]) : 'Aucun historique de comptage';
 		}
 		if (metric.cumulative) metric.cumulative.textContent = rows.some(row => row.delta !== null) ? signed(cumulative) : '—';
-		if (selectionCount) selectionCount.textContent = rows.length + ' session(s) sélectionnée(s) sur ' + product.sessions.length + ' pour ce produit.';
-		if (emptyState) emptyState.hidden = rows.length > 0;
+		if (selectionCount) selectionCount.textContent = rows.length + ' session(s) sélectionnée(s) sur ' + visibleSessions.length + ' dans cette période.';
+		if (emptyState) {
+			emptyState.hidden = rows.length > 0 && visibleSessions.length > 0;
+			if (visibleSessions.length > 0 && !rows.length) emptyState.textContent = 'Sélectionnez au moins une session pour afficher les résultats.';
+			if (!visibleSessions.length) emptyState.textContent = 'Aucun inventaire ne correspond à cette période pour le produit choisi.';
+		}
 		drawStock(rows);
 		drawDeltas(rows);
+	}
+	function dateValue(date) {
+		const year = date.getFullYear();
+		const month = String(date.getMonth() + 1).padStart(2, '0');
+		const day = String(date.getDate()).padStart(2, '0');
+		return year + '-' + month + '-' + day;
+	}
+	function siteToday() {
+		const parts = String(root.dataset.today || dateValue(new Date())).split('-').map(Number);
+		return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+	}
+	function subtractMonths(date, months) {
+		const result = new Date(date);
+		const day = result.getDate();
+		result.setDate(1);
+		result.setMonth(result.getMonth() - months);
+		const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+		result.setDate(Math.min(day, lastDay));
+		return result;
+	}
+	function syncPeriodButtons(preset) {
+		periodButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.periodPreset === preset ? 'true' : 'false'));
+	}
+	function sessionsInPeriod(sessions) {
+		return sessions.filter(session => {
+			const day = String(session.date || '').slice(0, 10);
+			return (!activePeriod.from || day >= activePeriod.from) && (!activePeriod.to || day <= activePeriod.to);
+		});
+	}
+	function updatePeriodStatus(count) {
+		if (!periodStatus) return;
+		const from = activePeriod.from ? dateLabel(activePeriod.from) : 'début';
+		const to = activePeriod.to ? dateLabel(activePeriod.to) : 'aujourd’hui';
+		periodStatus.classList.remove('is-error');
+		periodStatus.textContent = count + ' inventaire(s) dans la période ' + from + ' – ' + to + '.';
 	}
 	function buildPicker() {
 		const product = products.find(item => Number(item.product_id) === Number(productSelect.value));
 		sessionsNode.replaceChildren();
-		if (!product || !product.sessions.length) {
-			tableBody.replaceChildren();
-			showMessage(stockChart, 'Aucune session disponible pour ce produit.');
-			showMessage(deltaChart, 'Aucune session disponible pour ce produit.');
+		visibleSessions = product ? sessionsInPeriod(product.sessions) : [];
+		updatePeriodStatus(visibleSessions.length);
+		if (!product || !visibleSessions.length) {
+			showMessage(stockChart, 'Aucune session disponible sur cette période.');
+			showMessage(deltaChart, 'Aucune session disponible sur cette période.');
+			render();
 			return;
 		}
-		const firstSelected = Math.max(0, product.sessions.length - 8);
-		product.sessions.forEach((session, index) => {
+		const firstSelected = Math.max(0, visibleSessions.length - 8);
+		visibleSessions.forEach((session, index) => {
 			const label = document.createElement('label');
 			label.className = 'lc-inventory-comparison__session-option';
 			const input = document.createElement('input');
 			input.type = 'checkbox';
 			input.value = String(session.inventory_id);
+			input.dataset.date = String(session.date || '').slice(0, 10);
 			input.checked = index >= firstSelected;
 			input.addEventListener('change', render);
 			const content = document.createElement('span'), ref = document.createElement('strong'), detail = document.createElement('small');
@@ -185,7 +234,50 @@
 		});
 		render();
 	}
+	function applyPeriod(from, to, preset) {
+		if (from && to && from > to) {
+			if (periodFrom) periodFrom.setAttribute('aria-invalid', 'true');
+			if (periodTo) periodTo.setAttribute('aria-invalid', 'true');
+			if (periodStatus) {
+				periodStatus.classList.add('is-error');
+				periodStatus.textContent = 'La date de début doit être antérieure ou égale à la date de fin.';
+			}
+			return false;
+		}
+		if (periodFrom) periodFrom.removeAttribute('aria-invalid');
+		if (periodTo) periodTo.removeAttribute('aria-invalid');
+		activePeriod = { from: from || '', to: to || '', preset: preset || 'custom' };
+		syncPeriodButtons(activePeriod.preset);
+		buildPicker();
+		return true;
+	}
+	function applyPreset(preset) {
+		const today = siteToday();
+		let from = '';
+		let to = '';
+		if (preset !== 'all') {
+			to = dateValue(today);
+			const days = { '7d': 7, '30d': 30, '90d': 90 };
+			if (days[preset]) {
+				const start = new Date(today);
+				start.setDate(start.getDate() - days[preset] + 1);
+				from = dateValue(start);
+			} else if (preset === '6m' || preset === '12m') {
+				from = dateValue(subtractMonths(today, preset === '6m' ? 6 : 12));
+			} else {
+				return;
+			}
+		}
+		if (periodFrom) periodFrom.value = from;
+		if (periodTo) periodTo.value = to;
+		applyPeriod(from, to, preset);
+	}
 	productSelect.addEventListener('change', buildPicker);
+	periodButtons.forEach(button => button.addEventListener('click', () => applyPreset(button.dataset.periodPreset)));
+	const applyCustomPeriod = () => applyPeriod(periodFrom ? periodFrom.value : '', periodTo ? periodTo.value : '', 'custom');
+	if (periodApply) periodApply.addEventListener('click', applyCustomPeriod);
+	if (periodFrom) periodFrom.addEventListener('change', applyCustomPeriod);
+	if (periodTo) periodTo.addEventListener('change', applyCustomPeriod);
 	const all = root.querySelector('[data-comparison-select-all]');
 	const none = root.querySelector('[data-comparison-select-none]');
 	if (all) all.addEventListener('click', () => { sessionsNode.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = true; }); render(); });
