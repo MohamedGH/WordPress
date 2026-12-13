@@ -521,11 +521,14 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await periodControls.locator('[data-period-apply]').click();
   await expect(checkboxes).toHaveCount(0);
   await expect(comparison.locator('[data-comparison-empty]')).toBeVisible();
+  const comparisonExport = comparison.locator('[data-comparison-export]');
+  await expect(comparisonExport).toBeDisabled();
   await periodControls.locator('[data-period-preset="all"]').click();
   await expect(periodControls.locator('[data-period-preset="all"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await checkboxes.count()).toBeGreaterThanOrEqual(2);
   await comparison.locator('[data-comparison-select-all]').click();
   expect(await checkboxes.evaluateAll(nodes => nodes.every(node => node.checked))).toBeTruthy();
+  await expect(comparisonExport).toBeEnabled();
   const comparisonRows = comparison.locator('[data-comparison-table] tbody tr');
   expect(await comparisonRows.count()).toBeGreaterThanOrEqual(2);
   await expect(comparison.locator('[data-chart-stock] svg')).toBeVisible();
@@ -537,6 +540,17 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   const cumulativeText = await comparisonRows.last().locator('td[data-column="cumulative"]').innerText();
   expect(Number.parseInt(cumulativeText.replace(/\s/g, ''), 10)).toBe(expectedCumulative);
   await expect(comparison.locator('[data-metric-sessions]')).toHaveText(String(await checkboxes.evaluateAll(nodes => nodes.filter(node => node.checked).length)));
+  const [comparisonDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    comparisonExport.click()
+  ]);
+  expect(comparisonDownload.suggestedFilename()).toMatch(/^comparaison-stock-\\d+-\\d{4}-\\d{2}-\\d{2}\\.csv$/);
+  const comparisonCsv = await fs.readFile(await comparisonDownload.path(), 'utf8');
+  expect(comparisonCsv.charCodeAt(0)).toBe(0xFEFF);
+  expect(comparisonCsv).toContain('Identifiant produit');
+  expect(comparisonCsv).toContain(PRODUCT_TITLE);
+  expect(comparisonCsv).toContain('Écart cumulé');
+  expect(comparisonCsv.split(/\\r?\\n/).filter(Boolean)).toHaveLength(await comparisonRows.count() + 1);
   await captureScreen(page, testInfo, 'inventory.png');
 });
 

@@ -16,6 +16,7 @@
 	const periodApply = root.querySelector('[data-period-apply]');
 	const periodStatus = root.querySelector('[data-comparison-period-status]');
 	const statusSelect = root.querySelector('[data-comparison-status]');
+	const exportButton = root.querySelector('[data-comparison-export]');
 	if (!dataNode || !productSelect || !sessionsNode || !tableBody || !stockChart || !deltaChart) return;
 	let products;
 	try { products = JSON.parse(dataNode.textContent || '[]'); }
@@ -35,6 +36,7 @@
 	const dateLabel = value => typeof value === 'string' && value.length >= 10 ? value.slice(0, 10).split('-').reverse().join('/') : 'Date inconnue';
 	let activePeriod = { from: '', to: '', preset: 'all' };
 	let visibleSessions = [];
+	let selectedSessions = [];
 	function svg(tag, attrs, content) {
 		const node = document.createElementNS(NS, tag);
 		Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -136,6 +138,8 @@
 		if (!product) return;
 		const selected = Array.from(sessionsNode.querySelectorAll('input[type="checkbox"]:checked')).map(input => Number(input.value));
 		const rows = visibleSessions.filter(item => selected.includes(Number(item.inventory_id))).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.inventory_id) - Number(b.inventory_id));
+		selectedSessions = rows;
+		if (exportButton) exportButton.disabled = rows.length === 0;
 		let cumulative = 0;
 		const counted = [];
 		tableBody.replaceChildren();
@@ -169,6 +173,49 @@
 		}
 		drawStock(rows);
 		drawDeltas(rows);
+	}
+	function csvCell(value, isNumeric) {
+		let text = value === null || typeof value === 'undefined' ? '' : String(value);
+		if (!isNumeric && /^[\\u0000-\\u0020]*[=+\\-@]/.test(text)) text = "'" + text;
+		return '"' + text.replace(/"/g, '""') + '"';
+	}
+	function exportComparison() {
+		const product = products.find(item => Number(item.product_id) === Number(productSelect.value));
+		if (!product || !selectedSessions.length) return;
+		const headers = [
+			'Date', 'Identifiant produit', 'Produit', 'Identifiant inventaire', 'Référence inventaire',
+			'Statut inventaire', 'État de la ligne', 'Stock théorique', 'Quantité comptée', 'Écart', 'Écart cumulé'
+		];
+		const lines = [headers];
+		let cumulative = 0;
+		selectedSessions.forEach(session => {
+			if (session.delta !== null) cumulative += Number(session.delta);
+			lines.push([
+				String(session.date || '').slice(0, 10),
+				product.product_id,
+				product.product_name,
+				session.inventory_id,
+				session.reference,
+				session.status_label,
+				session.line_status,
+				session.system_quantity,
+				session.counted_quantity === null ? '' : session.counted_quantity,
+				session.delta === null ? '' : session.delta,
+				cumulative
+			]);
+		});
+		const numericColumns = new Set([1, 3, 7, 8, 9, 10]);
+		const csv = '\\uFEFF' + lines.map(line => line.map((value, index) => csvCell(value, numericColumns.has(index))).join(';')).join('\\r\\n');
+		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = 'comparaison-stock-' + Number(product.product_id) + '-' + dateValue(siteToday()) + '.csv';
+		link.hidden = true;
+		root.appendChild(link);
+		link.click();
+		link.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 	function dateValue(date) {
 		const year = date.getFullYear();
@@ -281,6 +328,7 @@
 		applyPeriod(from, to, preset);
 	}
 	productSelect.addEventListener('change', buildPicker);
+	if (exportButton) exportButton.addEventListener('click', exportComparison);
 	if (statusSelect) statusSelect.addEventListener('change', buildPicker);
 	periodButtons.forEach(button => button.addEventListener('click', () => applyPreset(button.dataset.periodPreset)));
 	const applyCustomPeriod = () => applyPeriod(periodFrom ? periodFrom.value : '', periodTo ? periodTo.value : '', 'custom');

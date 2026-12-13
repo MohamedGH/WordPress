@@ -1295,6 +1295,7 @@ final class LocalCommerce_Inventory {
 							<div class="lc-inventory-comparison__picker-actions">
 								<button type="button" class="button" data-comparison-select-all><?php esc_html_e( 'Tout sélectionner', 'localcommerce-manager' ); ?></button>
 								<button type="button" class="button" data-comparison-select-none><?php esc_html_e( 'Tout désélectionner', 'localcommerce-manager' ); ?></button>
+								<button type="button" class="button button-primary" data-comparison-export disabled><?php esc_html_e( 'Exporter la comparaison CSV', 'localcommerce-manager' ); ?></button>
 							</div>
 						</div>
 						<div class="lc-inventory-comparison__session-options" data-comparison-sessions role="group" aria-label="<?php esc_attr_e( 'Sessions à comparer', 'localcommerce-manager' ); ?>"></div>
