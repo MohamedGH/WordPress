@@ -176,7 +176,7 @@
 	}
 	function csvCell(value, isNumeric) {
 		let text = value === null || typeof value === 'undefined' ? '' : String(value);
-		if (!isNumeric && /^[\\u0000-\\u0020]*[=+\\-@]/.test(text)) text = "'" + text;
+		if (!isNumeric && /^[\u0000-\u0020]*[=+\-@]/.test(text)) text = "'" + text;
 		return '"' + text.replace(/"/g, '""') + '"';
 	}
 	function exportComparison() {
@@ -205,7 +205,7 @@
 			]);
 		});
 		const numericColumns = new Set([1, 3, 7, 8, 9, 10]);
-		const csv = '\\uFEFF' + lines.map(line => line.map((value, index) => csvCell(value, numericColumns.has(index))).join(';')).join('\\r\\n');
+		const csv = '\uFEFF' + lines.map(line => line.map((value, index) => csvCell(value, numericColumns.has(index))).join(';')).join('\r\n');
 		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement('a');

@@ -544,13 +544,13 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
     page.waitForEvent('download'),
     comparisonExport.click()
   ]);
-  expect(comparisonDownload.suggestedFilename()).toMatch(/^comparaison-stock-\\d+-\\d{4}-\\d{2}-\\d{2}\\.csv$/);
+  expect(comparisonDownload.suggestedFilename()).toMatch(/^comparaison-stock-\d+-\d{4}-\d{2}-\d{2}\.csv$/);
   const comparisonCsv = await fs.readFile(await comparisonDownload.path(), 'utf8');
   expect(comparisonCsv.charCodeAt(0)).toBe(0xFEFF);
   expect(comparisonCsv).toContain('Identifiant produit');
   expect(comparisonCsv).toContain(PRODUCT_TITLE);
   expect(comparisonCsv).toContain('Écart cumulé');
-  expect(comparisonCsv.split(/\\r?\\n/).filter(Boolean)).toHaveLength(await comparisonRows.count() + 1);
+  expect(comparisonCsv.split(/\r?\n/).filter(Boolean)).toHaveLength(await comparisonRows.count() + 1);
   await captureScreen(page, testInfo, 'inventory.png');
 });
 
