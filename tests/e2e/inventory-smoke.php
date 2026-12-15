@@ -7,7 +7,7 @@ wp_set_current_user( 1 );
 
 $inventory_manager = LocalCommerce_Inventory::instance();
 $stock_manager     = LocalCommerce_Stock::instance();
-if ( ! post_type_exists( 'lc_inventory' ) || ! has_action( 'admin_post_lc_create_inventory', array( $inventory_manager, 'handle_create' ) ) || ! has_action( 'admin_post_lc_finalize_inventory', array( $inventory_manager, 'handle_finalize' ) ) || ! has_action( 'admin_post_lc_export_inventories_csv', array( $inventory_manager, 'export_inventories_csv' ) ) ) {
+if ( ! post_type_exists( 'lc_inventory' ) || ! post_type_exists( 'lc_stock_alert' ) || ! has_action( 'admin_post_lc_create_inventory', array( $inventory_manager, 'handle_create' ) ) || ! has_action( 'admin_post_lc_finalize_inventory', array( $inventory_manager, 'handle_finalize' ) ) || ! has_action( 'admin_post_lc_export_inventories_csv', array( $inventory_manager, 'export_inventories_csv' ) ) || ! has_action( 'admin_post_lc_save_inventory_alert_settings', array( $inventory_manager, 'handle_save_alert_settings' ) ) ) {
 	fwrite( STDERR, "Le module d'inventaires physiques ou ses actions ne sont pas enregistrés." . PHP_EOL );
 	exit( 1 );
 }
@@ -51,7 +51,26 @@ if ( ! is_wp_error( $invalid_count ) || null !== $inventory_items[0]['counted_qu
 	exit( 1 );
 }
 
+update_option( 'localcommerce_inventory_alert_settings', array( 'enabled' => 1, 'threshold' => 2 ), false );
 $count_saved = $inventory_manager->save_counted_quantity( $inventory_id, $inventory_product_id, '8' );
+$first_alert_ids = get_posts(
+	array(
+		'post_type'      => 'lc_stock_alert',
+		'post_status'    => 'private',
+		'posts_per_page' => -1,
+		'fields'         => 'ids',
+		'meta_query'     => array(
+			'relation' => 'AND',
+			array( 'key' => '_lc_alert_inventory_id', 'value' => (int) $inventory_id ),
+			array( 'key' => '_lc_alert_product_id', 'value' => (int) $inventory_product_id ),
+			array( 'key' => '_lc_alert_status', 'value' => 'active' ),
+		),
+	)
+);
+if ( is_wp_error( $count_saved ) || 8 !== (int) $count_saved['counted_quantity'] || 1 !== count( $first_alert_ids ) || 3 !== (int) get_post_meta( $first_alert_ids[0], '_lc_alert_delta', true ) || 2 !== (int) get_post_meta( $first_alert_ids[0], '_lc_alert_threshold', true ) ) {
+	fwrite( STDERR, "Un écart supérieur au seuil n'a pas déclenché une alerte active avec son seuil historisé." . PHP_EOL );
+	exit( 1 );
+}
 if ( is_wp_error( $count_saved ) || 8 !== (int) $count_saved['counted_quantity'] ) {
 	fwrite( STDERR, "L'enregistrement d'une quantité comptée a échoué." . PHP_EOL );
 	exit( 1 );
@@ -70,13 +89,31 @@ if ( ! is_wp_error( $conflicted_finalize ) || 'stock_inventory_conflict' !== $co
 
 $refreshed_quantity = $inventory_manager->refresh_inventory_line( $inventory_id, $inventory_product_id );
 $inventory_items    = get_post_meta( $inventory_id, '_lc_inventory_items', true );
+if ( 'resolved' !== get_post_meta( $first_alert_ids[0], '_lc_alert_status', true ) ) {
+	fwrite( STDERR, "L'alerte active n'a pas été résolue après l'actualisation du stock de référence." . PHP_EOL );
+	exit( 1 );
+}
 if ( is_wp_error( $refreshed_quantity ) || 6 !== (int) $refreshed_quantity || 6 !== (int) $inventory_items[0]['system_quantity'] || null !== $inventory_items[0]['counted_quantity'] ) {
 	fwrite( STDERR, "L'actualisation d'une ligne en conflit n'impose pas un nouveau comptage." . PHP_EOL );
 	exit( 1 );
 }
 
 $zero_count = $inventory_manager->save_counted_quantity( $inventory_id, $inventory_product_id, '0' );
-if ( is_wp_error( $zero_count ) || 0 !== (int) $zero_count['counted_quantity'] ) {
+$second_alert_ids = get_posts(
+	array(
+		'post_type'      => 'lc_stock_alert',
+		'post_status'    => 'private',
+		'posts_per_page' => -1,
+		'fields'         => 'ids',
+		'meta_query'     => array(
+			'relation' => 'AND',
+			array( 'key' => '_lc_alert_inventory_id', 'value' => (int) $inventory_id ),
+			array( 'key' => '_lc_alert_product_id', 'value' => (int) $inventory_product_id ),
+			array( 'key' => '_lc_alert_status', 'value' => 'active' ),
+		),
+	)
+);
+if ( is_wp_error( $zero_count ) || 0 !== (int) $zero_count['counted_quantity'] || 1 !== count( $second_alert_ids ) || -6 !== (int) get_post_meta( $second_alert_ids[0], '_lc_alert_delta', true ) ) {
 	fwrite( STDERR, "Un comptage physique égal à zéro doit être accepté." . PHP_EOL );
 	exit( 1 );
 }
@@ -86,6 +123,16 @@ if ( is_wp_error( $inventory_finalized ) || 'completed' !== get_post_meta( $inve
 	fwrite( STDERR, "La clôture n'a pas appliqué le bon écart au journal de stock." . PHP_EOL );
 	exit( 1 );
 }
+if ( 'resolved' !== get_post_meta( $first_alert_ids[0], '_lc_alert_status', true ) || 'closed' !== get_post_meta( $second_alert_ids[0], '_lc_alert_status', true ) ) {
+	fwrite( STDERR, "Le cycle de vie des alertes n'a pas conservé les états résolu et clôturé." . PHP_EOL );
+	exit( 1 );
+}
+$alert_summary = $inventory_manager->get_variance_alert_summary();
+if ( 0 !== (int) $alert_summary['active_count'] || 2 !== (int) $alert_summary['history_count'] || 2 !== (int) $alert_summary['threshold'] ) {
+	fwrite( STDERR, "Les indicateurs des alertes de stock sont incohérents." . PHP_EOL );
+	exit( 1 );
+}
+
 if ( ! is_wp_error( $inventory_manager->finalize_inventory( $inventory_id ) ) ) {
 	fwrite( STDERR, "Un inventaire clôturé a pu être appliqué une seconde fois." . PHP_EOL );
 	exit( 1 );

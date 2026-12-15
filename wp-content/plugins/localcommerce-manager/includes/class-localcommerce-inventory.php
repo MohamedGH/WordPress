@@ -49,6 +49,7 @@ final class LocalCommerce_Inventory {
 		add_action( 'admin_post_lc_cancel_inventory', array( $this, 'handle_cancel' ) );
 		add_action( 'admin_post_lc_export_inventory_csv', array( $this, 'export_inventory_csv' ) );
 		add_action( 'admin_post_lc_export_inventories_csv', array( $this, 'export_inventories_csv' ) );
+		add_action( 'admin_post_lc_save_inventory_alert_settings', array( $this, 'handle_save_alert_settings' ) );
 	}
 
 
@@ -100,6 +101,24 @@ final class LocalCommerce_Inventory {
 				'map_meta_cap'        => true,
 			)
 		);
+
+		register_post_type(
+			'lc_stock_alert',
+			array(
+				'labels' => array(
+					'name'          => __( 'Alertes d’écart de stock', 'localcommerce-manager' ),
+					'singular_name' => __( 'Alerte d’écart de stock', 'localcommerce-manager' ),
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'show_ui'             => false,
+				'show_in_rest'        => false,
+				'supports'            => array( 'title', 'author' ),
+				'capability_type'     => 'post',
+				'map_meta_cap'        => true,
+			)
+		);
 	}
 
 	/**
@@ -115,6 +134,14 @@ final class LocalCommerce_Inventory {
 			'manage_localcommerce',
 			'localcommerce-inventories',
 			array( $this, 'render_admin_page' )
+		);
+		add_submenu_page(
+			'localcommerce-manager',
+			__( 'Alertes d’écart de stock', 'localcommerce-manager' ),
+			__( 'Alertes de stock', 'localcommerce-manager' ),
+			'manage_localcommerce',
+			'localcommerce-inventory-alerts',
+			array( $this, 'render_alerts_page' )
 		);
 	}
 
@@ -190,6 +217,461 @@ final class LocalCommerce_Inventory {
 		if ( 1 === (int) $deleted ) {
 			wp_cache_delete( $lock['option_name'], 'options' );
 		}
+	}
+
+
+	/**
+	 * Paramètres globaux des alertes d'écart d'inventaire.
+	 *
+	 * @return array
+	 */
+	private function get_variance_alert_settings() {
+		$saved = get_option( 'localcommerce_inventory_alert_settings', array() );
+		$saved = is_array( $saved ) ? $saved : array();
+
+		return array(
+			'enabled'   => ! array_key_exists( 'enabled', $saved ) || ! empty( $saved['enabled'] ),
+			'threshold' => isset( $saved['threshold'] ) ? min( 1000000, absint( $saved['threshold'] ) ) : 5,
+		);
+	}
+
+	/**
+	 * Indicateurs des alertes d'écart.
+	 *
+	 * @return array
+	 */
+	public function get_variance_alert_summary() {
+		$active_query = new WP_Query(
+			array(
+				'post_type'              => 'lc_stock_alert',
+				'post_status'            => 'private',
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'meta_query'             => array(
+					array(
+						'key'   => '_lc_alert_status',
+						'value' => 'active',
+					),
+				),
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+		$counts   = wp_count_posts( 'lc_stock_alert' );
+		$settings = $this->get_variance_alert_settings();
+
+		return array(
+			'active_count'  => (int) $active_query->found_posts,
+			'history_count' => isset( $counts->private ) ? (int) $counts->private : 0,
+			'threshold'     => $settings['threshold'],
+			'enabled'       => $settings['enabled'],
+		);
+	}
+
+	/**
+	 * Récupère les alertes stock les plus récentes.
+	 *
+	 * @param string $status Statut à filtrer.
+	 * @param int    $limit Nombre maximal de lignes.
+	 * @return array
+	 */
+	private function get_variance_alert_records( $status = 'all', $limit = 100 ) {
+		$args = array(
+			'post_type'              => 'lc_stock_alert',
+			'post_status'            => 'private',
+			'posts_per_page'         => max( 1, min( 500, absint( $limit ) ) ),
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'update_post_meta_cache' => true,
+			'update_post_term_cache' => false,
+		);
+		if ( in_array( $status, array( 'active', 'resolved', 'closed', 'cancelled' ), true ) ) {
+			$args['meta_query'] = array(
+				array(
+					'key'   => '_lc_alert_status',
+					'value' => $status,
+				),
+			);
+		}
+
+		return get_posts( $args );
+	}
+
+	/**
+	 * Recherche une alerte encore active pour une ligne d'inventaire.
+	 *
+	 * @param int $inventory_id Inventaire.
+	 * @param int $product_id Produit.
+	 * @return int
+	 */
+	private function find_active_variance_alert( $inventory_id, $product_id ) {
+		$ids = get_posts(
+			array(
+				'post_type'              => 'lc_stock_alert',
+				'post_status'            => 'private',
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'meta_query'             => array(
+					'relation' => 'AND',
+					array(
+						'key'   => '_lc_alert_inventory_id',
+						'value' => absint( $inventory_id ),
+					),
+					array(
+						'key'   => '_lc_alert_product_id',
+						'value' => absint( $product_id ),
+					),
+					array(
+						'key'   => '_lc_alert_status',
+						'value' => 'active',
+					),
+				),
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+
+		return $ids ? absint( $ids[0] ) : 0;
+	}
+
+	/**
+	 * Ajoute un événement historisé à une alerte.
+	 *
+	 * @param int    $alert_id Alerte.
+	 * @param string $type Type d'événement.
+	 * @param string $reason Motif facultatif.
+	 * @return void
+	 */
+	private function append_variance_alert_event( $alert_id, $type, $reason = '' ) {
+		$history = get_post_meta( $alert_id, '_lc_alert_history', true );
+		$history = is_array( $history ) ? $history : array();
+		$history[] = array(
+			'type'             => sanitize_key( $type ),
+			'at'               => current_time( 'mysql' ),
+			'user_id'          => get_current_user_id(),
+			'system_quantity'  => (int) get_post_meta( $alert_id, '_lc_alert_system_quantity', true ),
+			'counted_quantity' => (int) get_post_meta( $alert_id, '_lc_alert_counted_quantity', true ),
+			'delta'            => (int) get_post_meta( $alert_id, '_lc_alert_delta', true ),
+			'threshold'        => (int) get_post_meta( $alert_id, '_lc_alert_threshold', true ),
+			'reason'           => sanitize_text_field( $reason ),
+		);
+		if ( 100 < count( $history ) ) {
+			$history = array_slice( $history, -100 );
+		}
+		update_post_meta( $alert_id, '_lc_alert_history', $history );
+	}
+
+	/**
+	 * Change le statut d'une alerte active sans effacer son historique.
+	 *
+	 * @param int    $alert_id Alerte.
+	 * @param string $status Nouveau statut.
+	 * @param string $reason Motif.
+	 * @return void
+	 */
+	private function finish_variance_alert( $alert_id, $status, $reason ) {
+		if ( ! $alert_id || ! in_array( $status, array( 'resolved', 'closed', 'cancelled' ), true ) ) {
+			return;
+		}
+		if ( 'active' !== get_post_meta( $alert_id, '_lc_alert_status', true ) ) {
+			return;
+		}
+		update_post_meta( $alert_id, '_lc_alert_status', $status );
+		update_post_meta( $alert_id, '_lc_alert_finished_at', current_time( 'mysql' ) );
+		update_post_meta( $alert_id, '_lc_alert_finished_by', get_current_user_id() );
+		$this->append_variance_alert_event( $alert_id, $status, $reason );
+	}
+
+	/**
+	 * Ferme les alertes actives d'un inventaire annulé.
+	 *
+	 * @param int    $inventory_id Inventaire.
+	 * @param string $status Statut final.
+	 * @param string $reason Motif.
+	 * @return void
+	 */
+	private function finish_inventory_variance_alerts( $inventory_id, $status, $reason ) {
+		$alert_ids = get_posts(
+			array(
+				'post_type'              => 'lc_stock_alert',
+				'post_status'            => 'private',
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'meta_query'             => array(
+					'relation' => 'AND',
+					array(
+						'key'   => '_lc_alert_inventory_id',
+						'value' => absint( $inventory_id ),
+					),
+					array(
+						'key'   => '_lc_alert_status',
+						'value' => 'active',
+					),
+				),
+			)
+		);
+		foreach ( $alert_ids as $alert_id ) {
+			$this->finish_variance_alert( absint( $alert_id ), $status, $reason );
+		}
+	}
+
+	/**
+	 * Crée, actualise ou résout l'alerte associée à un comptage.
+	 *
+	 * Le seuil est appliqué à la valeur absolue de l'écart : les manques et surplus
+	 * sont donc détectés, avec une comparaison stricte (écart > seuil).
+	 *
+	 * @param int   $inventory_id Inventaire.
+	 * @param array $item Ligne comptée.
+	 * @return void
+	 */
+	private function sync_variance_alert( $inventory_id, $item ) {
+		$product_id = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
+		if ( ! $product_id || ! array_key_exists( 'counted_quantity', $item ) || null === $item['counted_quantity'] ) {
+			return;
+		}
+
+		$settings = $this->get_variance_alert_settings();
+		if ( ! $settings['enabled'] ) {
+			return;
+		}
+
+		$threshold = $settings['threshold'];
+		$system    = isset( $item['system_quantity'] ) ? absint( $item['system_quantity'] ) : 0;
+		$counted   = absint( $item['counted_quantity'] );
+		$delta     = $counted - $system;
+		$alert_id  = $this->find_active_variance_alert( $inventory_id, $product_id );
+
+		if ( abs( $delta ) <= $threshold ) {
+			if ( $alert_id ) {
+				$this->finish_variance_alert( $alert_id, 'resolved', __( 'Le nouvel écart est repassé sous le seuil configuré.', 'localcommerce-manager' ) );
+			}
+			return;
+		}
+
+		$is_new = false;
+		if ( ! $alert_id ) {
+			$alert_id = wp_insert_post(
+				array(
+					'post_type'   => 'lc_stock_alert',
+					'post_status' => 'private',
+					'post_title'  => sprintf(
+						/* translators: 1: product name, 2: inventory reference. */
+						__( 'Écart de stock — %1$s — LC-INV-%2$06d', 'localcommerce-manager' ),
+						isset( $item['product_name'] ) ? sanitize_text_field( $item['product_name'] ) : __( 'Produit', 'localcommerce-manager' ),
+						absint( $inventory_id )
+					),
+					'post_author' => get_current_user_id(),
+				),
+				true
+			);
+			if ( is_wp_error( $alert_id ) || ! $alert_id ) {
+				return;
+			}
+			$is_new = true;
+			update_post_meta( $alert_id, '_lc_alert_inventory_id', absint( $inventory_id ) );
+			update_post_meta( $alert_id, '_lc_alert_product_id', $product_id );
+			update_post_meta( $alert_id, '_lc_alert_product_name', isset( $item['product_name'] ) ? sanitize_text_field( $item['product_name'] ) : '' );
+			update_post_meta( $alert_id, '_lc_alert_reference', sprintf( 'LC-INV-%06d', absint( $inventory_id ) ) );
+			update_post_meta( $alert_id, '_lc_alert_detected_at', current_time( 'mysql' ) );
+			update_post_meta( $alert_id, '_lc_alert_detected_by', get_current_user_id() );
+			update_post_meta( $alert_id, '_lc_alert_status', 'active' );
+		}
+
+		$previous_delta = $is_new ? null : (int) get_post_meta( $alert_id, '_lc_alert_delta', true );
+		$previous_count = $is_new ? null : (int) get_post_meta( $alert_id, '_lc_alert_counted_quantity', true );
+		$previous_limit = $is_new ? null : (int) get_post_meta( $alert_id, '_lc_alert_threshold', true );
+		update_post_meta( $alert_id, '_lc_alert_threshold', $threshold );
+		update_post_meta( $alert_id, '_lc_alert_system_quantity', $system );
+		update_post_meta( $alert_id, '_lc_alert_counted_quantity', $counted );
+		update_post_meta( $alert_id, '_lc_alert_delta', $delta );
+		update_post_meta( $alert_id, '_lc_alert_magnitude', abs( $delta ) );
+		update_post_meta( $alert_id, '_lc_alert_last_seen_at', current_time( 'mysql' ) );
+
+		if ( $is_new ) {
+			$this->append_variance_alert_event( $alert_id, 'triggered', __( 'Écart supérieur au seuil configuré.', 'localcommerce-manager' ) );
+		} elseif ( $previous_delta !== $delta || $previous_count !== $counted || $previous_limit !== $threshold ) {
+			$this->append_variance_alert_event( $alert_id, 'updated', __( 'Comptage ou seuil actualisé pendant l’inventaire.', 'localcommerce-manager' ) );
+		}
+	}
+
+	/**
+	 * Enregistre le nouveau seuil global des alertes.
+	 *
+	 * @return void
+	 */
+	public function handle_save_alert_settings() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne pouvez pas modifier les alertes de stock.', 'localcommerce-manager' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'lc_save_inventory_alert_settings', 'lc_inventory_alert_nonce' );
+
+		$raw_threshold = isset( $_POST['threshold'] ) && is_scalar( $_POST['threshold'] ) ? trim( (string) wp_unslash( $_POST['threshold'] ) ) : '';
+		if ( ! preg_match( '/^(0|[1-9][0-9]{0,6})$/D', $raw_threshold ) || 1000000 < (int) $raw_threshold ) {
+			wp_safe_redirect( add_query_arg( 'alert_notice', 'invalid', admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ) );
+			exit;
+		}
+
+		update_option(
+			'localcommerce_inventory_alert_settings',
+			array(
+				'enabled'   => isset( $_POST['enabled'] ) && '1' === (string) wp_unslash( $_POST['enabled'] ) ? 1 : 0,
+				'threshold' => (int) $raw_threshold,
+			),
+			false
+		);
+		wp_safe_redirect( add_query_arg( 'alert_notice', 'saved', admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Affiche la configuration et l'historique des alertes d'écart.
+	 *
+	 * @return void
+	 */
+	public function render_alerts_page() {
+		if ( ! current_user_can( 'manage_localcommerce' ) ) {
+			wp_die( esc_html__( 'Vous ne disposez pas des droits nécessaires.', 'localcommerce-manager' ) );
+		}
+
+		$settings = $this->get_variance_alert_settings();
+		$summary  = $this->get_variance_alert_summary();
+		$filter   = isset( $_GET['status'] ) && is_string( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'all';
+		if ( ! in_array( $filter, array( 'all', 'active', 'resolved', 'closed', 'cancelled' ), true ) ) {
+			$filter = 'all';
+		}
+		$alerts = $this->get_variance_alert_records( $filter, 100 );
+		$notice = isset( $_GET['alert_notice'] ) && is_string( $_GET['alert_notice'] ) ? sanitize_key( wp_unslash( $_GET['alert_notice'] ) ) : '';
+		$status_labels = array(
+			'active'    => __( 'À traiter', 'localcommerce-manager' ),
+			'resolved'  => __( 'Résolue', 'localcommerce-manager' ),
+			'closed'    => __( 'Clôturée', 'localcommerce-manager' ),
+			'cancelled' => __( 'Annulée', 'localcommerce-manager' ),
+		);
+		$event_labels = array(
+			'triggered' => __( 'Alerte déclenchée', 'localcommerce-manager' ),
+			'updated'   => __( 'Alerte actualisée', 'localcommerce-manager' ),
+			'resolved'  => __( 'Écart repassé sous le seuil', 'localcommerce-manager' ),
+			'closed'    => __( 'Inventaire clôturé', 'localcommerce-manager' ),
+			'cancelled' => __( 'Inventaire annulé', 'localcommerce-manager' ),
+		);
+		?>
+		<div class="wrap lc-admin lc-inventory-alerts">
+			<header class="lc-page-header">
+				<div>
+					<p class="lc-eyebrow"><?php esc_html_e( 'SURVEILLANCE DU STOCK', 'localcommerce-manager' ); ?></p>
+					<h1><?php esc_html_e( 'Alertes d’écart de stock', 'localcommerce-manager' ); ?></h1>
+					<p><?php esc_html_e( 'Repérez les manques et surplus importants constatés pendant les inventaires, puis consultez leur historique.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventories' ) ); ?>"><?php esc_html_e( 'Retour aux inventaires', 'localcommerce-manager' ); ?></a>
+			</header>
+
+			<?php if ( 'saved' === $notice ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Les paramètres des alertes ont été enregistrés.', 'localcommerce-manager' ); ?></p></div>
+			<?php elseif ( 'invalid' === $notice ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le seuil doit être un entier compris entre 0 et 1 000 000.', 'localcommerce-manager' ); ?></p></div>
+			<?php endif; ?>
+
+			<section class="lc-stock-summary lc-inventory-alerts__summary" aria-label="<?php esc_attr_e( 'Indicateurs des alertes', 'localcommerce-manager' ); ?>">
+				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number" data-alert-active-count><?php echo esc_html( number_format_i18n( $summary['active_count'] ) ); ?></p></div>
+				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes historisées', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number" data-alert-history-count><?php echo esc_html( number_format_i18n( $summary['history_count'] ) ); ?></p></div>
+				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Seuil actuel', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $summary['threshold'] ) ); ?> <?php esc_html_e( 'unité(s)', 'localcommerce-manager' ); ?></p></div>
+			</section>
+
+			<section class="lc-form-card lc-inventory-alerts__settings" aria-labelledby="lc-inventory-alerts-settings-title">
+				<h2 id="lc-inventory-alerts-settings-title"><?php esc_html_e( 'Configuration des alertes', 'localcommerce-manager' ); ?></h2>
+				<p><?php esc_html_e( 'Une alerte se déclenche lorsque la valeur absolue de l’écart dépasse strictement le seuil (manque ou surplus). Un seuil de 0 signale tout écart non nul.', 'localcommerce-manager' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="lc_save_inventory_alert_settings">
+					<?php wp_nonce_field( 'lc_save_inventory_alert_settings', 'lc_inventory_alert_nonce' ); ?>
+					<p class="lc-inventory-alerts__enabled">
+						<label><input type="checkbox" name="enabled" value="1" <?php checked( $settings['enabled'] ); ?>> <?php esc_html_e( 'Activer les alertes lors de l’enregistrement d’un comptage', 'localcommerce-manager' ); ?></label>
+					</p>
+					<p class="lc-inventory-alerts__threshold">
+						<label for="lc-inventory-alert-threshold"><?php esc_html_e( 'Seuil d’écart (unités)', 'localcommerce-manager' ); ?></label>
+						<input id="lc-inventory-alert-threshold" type="number" name="threshold" min="0" max="1000000" step="1" value="<?php echo esc_attr( (string) $settings['threshold'] ); ?>" required>
+					</p>
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Enregistrer les paramètres', 'localcommerce-manager' ); ?></button>
+				</form>
+				<p class="description"><?php esc_html_e( 'Le seuil appliqué à chaque événement est conservé dans son historique. Les alertes déjà créées ne sont pas effacées lorsque vous modifiez les paramètres.', 'localcommerce-manager' ); ?></p>
+			</section>
+
+			<section class="lc-form-card lc-inventory-alerts__history" aria-labelledby="lc-inventory-alerts-history-title">
+				<div class="lc-dashboard-section__heading">
+					<h2 id="lc-inventory-alerts-history-title"><?php esc_html_e( 'Historique des alertes', 'localcommerce-manager' ); ?></h2>
+					<p><?php esc_html_e( 'Les alertes résolues, clôturées ou annulées sont conservées pour audit.', 'localcommerce-manager' ); ?></p>
+				</div>
+				<form class="lc-inventory-alerts__filter" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+					<input type="hidden" name="page" value="localcommerce-inventory-alerts">
+					<label for="lc-inventory-alert-status"><?php esc_html_e( 'Afficher', 'localcommerce-manager' ); ?></label>
+					<select id="lc-inventory-alert-status" name="status">
+						<option value="all" <?php selected( 'all', $filter ); ?>><?php esc_html_e( 'Toutes les alertes', 'localcommerce-manager' ); ?></option>
+						<option value="active" <?php selected( 'active', $filter ); ?>><?php esc_html_e( 'À traiter', 'localcommerce-manager' ); ?></option>
+						<option value="resolved" <?php selected( 'resolved', $filter ); ?>><?php esc_html_e( 'Résolues', 'localcommerce-manager' ); ?></option>
+						<option value="closed" <?php selected( 'closed', $filter ); ?>><?php esc_html_e( 'Clôturées', 'localcommerce-manager' ); ?></option>
+						<option value="cancelled" <?php selected( 'cancelled', $filter ); ?>><?php esc_html_e( 'Annulées', 'localcommerce-manager' ); ?></option>
+					</select>
+					<button type="submit" class="button"><?php esc_html_e( 'Filtrer', 'localcommerce-manager' ); ?></button>
+				</form>
+
+				<?php if ( $alerts ) : ?>
+					<div class="lc-table-wrap lc-inventory-alerts__table-wrap">
+						<table class="widefat striped lc-inventory-alerts__table" data-inventory-alert-history>
+							<thead><tr><th><?php esc_html_e( 'Détection', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Inventaire', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Stock théorique', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Compté', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Écart', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Seuil', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Événements', 'localcommerce-manager' ); ?></th></tr></thead>
+							<tbody>
+								<?php foreach ( $alerts as $alert ) : ?>
+									<?php
+									$alert_id = absint( $alert->ID );
+									$alert_status = (string) get_post_meta( $alert_id, '_lc_alert_status', true );
+									$alert_delta = (int) get_post_meta( $alert_id, '_lc_alert_delta', true );
+									$alert_history = get_post_meta( $alert_id, '_lc_alert_history', true );
+									$alert_history = is_array( $alert_history ) ? $alert_history : array();
+									$inventory_id = absint( get_post_meta( $alert_id, '_lc_alert_inventory_id', true ) );
+									$delta_label = ( $alert_delta > 0 ? '+' : '' ) . number_format_i18n( $alert_delta );
+									$reference = (string) get_post_meta( $alert_id, '_lc_alert_reference', true );
+									$inventory_url = add_query_arg( 'page', 'localcommerce-inventories', admin_url( 'admin.php' ) ) . '#lc-inventory-' . $inventory_id;
+									?>
+									<tr data-alert-row data-alert-status="<?php echo esc_attr( $alert_status ); ?>">
+										<td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) get_post_meta( $alert_id, '_lc_alert_detected_at', true ) ) ); ?></td>
+										<td><?php echo esc_html( (string) get_post_meta( $alert_id, '_lc_alert_product_name', true ) ); ?><br><small>#<?php echo esc_html( (string) get_post_meta( $alert_id, '_lc_alert_product_id', true ) ); ?></small></td>
+										<td><a href="<?php echo esc_url( $inventory_url ); ?>"><?php echo esc_html( $reference ); ?></a></td>
+										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_system_quantity', true ) ) ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_counted_quantity', true ) ) ); ?></td>
+										<td class="lc-inventory-alerts__delta"><?php echo esc_html( $delta_label ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_threshold', true ) ) ); ?></td>
+										<td><span class="lc-inventory-alert-status lc-inventory-alert-status--<?php echo esc_attr( $alert_status ); ?>"><?php echo esc_html( isset( $status_labels[ $alert_status ] ) ? $status_labels[ $alert_status ] : __( 'Inconnu', 'localcommerce-manager' ) ); ?></span></td>
+										<td>
+											<details class="lc-inventory-alerts__events">
+												<summary><?php echo esc_html( sprintf( _n( '%s événement', '%s événements', count( $alert_history ), 'localcommerce-manager' ), number_format_i18n( count( $alert_history ) ) ) ); ?></summary>
+												<ol>
+													<?php foreach ( $alert_history as $event ) : ?>
+														<?php
+														$event_type = isset( $event['type'] ) ? sanitize_key( $event['type'] ) : '';
+														$event_delta = isset( $event['delta'] ) ? (int) $event['delta'] : 0;
+														$event_delta_label = ( $event_delta > 0 ? '+' : '' ) . number_format_i18n( $event_delta );
+														?>
+														<li>
+															<strong><?php echo esc_html( isset( $event_labels[ $event_type ] ) ? $event_labels[ $event_type ] : __( 'Mise à jour', 'localcommerce-manager' ) ); ?></strong>
+															<small><?php echo esc_html( isset( $event['at'] ) ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $event['at'] ) : '' ); ?></small>
+															<small><?php echo esc_html( sprintf( __( 'Théorique : %1$s · compté : %2$s · écart : %3$s · seuil : %4$s', 'localcommerce-manager' ), number_format_i18n( isset( $event['system_quantity'] ) ? (int) $event['system_quantity'] : 0 ), number_format_i18n( isset( $event['counted_quantity'] ) ? (int) $event['counted_quantity'] : 0 ), $event_delta_label, number_format_i18n( isset( $event['threshold'] ) ? (int) $event['threshold'] : 0 ) ) ); ?></small>
+															<?php if ( ! empty( $event['reason'] ) ) : ?><span><?php echo esc_html( $event['reason'] ); ?></span><?php endif; ?>
+														</li>
+													<?php endforeach; ?>
+												</ol>
+											</details>
+										</td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					</div>
+				<?php else : ?>
+					<div class="lc-empty-state"><p><?php esc_html_e( 'Aucune alerte ne correspond à ce filtre. Les alertes apparaîtront lorsqu’un comptage dépassera le seuil configuré.', 'localcommerce-manager' ); ?></p></div>
+				<?php endif; ?>
+				<p class="description"><?php esc_html_e( 'Les 100 alertes les plus récentes sont affichées. Chaque ligne conserve le seuil, le comptage et les changements de statut.', 'localcommerce-manager' ); ?></p>
+			</section>
+		</div>
+		<?php
 	}
 
 	/**
@@ -354,6 +836,7 @@ final class LocalCommerce_Inventory {
 				$items[ $index ]['counted_by']       = get_current_user_id();
 				unset( $items[ $index ]['last_error'] );
 				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+				$this->sync_variance_alert( $inventory_id, $items[ $index ] );
 
 				return array(
 					'product_id'       => $product_id,
@@ -420,6 +903,7 @@ final class LocalCommerce_Inventory {
 				$items[ $index ]['counted_quantity'] = null;
 				unset( $items[ $index ]['counted_at'], $items[ $index ]['counted_by'], $items[ $index ]['last_error'] );
 				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+				$this->finish_variance_alert( $this->find_active_variance_alert( $inventory_id, $product_id ), 'resolved', __( 'Le stock de référence a été actualisé ; un nouveau comptage est requis.', 'localcommerce-manager' ) );
 
 				return $current_quantity;
 			}
@@ -505,6 +989,7 @@ final class LocalCommerce_Inventory {
 					++$adjusted_count;
 				}
 				update_post_meta( $inventory_id, '_lc_inventory_items', $items );
+				$this->finish_variance_alert( $this->find_active_variance_alert( $inventory_id, $product_id ), 'closed', __( 'L’écart a été intégré au stock lors de la clôture de l’inventaire.', 'localcommerce-manager' ) );
 			}
 
 			update_post_meta( $inventory_id, '_lc_inventory_status', 'completed' );
@@ -555,6 +1040,7 @@ final class LocalCommerce_Inventory {
 			}
 			update_post_meta( $inventory_id, '_lc_inventory_status', 'cancelled' );
 			update_post_meta( $inventory_id, '_lc_inventory_cancelled_at', current_time( 'mysql' ) );
+			$this->finish_inventory_variance_alerts( $inventory_id, 'cancelled', __( 'L’inventaire a été annulé avant rapprochement.', 'localcommerce-manager' ) );
 			return true;
 		} finally {
 			$this->release_lock( $lock );
@@ -1198,6 +1684,8 @@ final class LocalCommerce_Inventory {
 			'completed' => __( 'Clôturé', 'localcommerce-manager' ),
 			'cancelled' => __( 'Annulé', 'localcommerce-manager' ),
 		);
+		$alert_settings = $this->get_variance_alert_settings();
+		$alert_summary  = $this->get_variance_alert_summary();
 		?>
 		<div class="wrap lc-admin lc-inventories">
 			<header class="lc-page-header lc-inventory-header">
@@ -1210,6 +1698,12 @@ final class LocalCommerce_Inventory {
 			</header>
 
 			<?php $this->render_notice(); ?>
+
+			<section class="lc-stock-summary lc-inventory-alerts__quick-summary" aria-label="<?php esc_attr_e( 'Indicateurs des alertes de stock', 'localcommerce-manager' ); ?>">
+				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $alert_summary['active_count'] ) ); ?></p></div>
+				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Seuil actif', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $alert_summary['threshold'] ) ); ?> <?php esc_html_e( 'unité(s)', 'localcommerce-manager' ); ?></p></div>
+				<div class="lc-inventory-alerts__quick-link"><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ); ?>"><?php esc_html_e( 'Configurer et consulter les alertes', 'localcommerce-manager' ); ?></a></div>
+			</section>
 
 
 			<section class="lc-form-card lc-inventory-export-all" aria-labelledby="lc-inventory-export-all-title">
@@ -1422,6 +1916,9 @@ final class LocalCommerce_Inventory {
 													<p class="lc-inventory-success"><?php echo esc_html( sprintf( __( 'Compté : %1$s · Écart appliqué : %2$s', 'localcommerce-manager' ), number_format_i18n( $counted_quantity ), ( $line_delta > 0 ? '+' : '' ) . number_format_i18n( $line_delta ) ) ); ?></p>
 												<?php elseif ( null !== $counted_quantity ) : ?>
 													<p class="lc-inventory-counted"><?php echo esc_html( sprintf( __( 'Comptage enregistré : %s · Écart à appliquer : %s', 'localcommerce-manager' ), number_format_i18n( $counted_quantity ), ( $line_delta > 0 ? '+' : '' ) . number_format_i18n( $line_delta ) ) ); ?></p>
+												<?php endif; ?>
+												<?php if ( $alert_settings['enabled'] && null !== $line_delta && abs( $line_delta ) > $alert_settings['threshold'] ) : ?>
+													<p class="lc-inventory-alert"><?php echo esc_html( sprintf( __( 'Alerte d’écart : %1$s unité(s), au-dessus du seuil de %2$s.', 'localcommerce-manager' ), ( $line_delta > 0 ? '+' : '' ) . number_format_i18n( $line_delta ), number_format_i18n( $alert_settings['threshold'] ) ) ); ?></p>
 												<?php endif; ?>
 											</div>
 

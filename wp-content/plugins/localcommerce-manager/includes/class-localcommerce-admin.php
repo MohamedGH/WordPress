@@ -340,6 +340,7 @@ final class LocalCommerce_Admin {
 		$inquiry_count  = isset( $inquiry_counts->private ) ? (int) $inquiry_counts->private : 0;
 		$product_counts = wp_count_posts( 'lc_product' );
 		$product_count  = isset( $product_counts->publish ) ? (int) $product_counts->publish : 0;
+		$variance_alerts = LocalCommerce_Inventory::instance()->get_variance_alert_summary();
 		?>
 		<div class="wrap lc-admin lc-dashboard">
 			<header class="lc-page-header lc-dashboard-header">
@@ -371,6 +372,7 @@ final class LocalCommerce_Admin {
 					<div class="lc-stat"><span><?php esc_html_e( 'Offres publiées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $offer_count ) ); ?></strong></div>
 					<div class="lc-stat"><span><?php esc_html_e( 'Pertes déclarées', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $loss_count ) ); ?></strong></div>
 					<div class="lc-stat"><span><?php esc_html_e( 'Demandes clients', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $inquiry_count ) ); ?></strong></div>
+					<a class="lc-stat lc-stat--link" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ); ?>" data-inventory-alert-active-count><span><?php esc_html_e( 'Alertes d’écart à traiter', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $variance_alerts['active_count'] ) ); ?></strong></a>
 				</div>
 			</section>
 
@@ -415,6 +417,13 @@ final class LocalCommerce_Admin {
 						admin_url( 'admin.php?page=localcommerce-inventories' ),
 						__( 'Réaliser un inventaire', 'localcommerce-manager' ),
 						'clipboard'
+					);
+					$this->render_action_card(
+						__( 'Alertes d’écart de stock', 'localcommerce-manager' ),
+						__( 'Configurez un seuil de détection et consultez les alertes actives, résolues et clôturées.', 'localcommerce-manager' ),
+						admin_url( 'admin.php?page=localcommerce-inventory-alerts' ),
+						__( 'Gérer les alertes', 'localcommerce-manager' ),
+						'warning'
 					);
 					$this->render_action_card(
 						__( 'Approvisionnement', 'localcommerce-manager' ),
