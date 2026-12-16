@@ -699,6 +699,7 @@ final class LocalCommerce_Inventory {
 						<button type="submit" class="button"><?php esc_html_e( 'Appliquer', 'localcommerce-manager' ); ?></button>
 					</form>
 					<label class="lc-inventory-alerts__search" for="lc-inventory-alert-search">
+						<span class="screen-reader-text"><?php esc_html_e( 'Rechercher une alerte', 'localcommerce-manager' ); ?></span>
 						<span class="dashicons dashicons-search" aria-hidden="true"></span>
 						<input id="lc-inventory-alert-search" type="search" data-alert-search placeholder="<?php esc_attr_e( 'Produit, référence ou identifiant…', 'localcommerce-manager' ); ?>">
 					</label>
