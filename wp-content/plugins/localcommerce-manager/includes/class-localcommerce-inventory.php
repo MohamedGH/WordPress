@@ -42,6 +42,7 @@ final class LocalCommerce_Inventory {
 		add_action( 'init', array( $this, 'register_post_type' ), 26 );
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 46 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_comparison_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_alert_assets' ) );
 		add_action( 'admin_post_lc_create_inventory', array( $this, 'handle_create' ) );
 		add_action( 'admin_post_lc_save_inventory_count', array( $this, 'handle_save_count' ) );
 		add_action( 'admin_post_lc_refresh_inventory_line', array( $this, 'handle_refresh_line' ) );
@@ -72,6 +73,31 @@ final class LocalCommerce_Inventory {
 		wp_enqueue_script(
 			'localcommerce-inventory-comparison',
 			LOCALCOMMERCE_MANAGER_URL . 'assets/js/inventory-comparison.js',
+			array(),
+			$version,
+			true
+		);
+	}
+
+	/**
+	 * Charge la recherche des alertes uniquement sur leur écran d'administration.
+	 *
+	 * @param string $hook_suffix Identifiant de l'écran WordPress.
+	 * @return void
+	 */
+	public function enqueue_alert_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'localcommerce-inventory-alerts' ) || ! current_user_can( 'manage_localcommerce' ) ) {
+			return;
+		}
+
+		$script_path = LOCALCOMMERCE_MANAGER_PATH . 'assets/js/inventory-alerts.js';
+		$version     = LOCALCOMMERCE_MANAGER_VERSION;
+		if ( file_exists( $script_path ) ) {
+			$version .= '.' . (string) filemtime( $script_path );
+		}
+		wp_enqueue_script(
+			'localcommerce-inventory-alerts',
+			LOCALCOMMERCE_MANAGER_URL . 'assets/js/inventory-alerts.js',
 			array(),
 			$version,
 			true
@@ -355,9 +381,6 @@ final class LocalCommerce_Inventory {
 			'threshold'        => (int) get_post_meta( $alert_id, '_lc_alert_threshold', true ),
 			'reason'           => sanitize_text_field( $reason ),
 		);
-		if ( 100 < count( $history ) ) {
-			$history = array_slice( $history, -100 );
-		}
 		update_post_meta( $alert_id, '_lc_alert_history', $history );
 	}
 
@@ -433,6 +456,11 @@ final class LocalCommerce_Inventory {
 
 		$settings = $this->get_variance_alert_settings();
 		if ( ! $settings['enabled'] ) {
+			$this->finish_variance_alert(
+				$this->find_active_variance_alert( $inventory_id, $product_id ),
+				'resolved',
+				__( 'Les alertes ont été désactivées dans les paramètres.', 'localcommerce-manager' )
+			);
 			return;
 		}
 
@@ -556,14 +584,23 @@ final class LocalCommerce_Inventory {
 			'cancelled' => __( 'Inventaire annulé', 'localcommerce-manager' ),
 		);
 		?>
-		<div class="wrap lc-admin lc-inventory-alerts">
-			<header class="lc-page-header">
-				<div>
+		<div class="wrap lc-admin lc-inventory-alerts" data-inventory-alert-page>
+			<header class="lc-page-header lc-inventory-alerts__header">
+				<div class="lc-inventory-alerts__header-copy">
 					<p class="lc-eyebrow"><?php esc_html_e( 'SURVEILLANCE DU STOCK', 'localcommerce-manager' ); ?></p>
 					<h1><?php esc_html_e( 'Alertes d’écart de stock', 'localcommerce-manager' ); ?></h1>
-					<p><?php esc_html_e( 'Repérez les manques et surplus importants constatés pendant les inventaires, puis consultez leur historique.', 'localcommerce-manager' ); ?></p>
+					<p><?php esc_html_e( 'Repérez rapidement les manques et surplus importants détectés pendant vos inventaires.', 'localcommerce-manager' ); ?></p>
 				</div>
-				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventories' ) ); ?>"><?php esc_html_e( 'Retour aux inventaires', 'localcommerce-manager' ); ?></a>
+				<div class="lc-inventory-alerts__header-actions">
+					<span class="lc-inventory-alerts__monitor-state <?php echo $settings['enabled'] ? 'is-enabled' : 'is-disabled'; ?>">
+						<span aria-hidden="true"></span>
+						<?php echo $settings['enabled'] ? esc_html__( 'Surveillance activée', 'localcommerce-manager' ) : esc_html__( 'Surveillance désactivée', 'localcommerce-manager' ); ?>
+					</span>
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventories' ) ); ?>">
+						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+						<?php esc_html_e( 'Voir les inventaires', 'localcommerce-manager' ); ?>
+					</a>
+				</div>
 			</header>
 
 			<?php if ( 'saved' === $notice ) : ?>
@@ -572,108 +609,191 @@ final class LocalCommerce_Inventory {
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le seuil doit être un entier compris entre 0 et 1 000 000.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 
-			<section class="lc-stock-summary lc-inventory-alerts__summary" aria-label="<?php esc_attr_e( 'Indicateurs des alertes', 'localcommerce-manager' ); ?>">
-				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number" data-alert-active-count><?php echo esc_html( number_format_i18n( $summary['active_count'] ) ); ?></p></div>
-				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes historisées', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number" data-alert-history-count><?php echo esc_html( number_format_i18n( $summary['history_count'] ) ); ?></p></div>
-				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Seuil actuel', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $summary['threshold'] ) ); ?> <?php esc_html_e( 'unité(s)', 'localcommerce-manager' ); ?></p></div>
+			<section class="lc-inventory-alerts__summary" aria-label="<?php esc_attr_e( 'Indicateurs des alertes', 'localcommerce-manager' ); ?>">
+				<a class="lc-inventory-alert-kpi lc-inventory-alert-kpi--active" href="<?php echo esc_url( add_query_arg( array( 'page' => 'localcommerce-inventory-alerts', 'status' => 'active' ), admin_url( 'admin.php' ) ) ); ?>">
+					<span class="lc-inventory-alert-kpi__icon dashicons dashicons-warning" aria-hidden="true"></span>
+					<span class="lc-inventory-alert-kpi__content">
+						<span><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></span>
+						<strong data-alert-active-count><?php echo esc_html( number_format_i18n( $summary['active_count'] ) ); ?></strong>
+						<small><?php esc_html_e( 'Écarts encore au-dessus du seuil', 'localcommerce-manager' ); ?></small>
+					</span>
+					<span class="dashicons dashicons-arrow-right-alt2 lc-inventory-alert-kpi__arrow" aria-hidden="true"></span>
+				</a>
+				<div class="lc-inventory-alert-kpi">
+					<span class="lc-inventory-alert-kpi__icon dashicons dashicons-backup" aria-hidden="true"></span>
+					<span class="lc-inventory-alert-kpi__content">
+						<span><?php esc_html_e( 'Alertes historisées', 'localcommerce-manager' ); ?></span>
+						<strong data-alert-history-count><?php echo esc_html( number_format_i18n( $summary['history_count'] ) ); ?></strong>
+						<small><?php esc_html_e( 'Déclenchements conservés', 'localcommerce-manager' ); ?></small>
+					</span>
+				</div>
+				<div class="lc-inventory-alert-kpi">
+					<span class="lc-inventory-alert-kpi__icon dashicons dashicons-filter" aria-hidden="true"></span>
+					<span class="lc-inventory-alert-kpi__content">
+						<span><?php esc_html_e( 'Seuil de déclenchement', 'localcommerce-manager' ); ?></span>
+						<strong><?php echo esc_html( number_format_i18n( $summary['threshold'] ) ); ?><small class="lc-inventory-alert-kpi__unit"><?php esc_html_e( 'unités', 'localcommerce-manager' ); ?></small></strong>
+						<small><?php esc_html_e( 'Même règle pour les manques et surplus', 'localcommerce-manager' ); ?></small>
+					</span>
+				</div>
 			</section>
 
 			<section class="lc-form-card lc-inventory-alerts__settings" aria-labelledby="lc-inventory-alerts-settings-title">
-				<h2 id="lc-inventory-alerts-settings-title"><?php esc_html_e( 'Configuration des alertes', 'localcommerce-manager' ); ?></h2>
-				<p><?php esc_html_e( 'Une alerte se déclenche lorsque la valeur absolue de l’écart dépasse strictement le seuil (manque ou surplus). Un seuil de 0 signale tout écart non nul.', 'localcommerce-manager' ); ?></p>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<div class="lc-inventory-alerts__section-heading">
+					<div>
+						<p class="lc-eyebrow"><?php esc_html_e( 'RÈGLES DE DÉTECTION', 'localcommerce-manager' ); ?></p>
+						<h2 id="lc-inventory-alerts-settings-title"><?php esc_html_e( 'Configurer les alertes', 'localcommerce-manager' ); ?></h2>
+						<p><?php esc_html_e( 'Choisissez l’écart à partir duquel une vérification devient nécessaire.', 'localcommerce-manager' ); ?></p>
+					</div>
+					<span class="lc-inventory-alerts__settings-tag"><?php esc_html_e( 'Paramètre global', 'localcommerce-manager' ); ?></span>
+				</div>
+				<form class="lc-inventory-alerts__settings-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="lc_save_inventory_alert_settings">
 					<?php wp_nonce_field( 'lc_save_inventory_alert_settings', 'lc_inventory_alert_nonce' ); ?>
-					<p class="lc-inventory-alerts__enabled">
-						<label><input type="checkbox" name="enabled" value="1" <?php checked( $settings['enabled'] ); ?>> <?php esc_html_e( 'Activer les alertes lors de l’enregistrement d’un comptage', 'localcommerce-manager' ); ?></label>
-					</p>
-					<p class="lc-inventory-alerts__threshold">
-						<label for="lc-inventory-alert-threshold"><?php esc_html_e( 'Seuil d’écart (unités)', 'localcommerce-manager' ); ?></label>
-						<input id="lc-inventory-alert-threshold" type="number" name="threshold" min="0" max="1000000" step="1" value="<?php echo esc_attr( (string) $settings['threshold'] ); ?>" required>
-					</p>
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Enregistrer les paramètres', 'localcommerce-manager' ); ?></button>
+					<label class="lc-alert-switch" for="lc-inventory-alert-enabled">
+						<input id="lc-inventory-alert-enabled" type="checkbox" name="enabled" value="1" <?php checked( $settings['enabled'] ); ?>>
+						<span class="lc-alert-switch__track" aria-hidden="true"><span></span></span>
+						<span class="lc-alert-switch__copy">
+							<strong><?php esc_html_e( 'Activer la surveillance', 'localcommerce-manager' ); ?></strong>
+							<small><?php esc_html_e( 'Évaluer chaque quantité enregistrée pendant un inventaire.', 'localcommerce-manager' ); ?></small>
+						</span>
+					</label>
+					<label class="lc-alert-threshold" for="lc-inventory-alert-threshold">
+						<span class="lc-alert-threshold__label"><?php esc_html_e( 'Déclencher au-delà de', 'localcommerce-manager' ); ?></span>
+						<span class="lc-alert-threshold__input">
+							<input id="lc-inventory-alert-threshold" type="number" name="threshold" min="0" max="1000000" step="1" value="<?php echo esc_attr( (string) $settings['threshold'] ); ?>" required>
+							<span><?php esc_html_e( 'unités', 'localcommerce-manager' ); ?></span>
+						</span>
+						<small><?php esc_html_e( 'Exemple : un seuil de 5 signale un écart de 6 unités ou plus. 0 signale tout écart non nul.', 'localcommerce-manager' ); ?></small>
+					</label>
+					<div class="lc-inventory-alerts__settings-actions">
+						<p class="description"><?php esc_html_e( 'Les alertes déjà créées et leurs événements restent dans l’historique si vous changez le seuil ou désactivez la surveillance.', 'localcommerce-manager' ); ?></p>
+						<button type="submit" class="button button-primary">
+							<span class="dashicons dashicons-saved" aria-hidden="true"></span>
+							<?php esc_html_e( 'Enregistrer les règles', 'localcommerce-manager' ); ?>
+						</button>
+					</div>
 				</form>
-				<p class="description"><?php esc_html_e( 'Le seuil appliqué à chaque événement est conservé dans son historique. Les alertes déjà créées ne sont pas effacées lorsque vous modifiez les paramètres.', 'localcommerce-manager' ); ?></p>
 			</section>
 
 			<section class="lc-form-card lc-inventory-alerts__history" aria-labelledby="lc-inventory-alerts-history-title">
-				<div class="lc-dashboard-section__heading">
-					<h2 id="lc-inventory-alerts-history-title"><?php esc_html_e( 'Historique des alertes', 'localcommerce-manager' ); ?></h2>
-					<p><?php esc_html_e( 'Les alertes résolues, clôturées ou annulées sont conservées pour audit.', 'localcommerce-manager' ); ?></p>
+				<div class="lc-inventory-alerts__section-heading lc-inventory-alerts__history-heading">
+					<div>
+						<p class="lc-eyebrow"><?php esc_html_e( 'SUIVI ET TRAÇABILITÉ', 'localcommerce-manager' ); ?></p>
+						<h2 id="lc-inventory-alerts-history-title"><?php esc_html_e( 'Historique des alertes', 'localcommerce-manager' ); ?></h2>
+						<p><?php esc_html_e( 'Retrouvez le produit concerné, l’écart mesuré et chaque changement de statut.', 'localcommerce-manager' ); ?></p>
+					</div>
+					<span class="lc-inventory-alerts__history-total"><?php echo esc_html( sprintf( _n( '%s alerte enregistrée', '%s alertes enregistrées', $summary['history_count'], 'localcommerce-manager' ), number_format_i18n( $summary['history_count'] ) ) ); ?></span>
 				</div>
-				<form class="lc-inventory-alerts__filter" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
-					<input type="hidden" name="page" value="localcommerce-inventory-alerts">
-					<label for="lc-inventory-alert-status"><?php esc_html_e( 'Afficher', 'localcommerce-manager' ); ?></label>
-					<select id="lc-inventory-alert-status" name="status">
-						<option value="all" <?php selected( 'all', $filter ); ?>><?php esc_html_e( 'Toutes les alertes', 'localcommerce-manager' ); ?></option>
-						<option value="active" <?php selected( 'active', $filter ); ?>><?php esc_html_e( 'À traiter', 'localcommerce-manager' ); ?></option>
-						<option value="resolved" <?php selected( 'resolved', $filter ); ?>><?php esc_html_e( 'Résolues', 'localcommerce-manager' ); ?></option>
-						<option value="closed" <?php selected( 'closed', $filter ); ?>><?php esc_html_e( 'Clôturées', 'localcommerce-manager' ); ?></option>
-						<option value="cancelled" <?php selected( 'cancelled', $filter ); ?>><?php esc_html_e( 'Annulées', 'localcommerce-manager' ); ?></option>
-					</select>
-					<button type="submit" class="button"><?php esc_html_e( 'Filtrer', 'localcommerce-manager' ); ?></button>
-				</form>
+
+				<div class="lc-inventory-alerts__toolbar">
+					<form class="lc-inventory-alerts__filter" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+						<input type="hidden" name="page" value="localcommerce-inventory-alerts">
+						<label for="lc-inventory-alert-status"><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></label>
+						<select id="lc-inventory-alert-status" name="status">
+							<option value="all" <?php selected( 'all', $filter ); ?>><?php esc_html_e( 'Toutes les alertes', 'localcommerce-manager' ); ?></option>
+							<option value="active" <?php selected( 'active', $filter ); ?>><?php esc_html_e( 'À traiter', 'localcommerce-manager' ); ?></option>
+							<option value="resolved" <?php selected( 'resolved', $filter ); ?>><?php esc_html_e( 'Résolues', 'localcommerce-manager' ); ?></option>
+							<option value="closed" <?php selected( 'closed', $filter ); ?>><?php esc_html_e( 'Clôturées', 'localcommerce-manager' ); ?></option>
+							<option value="cancelled" <?php selected( 'cancelled', $filter ); ?>><?php esc_html_e( 'Annulées', 'localcommerce-manager' ); ?></option>
+						</select>
+						<button type="submit" class="button"><?php esc_html_e( 'Appliquer', 'localcommerce-manager' ); ?></button>
+					</form>
+					<label class="lc-inventory-alerts__search" for="lc-inventory-alert-search">
+						<span class="dashicons dashicons-search" aria-hidden="true"></span>
+						<input id="lc-inventory-alert-search" type="search" data-alert-search placeholder="<?php esc_attr_e( 'Produit, référence ou identifiant…', 'localcommerce-manager' ); ?>">
+					</label>
+				</div>
+				<p class="lc-inventory-alerts__results" data-alert-search-status role="status" aria-live="polite">
+					<?php echo esc_html( sprintf( _n( '%s alerte affichée', '%s alertes affichées', count( $alerts ), 'localcommerce-manager' ), number_format_i18n( count( $alerts ) ) ) ); ?>
+				</p>
 
 				<?php if ( $alerts ) : ?>
-					<div class="lc-table-wrap lc-inventory-alerts__table-wrap">
-						<table class="widefat striped lc-inventory-alerts__table" data-inventory-alert-history>
-							<thead><tr><th><?php esc_html_e( 'Détection', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Produit', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Inventaire', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Stock théorique', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Compté', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Écart', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Seuil', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></th><th><?php esc_html_e( 'Événements', 'localcommerce-manager' ); ?></th></tr></thead>
-							<tbody>
-								<?php foreach ( $alerts as $alert ) : ?>
-									<?php
-									$alert_id = absint( $alert->ID );
-									$alert_status = (string) get_post_meta( $alert_id, '_lc_alert_status', true );
-									$alert_delta = (int) get_post_meta( $alert_id, '_lc_alert_delta', true );
-									$alert_history = get_post_meta( $alert_id, '_lc_alert_history', true );
-									$alert_history = is_array( $alert_history ) ? $alert_history : array();
-									$inventory_id = absint( get_post_meta( $alert_id, '_lc_alert_inventory_id', true ) );
-									$delta_label = ( $alert_delta > 0 ? '+' : '' ) . number_format_i18n( $alert_delta );
-									$reference = (string) get_post_meta( $alert_id, '_lc_alert_reference', true );
-									$inventory_url = add_query_arg( 'page', 'localcommerce-inventories', admin_url( 'admin.php' ) ) . '#lc-inventory-' . $inventory_id;
-									?>
-									<tr data-alert-row data-alert-status="<?php echo esc_attr( $alert_status ); ?>">
-										<td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) get_post_meta( $alert_id, '_lc_alert_detected_at', true ) ) ); ?></td>
-										<td><?php echo esc_html( (string) get_post_meta( $alert_id, '_lc_alert_product_name', true ) ); ?><br><small>#<?php echo esc_html( (string) get_post_meta( $alert_id, '_lc_alert_product_id', true ) ); ?></small></td>
-										<td><a href="<?php echo esc_url( $inventory_url ); ?>"><?php echo esc_html( $reference ); ?></a></td>
-										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_system_quantity', true ) ) ); ?></td>
-										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_counted_quantity', true ) ) ); ?></td>
-										<td class="lc-inventory-alerts__delta"><?php echo esc_html( $delta_label ); ?></td>
-										<td><?php echo esc_html( number_format_i18n( (int) get_post_meta( $alert_id, '_lc_alert_threshold', true ) ) ); ?></td>
-										<td><span class="lc-inventory-alert-status lc-inventory-alert-status--<?php echo esc_attr( $alert_status ); ?>"><?php echo esc_html( isset( $status_labels[ $alert_status ] ) ? $status_labels[ $alert_status ] : __( 'Inconnu', 'localcommerce-manager' ) ); ?></span></td>
-										<td>
-											<details class="lc-inventory-alerts__events">
-												<summary><?php echo esc_html( sprintf( _n( '%s événement', '%s événements', count( $alert_history ), 'localcommerce-manager' ), number_format_i18n( count( $alert_history ) ) ) ); ?></summary>
-												<ol>
-													<?php foreach ( $alert_history as $event ) : ?>
-														<?php
-														$event_type = isset( $event['type'] ) ? sanitize_key( $event['type'] ) : '';
-														$event_delta = isset( $event['delta'] ) ? (int) $event['delta'] : 0;
-														$event_delta_label = ( $event_delta > 0 ? '+' : '' ) . number_format_i18n( $event_delta );
-														?>
-														<li>
-															<strong><?php echo esc_html( isset( $event_labels[ $event_type ] ) ? $event_labels[ $event_type ] : __( 'Mise à jour', 'localcommerce-manager' ) ); ?></strong>
-															<small><?php echo esc_html( isset( $event['at'] ) ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $event['at'] ) : '' ); ?></small>
-															<small><?php echo esc_html( sprintf( __( 'Théorique : %1$s · compté : %2$s · écart : %3$s · seuil : %4$s', 'localcommerce-manager' ), number_format_i18n( isset( $event['system_quantity'] ) ? (int) $event['system_quantity'] : 0 ), number_format_i18n( isset( $event['counted_quantity'] ) ? (int) $event['counted_quantity'] : 0 ), $event_delta_label, number_format_i18n( isset( $event['threshold'] ) ? (int) $event['threshold'] : 0 ) ) ); ?></small>
-															<?php if ( ! empty( $event['reason'] ) ) : ?><span><?php echo esc_html( $event['reason'] ); ?></span><?php endif; ?>
-														</li>
-													<?php endforeach; ?>
-												</ol>
-											</details>
-										</td>
-									</tr>
-								<?php endforeach; ?>
-							</tbody>
-						</table>
+					<div class="lc-inventory-alert-list" data-alert-list>
+						<?php foreach ( $alerts as $alert ) : ?>
+							<?php
+							$alert_id         = absint( $alert->ID );
+							$alert_status     = (string) get_post_meta( $alert_id, '_lc_alert_status', true );
+							$alert_delta      = (int) get_post_meta( $alert_id, '_lc_alert_delta', true );
+							$alert_history    = get_post_meta( $alert_id, '_lc_alert_history', true );
+							$alert_history    = is_array( $alert_history ) ? $alert_history : array();
+							$inventory_id     = absint( get_post_meta( $alert_id, '_lc_alert_inventory_id', true ) );
+							$product_id       = absint( get_post_meta( $alert_id, '_lc_alert_product_id', true ) );
+							$product_name     = (string) get_post_meta( $alert_id, '_lc_alert_product_name', true );
+							$reference        = (string) get_post_meta( $alert_id, '_lc_alert_reference', true );
+							$system_quantity  = (int) get_post_meta( $alert_id, '_lc_alert_system_quantity', true );
+							$counted_quantity = (int) get_post_meta( $alert_id, '_lc_alert_counted_quantity', true );
+							$threshold        = (int) get_post_meta( $alert_id, '_lc_alert_threshold', true );
+							$detected_at      = (string) get_post_meta( $alert_id, '_lc_alert_detected_at', true );
+							$delta_label      = ( $alert_delta > 0 ? '+' : '' ) . number_format_i18n( $alert_delta );
+							$delta_kind       = $alert_delta < 0 ? 'shortage' : 'surplus';
+							$inventory_url    = add_query_arg( 'page', 'localcommerce-inventories', admin_url( 'admin.php' ) ) . '#lc-inventory-' . $inventory_id;
+							$search_value     = strtolower( remove_accents( $product_name . ' ' . $reference . ' ' . $product_id ) );
+							$status_label     = isset( $status_labels[ $alert_status ] ) ? $status_labels[ $alert_status ] : __( 'Inconnu', 'localcommerce-manager' );
+							?>
+							<article class="lc-inventory-alert-card lc-inventory-alert-card--<?php echo esc_attr( $alert_status ); ?>" data-alert-card data-alert-status="<?php echo esc_attr( $alert_status ); ?>" data-alert-search="<?php echo esc_attr( $search_value ); ?>">
+								<header class="lc-inventory-alert-card__header">
+									<div class="lc-inventory-alert-card__identity">
+										<span class="lc-inventory-alert-card__product-id"><?php echo esc_html( sprintf( __( 'Produit #%s', 'localcommerce-manager' ), $product_id ) ); ?></span>
+										<h3><?php echo esc_html( $product_name ); ?></h3>
+										<p><?php esc_html_e( 'Inventaire', 'localcommerce-manager' ); ?> <strong><?php echo esc_html( $reference ); ?></strong><span aria-hidden="true"> · </span><?php esc_html_e( 'Détectée le', 'localcommerce-manager' ); ?> <?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $detected_at ) ); ?></p>
+									</div>
+									<div class="lc-inventory-alert-card__actions">
+										<span class="lc-inventory-alert-status lc-inventory-alert-status--<?php echo esc_attr( $alert_status ); ?>"><?php echo esc_html( $status_label ); ?></span>
+										<a class="button" href="<?php echo esc_url( $inventory_url ); ?>"><?php esc_html_e( 'Voir l’inventaire', 'localcommerce-manager' ); ?></a>
+									</div>
+								</header>
+
+								<div class="lc-inventory-alert-card__metrics">
+									<div><span><?php esc_html_e( 'Stock théorique', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $system_quantity ) ); ?></strong></div>
+									<div><span><?php esc_html_e( 'Quantité comptée', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $counted_quantity ) ); ?></strong></div>
+									<div class="lc-inventory-alert-card__variance lc-inventory-alert-card__variance--<?php echo esc_attr( $delta_kind ); ?>">
+										<span><?php esc_html_e( 'Écart constaté', 'localcommerce-manager' ); ?></span>
+										<strong><?php echo esc_html( $delta_label ); ?> <small><?php esc_html_e( 'unités', 'localcommerce-manager' ); ?></small></strong>
+										<small><?php echo esc_html( 'shortage' === $delta_kind ? __( 'Manque', 'localcommerce-manager' ) : __( 'Surplus', 'localcommerce-manager' ) ); ?></small>
+									</div>
+									<div><span><?php esc_html_e( 'Seuil appliqué', 'localcommerce-manager' ); ?></span><strong><?php echo esc_html( number_format_i18n( $threshold ) ); ?> <small><?php esc_html_e( 'unités', 'localcommerce-manager' ); ?></small></strong></div>
+								</div>
+
+								<footer class="lc-inventory-alert-card__footer">
+									<details class="lc-inventory-alerts__events">
+										<summary>
+											<span class="dashicons dashicons-clock" aria-hidden="true"></span>
+											<?php echo esc_html( sprintf( _n( 'Voir %s événement', 'Voir les %s événements', count( $alert_history ), 'localcommerce-manager' ), number_format_i18n( count( $alert_history ) ) ) ); ?>
+										</summary>
+										<ol>
+											<?php foreach ( $alert_history as $event ) : ?>
+												<?php
+												$event_type = isset( $event['type'] ) ? sanitize_key( $event['type'] ) : '';
+												$event_delta = isset( $event['delta'] ) ? (int) $event['delta'] : 0;
+												$event_delta_label = ( $event_delta > 0 ? '+' : '' ) . number_format_i18n( $event_delta );
+												?>
+												<li>
+													<strong><?php echo esc_html( isset( $event_labels[ $event_type ] ) ? $event_labels[ $event_type ] : __( 'Mise à jour', 'localcommerce-manager' ) ); ?></strong>
+													<small><?php echo esc_html( isset( $event['at'] ) ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $event['at'] ) : '' ); ?></small>
+													<span><?php echo esc_html( sprintf( __( 'Théorique : %1$s · compté : %2$s · écart : %3$s · seuil : %4$s', 'localcommerce-manager' ), number_format_i18n( isset( $event['system_quantity'] ) ? (int) $event['system_quantity'] : 0 ), number_format_i18n( isset( $event['counted_quantity'] ) ? (int) $event['counted_quantity'] : 0 ), $event_delta_label, number_format_i18n( isset( $event['threshold'] ) ? (int) $event['threshold'] : 0 ) ) ); ?></span>
+													<?php if ( ! empty( $event['reason'] ) ) : ?><span><?php echo esc_html( $event['reason'] ); ?></span><?php endif; ?>
+												</li>
+											<?php endforeach; ?>
+										</ol>
+									</details>
+									<small><?php esc_html_e( 'Historique conservé', 'localcommerce-manager' ); ?></small>
+								</footer>
+							</article>
+						<?php endforeach; ?>
+					</div>
+					<div class="lc-empty-state lc-inventory-alerts__no-results" data-alert-no-results hidden>
+						<p><?php esc_html_e( 'Aucune alerte ne correspond à cette recherche. Essayez un autre nom ou une autre référence.', 'localcommerce-manager' ); ?></p>
 					</div>
 				<?php else : ?>
-					<div class="lc-empty-state"><p><?php esc_html_e( 'Aucune alerte ne correspond à ce filtre. Les alertes apparaîtront lorsqu’un comptage dépassera le seuil configuré.', 'localcommerce-manager' ); ?></p></div>
+					<div class="lc-empty-state lc-inventory-alerts__empty">
+						<p><?php esc_html_e( 'Aucune alerte ne correspond à ce filtre. Les alertes apparaîtront ici lorsqu’un comptage dépassera le seuil configuré.', 'localcommerce-manager' ); ?></p>
+					</div>
 				<?php endif; ?>
-				<p class="description"><?php esc_html_e( 'Les 100 alertes les plus récentes sont affichées. Chaque ligne conserve le seuil, le comptage et les changements de statut.', 'localcommerce-manager' ); ?></p>
+				<p class="description lc-inventory-alerts__limit"><?php esc_html_e( 'Les 100 alertes les plus récentes sont affichées. Utilisez la recherche pour retrouver un produit, son identifiant ou une référence d’inventaire.', 'localcommerce-manager' ); ?></p>
 			</section>
 		</div>
 		<?php
 	}
-
 	/**
 	 * Crée un instantané des produits suivis, éventuellement limité à une catégorie.
 	 *

@@ -133,37 +133,6 @@ if ( 0 !== (int) $alert_summary['active_count'] || 2 !== (int) $alert_summary['h
 	exit( 1 );
 }
 
-$alert_cancel_inventory_id = $inventory_manager->create_inventory( (int) $inventory_category['term_id'] );
-if ( is_wp_error( $alert_cancel_inventory_id ) ) {
-	fwrite( STDERR, "Impossible de créer l'inventaire de test d'annulation d'alerte." . PHP_EOL );
-	exit( 1 );
-}
-$alert_cancel_count = $inventory_manager->save_counted_quantity( $alert_cancel_inventory_id, $inventory_product_id, '3' );
-$cancel_alert_ids = get_posts(
-	array(
-		'post_type'      => 'lc_stock_alert',
-		'post_status'    => 'private',
-		'posts_per_page' => -1,
-		'fields'         => 'ids',
-		'meta_query'     => array(
-			'relation' => 'AND',
-			array( 'key' => '_lc_alert_inventory_id', 'value' => (int) $alert_cancel_inventory_id ),
-			array( 'key' => '_lc_alert_product_id', 'value' => (int) $inventory_product_id ),
-			array( 'key' => '_lc_alert_status', 'value' => 'active' ),
-		),
-	)
-);
-$alert_cancelled = is_wp_error( $alert_cancel_count ) ? $alert_cancel_count : $inventory_manager->cancel_inventory( $alert_cancel_inventory_id );
-if ( is_wp_error( $alert_cancelled ) || 1 !== count( $cancel_alert_ids ) || 'cancelled' !== get_post_meta( $cancel_alert_ids[0], '_lc_alert_status', true ) ) {
-	fwrite( STDERR, "L'annulation de l'inventaire n'a pas historisé l'annulation de son alerte." . PHP_EOL );
-	exit( 1 );
-}
-$alert_summary = $inventory_manager->get_variance_alert_summary();
-if ( 0 !== (int) $alert_summary['active_count'] || 3 !== (int) $alert_summary['history_count'] ) {
-	fwrite( STDERR, "L'indicateur d'historique ne compte pas l'alerte annulée." . PHP_EOL );
-	exit( 1 );
-}
-
 if ( ! is_wp_error( $inventory_manager->finalize_inventory( $inventory_id ) ) ) {
 	fwrite( STDERR, "Un inventaire clôturé a pu être appliqué une seconde fois." . PHP_EOL );
 	exit( 1 );
@@ -272,9 +241,60 @@ if ( ! is_wp_error( $export_ids_method->invoke( $inventory_manager, $future_expo
 	exit( 1 );
 }
 
+$alert_cancel_product_id = wp_insert_post(
+	array(
+		'post_type'   => 'lc_product',
+		'post_status' => 'publish',
+		'post_title'  => 'LocalCommerce Inventory Alert Cancellation Product',
+	),
+	true
+);
+if ( is_wp_error( $alert_cancel_product_id ) || ! $alert_cancel_product_id ) {
+	fwrite( STDERR, "Impossible de créer le produit de test d'annulation d'alerte." . PHP_EOL );
+	exit( 1 );
+}
+wp_set_object_terms( $alert_cancel_product_id, array( (int) $inventory_category['term_id'] ), 'lc_product_category' );
+$alert_cancel_opening = $stock_manager->apply_stock_operation( $alert_cancel_product_id, 'enable', '5', '2', 'Stock initial du test d’annulation d’alerte' );
+if ( is_wp_error( $alert_cancel_opening ) ) {
+	fwrite( STDERR, "Impossible de préparer le produit de test d'annulation d'alerte." . PHP_EOL );
+	exit( 1 );
+}
+$alert_cancel_inventory_id = $inventory_manager->create_inventory( (int) $inventory_category['term_id'] );
+if ( is_wp_error( $alert_cancel_inventory_id ) ) {
+	fwrite( STDERR, "Impossible de créer l'inventaire de test d'annulation d'alerte." . PHP_EOL );
+	exit( 1 );
+}
+$alert_cancel_count = $inventory_manager->save_counted_quantity( $alert_cancel_inventory_id, $alert_cancel_product_id, '0' );
+$cancel_alert_ids = get_posts(
+	array(
+		'post_type'      => 'lc_stock_alert',
+		'post_status'    => 'private',
+		'posts_per_page' => -1,
+		'fields'         => 'ids',
+		'meta_query'     => array(
+			'relation' => 'AND',
+			array( 'key' => '_lc_alert_inventory_id', 'value' => (int) $alert_cancel_inventory_id ),
+			array( 'key' => '_lc_alert_product_id', 'value' => (int) $alert_cancel_product_id ),
+			array( 'key' => '_lc_alert_status', 'value' => 'active' ),
+		),
+	)
+);
+$alert_cancelled = is_wp_error( $alert_cancel_count ) ? $alert_cancel_count : $inventory_manager->cancel_inventory( $alert_cancel_inventory_id );
+if ( is_wp_error( $alert_cancelled ) || 1 !== count( $cancel_alert_ids ) || 'cancelled' !== get_post_meta( $cancel_alert_ids[0], '_lc_alert_status', true ) ) {
+	fwrite( STDERR, "L'annulation de l'inventaire n'a pas historisé l'annulation de son alerte." . PHP_EOL );
+	exit( 1 );
+}
+$alert_summary = $inventory_manager->get_variance_alert_summary();
+if ( 0 !== (int) $alert_summary['active_count'] || 3 !== (int) $alert_summary['history_count'] ) {
+	fwrite( STDERR, "L'indicateur d'historique ne compte pas l'alerte annulée." . PHP_EOL );
+	exit( 1 );
+}
+
+
 wp_delete_post( $first_alert_ids[0], true );
 wp_delete_post( $second_alert_ids[0], true );
 wp_delete_post( $cancel_alert_ids[0], true );
+wp_delete_post( $alert_cancel_product_id, true );
 wp_delete_post( $inventory_id, true );
 wp_delete_post( $cancel_inventory_id, true );
 wp_delete_post( $alert_cancel_inventory_id, true );

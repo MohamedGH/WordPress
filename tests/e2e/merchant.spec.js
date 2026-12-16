@@ -358,6 +358,11 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventory-alerts');
   await expect(page.getByRole('heading', { name: 'Alertes d’écart de stock' })).toBeVisible();
   const alertSettings = page.locator('.lc-inventory-alerts__settings form');
+  await expect(page.locator('.lc-inventory-alerts__monitor-state')).toContainText('Surveillance activée');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(alertSettings.locator('input[name="threshold"]'));
+    await expectMinimumTouchHeight(alertSettings.getByRole('button', { name: 'Enregistrer les règles' }));
+  }
   await alertSettings.locator('input[name="enabled"]').check();
   await alertSettings.locator('input[name="threshold"]').fill('2');
   await alertSettings.getByRole('button', { name: 'Enregistrer les paramètres' }).click();
@@ -389,11 +394,24 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await expect(inventoryCard.locator('.lc-inventory-alert')).toContainText('Alerte d’écart : +3');
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventory-alerts');
   await expect(page.locator('[data-alert-active-count]')).toHaveText('1');
-  const alertRow = page.locator('[data-alert-row]').filter({ hasText: PRODUCT_TITLE }).first();
-  await expect(alertRow).toContainText('+3');
-  await expect(alertRow).toContainText('2');
-  await expect(alertRow).toContainText('À traiter');
-  await expect(alertRow.locator('details.lc-inventory-alerts__events')).toContainText('Alerte déclenchée');
+  const alertCard = page.locator('[data-alert-card]').filter({ hasText: PRODUCT_TITLE }).first();
+  await expect(alertCard).toContainText('+3');
+  await expect(alertCard).toContainText('2');
+  await expect(alertCard).toContainText('À traiter');
+  await expect(alertCard.locator('details.lc-inventory-alerts__events')).toContainText('Alerte déclenchée');
+  const alertSearch = page.locator('[data-alert-search]');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(alertSearch);
+    await expectMinimumTouchHeight(page.locator('#lc-inventory-alert-status'));
+  }
+  await alertSearch.fill('aucun-produit-correspondant');
+  await expect(alertCard).toBeHidden();
+  await expect(page.locator('[data-alert-no-results]')).toBeVisible();
+  await expect(page.locator('[data-alert-search-status]')).toContainText('0 / 1');
+  await alertSearch.fill(PRODUCT_TITLE);
+  await expect(alertCard).toBeVisible();
+  await expect(page.locator('[data-alert-no-results]')).toBeHidden();
+  await expect(page.locator('[data-alert-search-status]')).toContainText('1 / 1');
   await page.goto('/wp-admin/admin.php?page=localcommerce-manager');
   await expect(page.locator('[data-inventory-alert-active-count] strong')).toHaveText('1');
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventories');
@@ -417,7 +435,7 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await expect(inventoryCard).toContainText('Écart appliqué : +3');
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventory-alerts');
   await expect(page.locator('[data-alert-active-count]')).toHaveText('0');
-  await expect(page.locator('[data-alert-row]').filter({ hasText: PRODUCT_TITLE }).first()).toContainText('Clôturée');
+  await expect(page.locator('[data-alert-card]').filter({ hasText: PRODUCT_TITLE }).first()).toContainText('Clôturée');
 
   await page.goto('/wp-admin/admin.php?page=localcommerce-inventories');
   inventoryCard = page.locator('.lc-inventory-card').first();
