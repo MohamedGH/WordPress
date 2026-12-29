@@ -205,6 +205,14 @@ test('formulaire public puis traitement d’une demande client', async ({ page }
 test('stock : enregistrer une réception et vérifier le nouveau solde', async ({ page }, testInfo) => {
   await page.goto('/wp-admin/admin.php?page=localcommerce-stock');
   await expect(page.getByRole('heading', { name: 'Stock et mouvements' })).toBeVisible();
+  const stockSearch = page.locator('[data-stock-search]');
+  const stockStatus = page.locator('[data-stock-status-filter]');
+  await expect(stockSearch).toBeVisible();
+  await expect(stockStatus).toBeVisible();
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(stockSearch);
+    await expectMinimumTouchHeight(stockStatus);
+  }
 
   if (testInfo.project.name.startsWith('mobile-')) {
     await expectMinimumTouchHeight(page.locator('.lc-stock-page-header > .button'));
@@ -214,6 +222,14 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await expect(productRow).toBeVisible();
   const stockBefore = Number((await productRow.locator('td[data-label="Stock actuel"]').innerText()).trim());
   expect(Number.isFinite(stockBefore)).toBeTruthy();
+  await stockSearch.fill('terme-inexistant-localcommerce');
+  await expect(productRow).toBeHidden();
+  await expect(page.locator('[data-stock-product-empty]')).toBeVisible();
+  await stockSearch.fill(PRODUCT_TITLE);
+  await expect(productRow).toBeVisible();
+  await expect(page.locator('[data-stock-product-results]')).toContainText('1 /');
+  await stockSearch.fill('');
+  await expect(productRow).toBeVisible();
   await expect(productRow.locator('td[data-label="Produit"]')).toBeVisible();
   if (testInfo.project.name.startsWith('mobile-')) {
     await expect(page.locator('.lc-stock-products-table')).toHaveCSS('display', 'block');
@@ -236,6 +252,11 @@ test('stock : enregistrer une réception et vérifier le nouveau solde', async (
   await expect(productRow.locator('td[data-label="Stock actuel"]')).toHaveText(String(stockBefore + 2));
   const movementTable = page.locator('.lc-stock-movements-table');
   await expect(movementTable.locator('tbody tr').first().locator('td[data-label="Mouvement"]')).toBeVisible();
+  const movementSearch = page.locator('[data-stock-movement-search]');
+  await movementSearch.fill('mouvement-inexistant-localcommerce');
+  await expect(movementTable.locator('[data-stock-movement-row]').first()).toBeHidden();
+  await movementSearch.fill(PRODUCT_TITLE);
+  await expect(movementTable.locator('[data-stock-movement-row]').first()).toBeVisible();
   if (testInfo.project.name.startsWith('mobile-')) {
     await expect(movementTable).toHaveCSS('display', 'block');
   }
@@ -380,6 +401,20 @@ test('inventaires physiques : compter les produits et rapprocher les écarts', a
   await expect(page).toHaveURL(/inventory_notice=created/);
   let inventoryCard = page.locator('.lc-inventory-card').first();
   await expect(inventoryCard).toContainText(PRODUCT_TITLE);
+  const inventorySearch = page.locator('[data-inventory-search]');
+  const inventoryStatus = page.locator('[data-inventory-status-filter]');
+  if (testInfo.project.name.startsWith('mobile-')) {
+    await expectMinimumTouchHeight(inventorySearch);
+    await expectMinimumTouchHeight(inventoryStatus);
+  }
+  await inventorySearch.fill('terme-inexistant-localcommerce');
+  await expect(inventoryCard).toBeHidden();
+  await expect(page.locator('[data-inventory-empty]')).toBeVisible();
+  await inventorySearch.fill(PRODUCT_TITLE);
+  await expect(inventoryCard).toBeVisible();
+  await expect(inventoryStatus).toHaveValue('all');
+  await expect(page.locator('[data-inventory-results]')).toContainText('1 /');
+  await inventorySearch.fill('');
   const countForm = inventoryCard.locator('.lc-inventory-count-form');
   const countInput = countForm.locator('input[name="counted_quantity"]');
   await countInput.fill(String(stockBefore + 3));

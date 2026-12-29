@@ -43,6 +43,7 @@ final class LocalCommerce_Stock {
 		add_action( 'init', array( $this, 'register_stock_post_type' ), 20 );
 		add_action( 'init', array( $this, 'register_product_meta' ), 20 );
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 40 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'admin_post_lc_update_stock', array( $this, 'handle_stock_update' ) );
 		add_action( 'admin_post_lc_export_stock_movements_csv', array( $this, 'export_stock_movements_csv' ) );
 	}
@@ -52,6 +53,24 @@ final class LocalCommerce_Stock {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Charge les filtres locaux uniquement sur l'écran Stock.
+	 *
+	 * @param string $hook_suffix Identifiant de l'écran courant.
+	 * @return void
+	 */
+	public function enqueue_admin_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'localcommerce-stock' ) || ! current_user_can( 'manage_localcommerce' ) ) {
+			return;
+		}
+		$script_path = LOCALCOMMERCE_MANAGER_PATH . 'assets/js/stock-inventory-ui.js';
+		$version     = LOCALCOMMERCE_MANAGER_VERSION;
+		if ( file_exists( $script_path ) ) {
+			$version .= '.' . (string) filemtime( $script_path );
+		}
+		wp_enqueue_script( 'localcommerce-stock-inventory-ui', LOCALCOMMERCE_MANAGER_URL . 'assets/js/stock-inventory-ui.js', array(), $version, true );
+	}
+
 	public function register_stock_post_type() {
 		register_post_type(
 			'lc_stock_movement',
@@ -878,11 +897,15 @@ final class LocalCommerce_Stock {
 
 		?>
 		<div class="wrap lc-admin lc-stock-admin">
-			<header class="lc-page-header lc-stock-page-header">
-				<div>
+			<header class="lc-page-header lc-stock-page-header lc-stock-header">
+				<div class="lc-stock-header__copy">
 					<p class="lc-eyebrow"><?php esc_html_e( 'PILOTAGE DU COMMERCE', 'localcommerce-manager' ); ?></p>
 					<h1><?php esc_html_e( 'Stock et mouvements', 'localcommerce-manager' ); ?></h1>
-					<p><?php esc_html_e( 'Consultez les quantités disponibles, repérez les alertes et enregistrez chaque mouvement de stock.', 'localcommerce-manager' ); ?></p>
+					<p><?php esc_html_e( 'Visualisez les disponibilités, repérez les produits à réapprovisionner et gardez une trace de chaque opération.', 'localcommerce-manager' ); ?></p>
+					<nav class="lc-stock-header__links" aria-label="<?php esc_attr_e( 'Accès rapides au stock', 'localcommerce-manager' ); ?>">
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventories' ) ); ?>"><?php esc_html_e( 'Inventaires', 'localcommerce-manager' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ); ?>"><?php esc_html_e( 'Alertes de stock', 'localcommerce-manager' ); ?></a>
+					</nav>
 				</div>
 				<?php
 				$stock_export_url = wp_nonce_url(
@@ -890,7 +913,7 @@ final class LocalCommerce_Stock {
 					'lc_export_stock_movements'
 				);
 				?>
-				<a class="button" href="<?php echo esc_url( $stock_export_url ); ?>"><?php esc_html_e( 'Exporter les mouvements CSV', 'localcommerce-manager' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( $stock_export_url ); ?>"><?php esc_html_e( 'Exporter les mouvements CSV', 'localcommerce-manager' ); ?></a>
 			</header>
 
 			<?php if ( isset( $_GET['stock_status'] ) && 'updated' === sanitize_key( wp_unslash( $_GET['stock_status'] ) ) ) : ?>
@@ -901,27 +924,48 @@ final class LocalCommerce_Stock {
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Le mouvement n’a pas pu être enregistré. Le stock du produit n’a pas été modifié.', 'localcommerce-manager' ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="lc-stock-summary">
-				<div class="lc-stock-summary__card">
-					<strong><?php esc_html_e( 'Produits suivis', 'localcommerce-manager' ); ?></strong>
-					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $tracked_count ) ); ?></p>
-				</div>
-				<div class="lc-stock-summary__card">
-					<strong><?php esc_html_e( 'Stock bas', 'localcommerce-manager' ); ?></strong>
-					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $low_count ) ); ?></p>
-				</div>
-				<div class="lc-stock-summary__card">
-					<strong><?php esc_html_e( 'Ruptures', 'localcommerce-manager' ); ?></strong>
-					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $out_count ) ); ?></p>
-				</div>
-				<div class="lc-stock-summary__card">
-					<strong><?php esc_html_e( 'Non suivis', 'localcommerce-manager' ); ?></strong>
-					<p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $untracked_count ) ); ?></p>
-				</div>
+			<div class="lc-stock-summary lc-stock-summary--interactive" aria-label="<?php esc_attr_e( 'Synthèse du stock ; sélectionner un indicateur filtre la liste', 'localcommerce-manager' ); ?>">
+				<button type="button" class="lc-stock-summary__card lc-stock-kpi" data-stock-filter-button="all" aria-pressed="true">
+					<span><?php esc_html_e( 'Tous les produits', 'localcommerce-manager' ); ?></span>
+					<strong class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( count( $products ) ) ); ?></strong>
+					<small><?php esc_html_e( 'Afficher tout le catalogue', 'localcommerce-manager' ); ?></small>
+				</button>
+				<button type="button" class="lc-stock-summary__card lc-stock-kpi lc-stock-kpi--warning" data-stock-filter-button="low" aria-pressed="false">
+					<span><?php esc_html_e( 'Stock bas', 'localcommerce-manager' ); ?></span>
+					<strong class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $low_count ) ); ?></strong>
+					<small><?php esc_html_e( 'À réapprovisionner', 'localcommerce-manager' ); ?></small>
+				</button>
+				<button type="button" class="lc-stock-summary__card lc-stock-kpi lc-stock-kpi--danger" data-stock-filter-button="out" aria-pressed="false">
+					<span><?php esc_html_e( 'Ruptures', 'localcommerce-manager' ); ?></span>
+					<strong class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $out_count ) ); ?></strong>
+					<small><?php esc_html_e( 'Aucune unité disponible', 'localcommerce-manager' ); ?></small>
+				</button>
+				<button type="button" class="lc-stock-summary__card lc-stock-kpi" data-stock-filter-button="untracked" aria-pressed="false">
+					<span><?php esc_html_e( 'Non suivis', 'localcommerce-manager' ); ?></span>
+					<strong class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $untracked_count ) ); ?></strong>
+					<small><?php esc_html_e( 'Activer le suivi si nécessaire', 'localcommerce-manager' ); ?></small>
+				</button>
 			</div>
-
-			<h2><?php esc_html_e( 'État des produits', 'localcommerce-manager' ); ?></h2>
-			<p class="description"><?php esc_html_e( 'Le stock est un suivi interne. Il n’est pas publié sur le site et ne bloque pas automatiquement les commandes ou les demandes de réservation.', 'localcommerce-manager' ); ?></p>
+			<div class="lc-stock-toolbar" aria-label="<?php esc_attr_e( 'Rechercher et filtrer les produits', 'localcommerce-manager' ); ?>">
+				<label class="lc-stock-search" for="lc-stock-search">
+					<span class="dashicons dashicons-search" aria-hidden="true"></span>
+					<span class="screen-reader-text"><?php esc_html_e( 'Rechercher un produit', 'localcommerce-manager' ); ?></span>
+					<input id="lc-stock-search" type="search" data-stock-search placeholder="<?php esc_attr_e( 'Rechercher un produit ou un identifiant…', 'localcommerce-manager' ); ?>" autocomplete="off">
+				</label>
+				<label class="lc-stock-status-filter" for="lc-stock-status-filter">
+					<span><?php esc_html_e( 'État', 'localcommerce-manager' ); ?></span>
+					<select id="lc-stock-status-filter" data-stock-status-filter>
+						<option value="all"><?php esc_html_e( 'Tous les états', 'localcommerce-manager' ); ?></option>
+						<option value="ok"><?php esc_html_e( 'Disponible', 'localcommerce-manager' ); ?></option>
+						<option value="low"><?php esc_html_e( 'Stock bas', 'localcommerce-manager' ); ?></option>
+						<option value="out"><?php esc_html_e( 'Rupture', 'localcommerce-manager' ); ?></option>
+						<option value="untracked"><?php esc_html_e( 'Non suivi', 'localcommerce-manager' ); ?></option>
+					</select>
+				</label>
+				<p class="lc-stock-results" data-stock-product-results aria-live="polite"></p>
+			</div>
+			<h2 class="lc-stock-section-title"><?php esc_html_e( 'État des produits', 'localcommerce-manager' ); ?></h2>
+			<p class="description lc-stock-section-description"><?php esc_html_e( 'Le stock est un suivi interne. Il n’est pas publié sur le site et ne bloque pas automatiquement les commandes ou les demandes de réservation.', 'localcommerce-manager' ); ?></p>
 
 			<div class="lc-table-wrap">
 			<table class="widefat striped lc-stock-products-table">
@@ -951,7 +995,7 @@ final class LocalCommerce_Stock {
 							'ok'        => __( 'Disponible', 'localcommerce-manager' ),
 						);
 						?>
-						<tr>
+						<tr data-stock-product-row data-stock-status="<?php echo esc_attr( $status ); ?>">
 							<td data-label="<?php esc_attr_e( 'Produit', 'localcommerce-manager' ); ?>">
 								<strong><a href="<?php echo esc_url( get_edit_post_link( $product->ID ) ); ?>"><?php echo esc_html( get_the_title( $product ) ); ?></a></strong>
 								<br><small><?php echo esc_html( $product->post_status ); ?></small>
@@ -962,9 +1006,9 @@ final class LocalCommerce_Stock {
 								<?php elseif ( 'low' === $status ) : ?>
 									<span class="dashicons dashicons-flag" aria-hidden="true"></span>
 								<?php endif; ?>
-								<?php echo esc_html( $status_labels[ $status ] ); ?>
+								<span class="lc-stock-status lc-stock-status--<?php echo esc_attr( $status ); ?>"><?php echo esc_html( $status_labels[ $status ] ); ?></span>
 							</td>
-							<td data-label="<?php esc_attr_e( 'Stock actuel', 'localcommerce-manager' ); ?>"><?php echo $tracked ? esc_html( number_format_i18n( $quantity ) ) : '—'; ?></td>
+							<td data-label="<?php esc_attr_e( 'Stock actuel', 'localcommerce-manager' ); ?>"><?php if ( $tracked ) : ?><strong class="lc-stock-quantity"><?php echo esc_html( number_format_i18n( $quantity ) ); ?></strong><?php else : ?>—<?php endif; ?></td>
 							<td data-label="<?php esc_attr_e( 'Seuil d’alerte', 'localcommerce-manager' ); ?>"><?php echo $tracked ? esc_html( number_format_i18n( $threshold ) ) : '—'; ?></td>
 							<td data-label="<?php esc_attr_e( 'Action', 'localcommerce-manager' ); ?>">
 								<details>
@@ -1021,9 +1065,21 @@ final class LocalCommerce_Stock {
 				</tbody>
 			</table>
 			</div>
-
-			<h2><?php esc_html_e( 'Historique des mouvements récents', 'localcommerce-manager' ); ?></h2>
-			<div class="lc-table-wrap">
+			<p class="lc-empty-state lc-stock-no-results" data-stock-product-empty hidden><?php esc_html_e( 'Aucun produit ne correspond à cette recherche. Modifiez le texte ou le filtre.', 'localcommerce-manager' ); ?></p>
+			<section class="lc-stock-movements-section" aria-labelledby="lc-stock-movements-title">
+				<div class="lc-stock-section-heading">
+					<div>
+						<h2 id="lc-stock-movements-title"><?php esc_html_e( 'Historique des mouvements récents', 'localcommerce-manager' ); ?></h2>
+						<p><?php esc_html_e( 'Les 100 dernières opérations enregistrées, avec leur variation et leur auteur.', 'localcommerce-manager' ); ?></p>
+					</div>
+					<label class="lc-stock-search lc-stock-search--movement" for="lc-stock-movement-search">
+						<span class="dashicons dashicons-search" aria-hidden="true"></span>
+						<span class="screen-reader-text"><?php esc_html_e( 'Rechercher dans les mouvements', 'localcommerce-manager' ); ?></span>
+						<input id="lc-stock-movement-search" type="search" data-stock-movement-search placeholder="<?php esc_attr_e( 'Filtrer les mouvements…', 'localcommerce-manager' ); ?>" autocomplete="off">
+					</label>
+				</div>
+				<p class="lc-stock-results" data-stock-movement-results aria-live="polite"></p>
+				<div class="lc-table-wrap">
 			<table class="widefat striped lc-stock-movements-table">
 				<thead>
 					<tr>
@@ -1068,7 +1124,7 @@ final class LocalCommerce_Stock {
 						$author     = $author_id ? get_userdata( $author_id ) : false;
 						$date       = get_post_meta( $movement->ID, '_lc_stock_movement_date', true );
 						?>
-						<tr>
+						<tr data-stock-movement-row>
 							<td data-label="<?php esc_attr_e( 'Date', 'localcommerce-manager' ); ?>"><?php echo esc_html( is_string( $date ) && '' !== $date ? $date : $movement->post_date ); ?></td>
 							<td data-label="<?php esc_attr_e( 'Produit', 'localcommerce-manager' ); ?>"><?php echo $product ? esc_html( get_the_title( $product ) ) : esc_html__( 'Produit supprimé', 'localcommerce-manager' ); ?></td>
 							<td data-label="<?php esc_attr_e( 'Mouvement', 'localcommerce-manager' ); ?>"><?php echo esc_html( isset( $types[ $type ] ) ? $types[ $type ] : $type ); ?></td>
@@ -1082,6 +1138,7 @@ final class LocalCommerce_Stock {
 				</tbody>
 			</table>
 			</div>
+			</section>
 		</div>
 		<?php
 	}

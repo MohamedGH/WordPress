@@ -43,6 +43,7 @@ final class LocalCommerce_Inventory {
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 46 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_comparison_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_alert_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_inventory_list_assets' ) );
 		add_action( 'admin_post_lc_create_inventory', array( $this, 'handle_create' ) );
 		add_action( 'admin_post_lc_save_inventory_count', array( $this, 'handle_save_count' ) );
 		add_action( 'admin_post_lc_refresh_inventory_line', array( $this, 'handle_refresh_line' ) );
@@ -102,6 +103,24 @@ final class LocalCommerce_Inventory {
 			$version,
 			true
 		);
+	}
+
+	/**
+	 * Charge les filtres locaux uniquement sur la page des inventaires.
+	 *
+	 * @param string $hook_suffix Identifiant de l'écran courant.
+	 * @return void
+	 */
+	public function enqueue_inventory_list_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'localcommerce-inventories' ) || ! current_user_can( 'manage_localcommerce' ) ) {
+			return;
+		}
+		$script_path = LOCALCOMMERCE_MANAGER_PATH . 'assets/js/stock-inventory-ui.js';
+		$version     = LOCALCOMMERCE_MANAGER_VERSION;
+		if ( file_exists( $script_path ) ) {
+			$version .= '.' . (string) filemtime( $script_path );
+		}
+		wp_enqueue_script( 'localcommerce-stock-inventory-ui', LOCALCOMMERCE_MANAGER_URL . 'assets/js/stock-inventory-ui.js', array(), $version, true );
 	}
 
 	/**
@@ -1807,6 +1826,13 @@ final class LocalCommerce_Inventory {
 		);
 		$alert_settings = $this->get_variance_alert_settings();
 		$alert_summary  = $this->get_variance_alert_summary();
+		$inventory_status_counts = array( 'open' => 0, 'completed' => 0, 'cancelled' => 0 );
+		foreach ( $inventories as $inventory_record ) {
+			$inventory_record_status = sanitize_key( get_post_meta( $inventory_record->ID, '_lc_inventory_status', true ) );
+			if ( isset( $inventory_status_counts[ $inventory_record_status ] ) ) {
+				++$inventory_status_counts[ $inventory_record_status ];
+			}
+		}
 		?>
 		<div class="wrap lc-admin lc-inventories">
 			<header class="lc-page-header lc-inventory-header">
@@ -1820,10 +1846,27 @@ final class LocalCommerce_Inventory {
 
 			<?php $this->render_notice(); ?>
 
-			<section class="lc-stock-summary lc-inventory-alerts__quick-summary" aria-label="<?php esc_attr_e( 'Indicateurs des alertes de stock', 'localcommerce-manager' ); ?>">
-				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $alert_summary['active_count'] ) ); ?></p></div>
-				<div class="lc-stock-summary__card"><strong><?php esc_html_e( 'Seuil actif', 'localcommerce-manager' ); ?></strong><p class="lc-stock-summary__number"><?php echo esc_html( number_format_i18n( $alert_summary['threshold'] ) ); ?> <?php esc_html_e( 'unité(s)', 'localcommerce-manager' ); ?></p></div>
-				<div class="lc-inventory-alerts__quick-link"><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ); ?>"><?php esc_html_e( 'Configurer et consulter les alertes', 'localcommerce-manager' ); ?></a></div>
+			<section class="lc-inventory-overview" aria-label="<?php esc_attr_e( 'Synthèse des inventaires', 'localcommerce-manager' ); ?>">
+				<button type="button" class="lc-inventory-kpi" data-inventory-filter-button="open" aria-pressed="false">
+					<span><?php esc_html_e( 'En cours', 'localcommerce-manager' ); ?></span>
+					<strong><?php echo esc_html( number_format_i18n( $inventory_status_counts['open'] ) ); ?></strong>
+					<small><?php esc_html_e( 'Reprendre un comptage', 'localcommerce-manager' ); ?></small>
+				</button>
+				<button type="button" class="lc-inventory-kpi" data-inventory-filter-button="completed" aria-pressed="false">
+					<span><?php esc_html_e( 'Clôturés', 'localcommerce-manager' ); ?></span>
+					<strong><?php echo esc_html( number_format_i18n( $inventory_status_counts['completed'] ) ); ?></strong>
+					<small><?php esc_html_e( 'Consulter les rapprochements', 'localcommerce-manager' ); ?></small>
+				</button>
+				<button type="button" class="lc-inventory-kpi" data-inventory-filter-button="cancelled" aria-pressed="false">
+					<span><?php esc_html_e( 'Annulés', 'localcommerce-manager' ); ?></span>
+					<strong><?php echo esc_html( number_format_i18n( $inventory_status_counts['cancelled'] ) ); ?></strong>
+					<small><?php esc_html_e( 'Consulter l’historique', 'localcommerce-manager' ); ?></small>
+				</button>
+				<a class="lc-inventory-kpi lc-inventory-kpi--alerts" href="<?php echo esc_url( admin_url( 'admin.php?page=localcommerce-inventory-alerts' ) ); ?>">
+					<span><?php esc_html_e( 'Alertes à traiter', 'localcommerce-manager' ); ?></span>
+					<strong><?php echo esc_html( number_format_i18n( $alert_summary['active_count'] ) ); ?></strong>
+					<small><?php esc_html_e( 'Seuil actif : ', 'localcommerce-manager' ); ?><?php echo esc_html( number_format_i18n( $alert_summary['threshold'] ) ); ?> <?php esc_html_e( 'unité(s) · Voir les alertes', 'localcommerce-manager' ); ?></small>
+				</a>
 			</section>
 
 
@@ -1952,13 +1995,33 @@ final class LocalCommerce_Inventory {
 				?></script>
 			</section>
 
-			<section class="lc-inventory-list" aria-labelledby="lc-inventory-list-title">
+			<section class="lc-inventory-list" id="lc-inventory-list" aria-labelledby="lc-inventory-list-title">
 				<div class="lc-dashboard-section__heading">
-					<h2 id="lc-inventory-list-title"><?php esc_html_e( 'Comptages et historique', 'localcommerce-manager' ); ?></h2>
-					<p><?php esc_html_e( 'Les quantités de départ sont figées au lancement. Les mouvements intervenus pendant le comptage sont détectés avant tout ajustement.', 'localcommerce-manager' ); ?></p>
+					<div>
+						<h2 id="lc-inventory-list-title"><?php esc_html_e( 'Comptages et historique', 'localcommerce-manager' ); ?></h2>
+						<p><?php esc_html_e( 'Les quantités de départ sont figées au lancement. Les mouvements intervenus pendant le comptage sont détectés avant tout ajustement.', 'localcommerce-manager' ); ?></p>
+					</div>
+					<a class="button" href="#lc-inventory-create"><?php esc_html_e( 'Nouvel inventaire', 'localcommerce-manager' ); ?></a>
 				</div>
 
 				<?php if ( $inventories ) : ?>
+					<div class="lc-inventory-list-toolbar">
+						<label class="lc-inventory-list-search" for="lc-inventory-search">
+							<span class="dashicons dashicons-search" aria-hidden="true"></span>
+							<span class="screen-reader-text"><?php esc_html_e( 'Rechercher un inventaire', 'localcommerce-manager' ); ?></span>
+							<input id="lc-inventory-search" type="search" data-inventory-search placeholder="<?php esc_attr_e( 'Rechercher une référence ou un produit…', 'localcommerce-manager' ); ?>" autocomplete="off">
+						</label>
+						<label class="lc-inventory-list-status" for="lc-inventory-status-filter">
+							<span><?php esc_html_e( 'Statut', 'localcommerce-manager' ); ?></span>
+							<select id="lc-inventory-status-filter" data-inventory-status-filter>
+								<option value="all"><?php esc_html_e( 'Tous les statuts', 'localcommerce-manager' ); ?></option>
+								<option value="open"><?php esc_html_e( 'En cours', 'localcommerce-manager' ); ?></option>
+								<option value="completed"><?php esc_html_e( 'Clôturés', 'localcommerce-manager' ); ?></option>
+								<option value="cancelled"><?php esc_html_e( 'Annulés', 'localcommerce-manager' ); ?></option>
+							</select>
+						</label>
+						<p class="lc-inventory-list-results" data-inventory-results aria-live="polite"></p>
+					</div>
 					<div class="lc-inventory-cards">
 						<?php foreach ( $inventories as $inventory ) : ?>
 							<?php
@@ -1997,7 +2060,7 @@ final class LocalCommerce_Inventory {
 								'lc_export_inventory_csv_' . $inventory_id
 							);
 							?>
-							<article class="lc-inventory-card" id="lc-inventory-<?php echo esc_attr( (string) $inventory_id ); ?>">
+							<article class="lc-inventory-card" id="lc-inventory-<?php echo esc_attr( (string) $inventory_id ); ?>" data-inventory-card data-inventory-status="<?php echo esc_attr( $status ); ?>">
 								<header class="lc-inventory-card__header">
 									<div>
 										<p class="lc-inventory-card__reference"><?php echo esc_html( sprintf( 'LC-INV-%06d', $inventory_id ) ); ?></p>
@@ -2101,6 +2164,7 @@ final class LocalCommerce_Inventory {
 							</article>
 						<?php endforeach; ?>
 					</div>
+					<p class="lc-empty-state lc-inventory-list-empty" data-inventory-empty hidden><?php esc_html_e( 'Aucun inventaire ne correspond à cette recherche. Modifiez le texte ou le statut.', 'localcommerce-manager' ); ?></p>
 				<?php else : ?>
 					<div class="lc-empty-state">
 						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
